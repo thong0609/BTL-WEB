@@ -1,0 +1,68 @@
+"""Request and response bodies for registration and login."""
+
+import re
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import AfterValidator, StringConstraints
+
+from commerce_backend_common.schemas import ApiModel
+from commerce_identity.emails import normalize_email
+
+# Deliberately loose (one "@", no whitespace, a dot in the domain), like the web form check.
+_EMAIL_SHAPE = re.compile(r"[^\s@]+@[^\s@.]+(\.[^\s@.]+)+")
+
+FULL_NAME_MAX_LENGTH = 150
+PASSWORD_MIN_LENGTH = 10
+PASSWORD_MAX_LENGTH = 128
+
+
+def _normalized_email(value: str) -> str:
+    email = normalize_email(value)
+    if not _EMAIL_SHAPE.fullmatch(email):
+        raise ValueError("Email is not valid")
+    return email
+
+
+Email = Annotated[str, StringConstraints(strict=True), AfterValidator(_normalized_email)]
+# Strings stay strict so numbers are not turned into text. Lengths count code points.
+FullName = Annotated[
+    str,
+    StringConstraints(
+        strict=True, strip_whitespace=True, min_length=1, max_length=FULL_NAME_MAX_LENGTH
+    ),
+]
+NewPassword = Annotated[
+    str,
+    StringConstraints(strict=True, min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH),
+]
+# No minimum beyond "not empty": a login must not reveal or depend on the password policy.
+# The maximum equals the registration maximum, so no real password is longer than this.
+LoginPassword = Annotated[
+    str, StringConstraints(strict=True, min_length=1, max_length=PASSWORD_MAX_LENGTH)
+]
+
+
+class RegisterRequest(ApiModel):
+    email: Email
+    full_name: FullName
+    password: NewPassword
+
+
+class LoginRequest(ApiModel):
+    email: Email
+    password: LoginPassword
+
+
+class UserResponse(ApiModel):
+    id: UUID
+    email: str
+    full_name: str
+    role: Literal["CUSTOMER", "ADMIN"]
+    status: Literal["ACTIVE", "DISABLED"]
+
+
+class TokenResponse(ApiModel):
+    access_token: str
+    expires_in: int
+    user: UserResponse
