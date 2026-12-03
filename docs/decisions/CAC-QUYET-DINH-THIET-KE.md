@@ -182,6 +182,7 @@ Mục G của `MO-TA-HE-THONG.md` yêu cầu kiểm tra Origin.
 Các endpoint dựa vào cookie, chẳng hạn:
 - `/auth/refresh`
 - `/auth/logout`
+- `POST /auth/google/link/begin` (đặt cookie `googleLinkTicket` để bắt đầu liên kết Google; xem `HTTP-API.md` mục 5A)
 
 Phải kiểm tra nguồn gốc request theo thứ tự:
 
@@ -190,6 +191,8 @@ Phải kiểm tra nguồn gốc request theo thứ tự:
 3. Đối chiếu với danh sách origin đáng tin cậy.
 
 Danh sách endpoint chính xác sẽ được chốt trong quá trình thiết kế API.
+
+Hai endpoint điều hướng `GET /auth/google/start` và `GET /auth/google/callback` không thuộc danh sách này.
 
 #### Lý do và phương án đã cân nhắc
 
@@ -210,6 +213,7 @@ Trong MVP, chưa cần triển khai CSRF token riêng.
   - Origin không nằm trong danh sách tin cậy.
   - Thiếu cả Origin và Referer.
   - Referer hợp lệ khi thiếu Origin.
+  - `POST /auth/google/link/begin` bị từ chối khi Origin không hợp lệ.
 
 ---
 
