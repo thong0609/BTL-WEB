@@ -22,7 +22,7 @@ export default function HomePage() {
         </div>
 
         {/* Feature Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
           <div className="bg-white p-6 rounded-lg border border-neutral-200 flex flex-col justify-between hover:border-black transition">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-neutral-400 block mb-1">
@@ -77,6 +77,23 @@ export default function HomePage() {
               className="inline-block text-center py-2 px-4 bg-black text-white rounded text-xs font-semibold hover:bg-neutral-800"
             >
               Quản trị danh mục →
+            </Link>
+          </div>
+          <div className="bg-white p-6 rounded-lg border border-neutral-200 flex flex-col justify-between hover:border-black transition">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-neutral-400 block mb-1">
+                Quản trị viên
+              </span>
+              <h2 className="text-lg font-bold mb-2">Quản lý Tồn kho</h2>
+              <p className="text-xs text-neutral-600 mb-4 leading-relaxed">
+                Xem tồn kho, khởi tạo sản phẩm trong kho, điều chỉnh số lượng và xem lịch sử biến động.
+              </p>
+            </div>
+            <Link
+              href="/admin/inventory"
+              className="inline-block text-center py-2 px-4 bg-black text-white rounded text-xs font-semibold hover:bg-neutral-800"
+            >
+              Quản trị tồn kho →
             </Link>
           </div>
         </div>
