@@ -1,12 +1,14 @@
 """identity-service configuration, with an explicit service-local env file."""
 
+from collections.abc import Collection
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field, SecretStr
-from pydantic_settings import SettingsConfigDict
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import NoDecode, SettingsConfigDict
 
 from commerce_backend_common.database import DatabaseSettings
+from commerce_identity.origins import parse_trusted_origins
 
 
 class Settings(DatabaseSettings):
@@ -26,3 +28,11 @@ class Settings(DatabaseSettings):
     # Set true when browsers reach this service over HTTPS, so cookies get the Secure flag.
     # An explicit setting: a forwarded-protocol header from the client is not trusted.
     refresh_cookie_secure: bool = False
+    # Origins allowed to call the endpoints that rely on the refresh cookie (DEC-17).
+    # Comma-separated in the environment. Empty means those endpoints refuse every request.
+    auth_trusted_origins: Annotated[tuple[str, ...], NoDecode] = ()
+
+    @field_validator("auth_trusted_origins", mode="before")
+    @classmethod
+    def _parse_trusted_origins(cls, value: str | Collection[str]) -> tuple[str, ...]:
+        return parse_trusted_origins(value)
