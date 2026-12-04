@@ -1,4 +1,4 @@
-"""Registration and login use cases.
+"""Registration, login, refresh, logout and profile use cases.
 
 Each database step runs in its own short transaction. Hashing a password takes
 roughly 100 ms of CPU, so it always happens with no transaction (and no pooled
@@ -15,7 +15,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from commerce_backend_common.errors import ServiceError
-from commerce_identity.access_tokens import AccessTokenService, IssuedAccessToken
+from commerce_identity.access_tokens import (
+    AccessTokenService,
+    InvalidAccessTokenError,
+    IssuedAccessToken,
+)
 from commerce_identity.models import RefreshSession, User
 from commerce_identity.passwords import (
     hash_password,
@@ -24,7 +28,10 @@ from commerce_identity.passwords import (
     verify_password,
 )
 from commerce_identity.refresh_tokens import (
+    MalformedRefreshTokenError,
+    NewRefreshToken,
     family_expires_at,
+    hash_refresh_token,
     idle_expires_at,
     new_refresh_token,
 )
@@ -61,6 +68,10 @@ def _view(user: User) -> UserView:
         role=user.role,
         status=user.status,
     )
+
+
+def _stored_user_agent(user_agent: str | None) -> str | None:
+    return user_agent[:MAX_USER_AGENT_LENGTH] if user_agent else None
 
 
 def _violated_constraint(error: IntegrityError) -> str | None:
@@ -145,7 +156,7 @@ async def login_user(
                 token_hash=refresh.token_hash,
                 expires_at=idle_ends,
                 family_expires_at=family_ends,
-                user_agent=user_agent[:MAX_USER_AGENT_LENGTH] if user_agent else None,
+                user_agent=_stored_user_agent(user_agent),
             )
         )
     return LoginResult(
@@ -154,3 +165,152 @@ async def login_user(
         refresh_token=refresh.token,
         refresh_expires_at=idle_ends,
     )
+
+
+def _invalid_session() -> ServiceError:
+    return ServiceError(401, "AUTH_INVALID", "Invalid session")
+
+
+async def _revoke_family(session: AsyncSession, family_id: UUID, now: datetime) -> None:
+    """Revoke every token of the family that is still valid. Keeps the history."""
+    await session.execute(
+        update(RefreshSession)
+        .where(RefreshSession.family_id == family_id, RefreshSession.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+
+
+async def refresh_session(
+    session: AsyncSession,
+    *,
+    token: str | None,
+    user_agent: str | None,
+    access_tokens: AccessTokenService,
+    clock: Callable[[], datetime] = _utc_now,
+) -> LoginResult:
+    """Exchange a refresh token for a new Access Token and a new refresh token.
+
+    The whole rotation is one transaction that holds a row lock on the presented token, so
+    two requests carrying the same token are serialized: the first rotates it, the second
+    then finds it revoked-and-replaced and is treated as reuse (there is no grace window).
+    A failure that must leave a change behind (revoking a family) is raised only after the
+    transaction has committed, otherwise the change would be rolled back with it.
+    """
+    if token is None:
+        raise _invalid_session()  # No cookie: no database access.
+    try:
+        token_hash = hash_refresh_token(token)
+    except MalformedRefreshTokenError:
+        raise _invalid_session() from None  # Not a token we issued: no database access.
+
+    now = clock()
+    outcome: ServiceError | tuple[User, NewRefreshToken, datetime]
+    async with session.begin():
+        current = (
+            await session.execute(
+                select(RefreshSession)
+                .where(RefreshSession.token_hash == token_hash)
+                .with_for_update()
+            )
+        ).scalar_one_or_none()
+        if current is None:
+            outcome = _invalid_session()
+        elif current.revoked_at is not None:
+            if current.replaced_by_id is not None:
+                # A rotated-away token came back: assume it was stolen, end the session.
+                await _revoke_family(session, current.family_id, now)
+            outcome = _invalid_session()
+        elif now >= current.expires_at:
+            # The database guarantees expires_at <= family_expires_at, so this also covers the
+            # absolute 30-day limit.
+            outcome = ServiceError(401, "SESSION_EXPIRED", "Session expired")
+        else:
+            user = (
+                await session.execute(select(User).where(User.id == current.user_id))
+            ).scalar_one()
+            if user.status != "ACTIVE":
+                await _revoke_family(session, current.family_id, now)
+                outcome = _invalid_session()
+            else:
+                issued = new_refresh_token()
+                idle_ends = idle_expires_at(now, current.family_expires_at)
+                new_id = uuid4()
+                # Revoke first: at most one unrevoked token may exist per family.
+                current.revoked_at = now
+                await session.flush()
+                session.add(
+                    RefreshSession(
+                        id=new_id,
+                        user_id=current.user_id,
+                        family_id=current.family_id,
+                        token_hash=issued.token_hash,
+                        expires_at=idle_ends,
+                        family_expires_at=current.family_expires_at,
+                        user_agent=_stored_user_agent(user_agent),
+                    )
+                )
+                await session.flush()
+                current.replaced_by_id = new_id
+                outcome = (user, issued, idle_ends)
+    if isinstance(outcome, ServiceError):
+        raise outcome
+    user, issued, idle_ends = outcome
+    return LoginResult(
+        user=_view(user),
+        access_token=access_tokens.issue(user.id),
+        refresh_token=issued.token,
+        refresh_expires_at=idle_ends,
+    )
+
+
+async def logout_session(
+    session: AsyncSession, *, token: str | None, clock: Callable[[], datetime] = _utc_now
+) -> None:
+    """Revoke the whole family of the presented refresh token. Always succeeds.
+
+    A missing, malformed or unknown token changes nothing and is not reported, so logout
+    cannot be used to test which tokens exist. The row is locked first and the family is
+    revoked by a second statement: that statement then also sees a token that a refresh
+    running at the same moment has just created.
+    """
+    if token is None:
+        return
+    try:
+        token_hash = hash_refresh_token(token)
+    except MalformedRefreshTokenError:
+        return
+    async with session.begin():
+        found = (
+            await session.execute(
+                select(RefreshSession.family_id)
+                .where(RefreshSession.token_hash == token_hash)
+                .with_for_update()
+            )
+        ).scalar_one_or_none()
+        if found is not None:
+            await _revoke_family(session, found, clock())
+
+
+async def get_current_user(
+    session: AsyncSession, *, authorization: str | None, access_tokens: AccessTokenService
+) -> UserView:
+    """The user behind a ``Bearer`` Access Token.
+
+    A DISABLED user is returned with ``status`` set, not refused: callers such as
+    Inventory read ``status`` and decide for themselves. A token whose user no longer
+    exists is rejected like any invalid token.
+    """
+    scheme, _, credentials = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not credentials:
+        raise ServiceError(401, "AUTH_INVALID", "Invalid access token")
+    try:
+        claims = access_tokens.verify(credentials)
+    except InvalidAccessTokenError:
+        raise ServiceError(401, "AUTH_INVALID", "Invalid access token") from None
+    async with session.begin():
+        found = (
+            await session.execute(select(User).where(User.id == claims.user_id))
+        ).scalar_one_or_none()
+    if found is None:
+        raise ServiceError(401, "AUTH_INVALID", "Invalid access token")
+    return _view(found)

@@ -145,19 +145,26 @@ Rate limiting và 429 cho các endpoint auth chưa nằm trong đề xuất này
 
 ## 5B. Đăng ký và đăng nhập bằng Email/Password (đã triển khai trong Identity)
 
-Hai endpoint này chạy trong Identity. Chúng chưa đi qua Gateway (DEC-15), nên trình duyệt chưa gọi được qua `/api/v1` cho tới khi Gateway có route Identity.
+Các endpoint này chạy trong Identity. Chúng chưa đi qua Gateway (DEC-15), nên trình duyệt chưa gọi được qua `/api/v1` cho tới khi Gateway có route Identity.
 
 | Endpoint | Thành công | Lỗi |
 | --- | --- | --- |
 | `POST /auth/register` | 201 `User` (CUSTOMER, ACTIVE); không đăng nhập, không đặt cookie | 400 `VALIDATION_ERROR`; 409 `CONFLICT` (email đã có); 503 |
 | `POST /auth/login` | 200 `Token` kèm `Set-Cookie` refresh | 400 `VALIDATION_ERROR`; 401 `AUTH_INVALID`; 403 `FORBIDDEN`; 503 |
+| `POST /auth/refresh` | 200 `Token` kèm `Set-Cookie` refresh mới | 401 `AUTH_INVALID` / `SESSION_EXPIRED`; 403 `FORBIDDEN` (sai Origin); 503 |
+| `POST /auth/logout` | 204 kèm `Set-Cookie` xóa cookie | 403 `FORBIDDEN` (sai Origin); 503 |
+| `GET /users/me` | 200 `User` | 401 `AUTH_INVALID`; 503 |
 
 - **Chuẩn hóa:** email được trim và đổi sang chữ thường trước khi lưu và tra cứu; họ tên được trim; mật khẩu giữ nguyên, không trim. Độ dài tính theo code point (emoji là một ký tự). Đăng ký: mật khẩu 10–128, họ tên 1–150, email tối đa 254. Đăng nhập: mật khẩu 1–128, không áp chính sách độ dài tối thiểu.
 - **Body chỉ nhận đúng các field của contract.** Gửi thêm `role`, `status` hoặc `id` bị từ chối bằng 400; không có đường nào tự đặt role khi đăng ký.
 - **Lỗi đăng nhập dùng một thông báo chung:** sai email, sai mật khẩu và tài khoản không có mật khẩu (chỉ đăng nhập bằng Google) cùng trả 401 `AUTH_INVALID` với thông báo giống hệt nhau. Tài khoản DISABLED chỉ nhận 403 `FORBIDDEN` sau khi mật khẩu đúng; mật khẩu sai vẫn là 401.
 - **503** khi Identity chưa cấu hình khóa ký Access Token (`JWT_PRIVATE_KEY_PEM`) hoặc chưa kết nối được database.
 - **Refresh cookie** (theo DEC-16, vẫn PROPOSED): tên `refreshToken`, HttpOnly, SameSite=Lax, Path `/api/v1/auth`, Max-Age 7 ngày, có cờ Secure khi Identity chạy với `REFRESH_COOKIE_SECURE=true`. Mỗi lần đăng nhập mở một family refresh mới (hạn tuyệt đối 30 ngày). Response đăng ký và đăng nhập có `Cache-Control: no-store`.
-- **Chưa có:** `/auth/refresh`, `/auth/logout`, `GET /users/me`, giới hạn tần suất và 429.
+- **Refresh (rotation):** mỗi lần refresh thu hồi token cũ, tạo token mới cùng family và trả cookie mới; hạn idle trượt thêm 7 ngày nhưng không vượt hạn tuyệt đối 30 ngày của family. Token thiếu, sai dạng hoặc không có trong database trả 401 `AUTH_INVALID`; token quá hạn idle hoặc tuyệt đối trả 401 `SESSION_EXPIRED`. Token đã bị thay thế (đã rotate) mà được dùng lại bị coi là bị đánh cắp: cả family bị thu hồi và trả 401 `AUTH_INVALID`, kể cả token mới của người dùng thật. Không có grace window, nên hai request refresh đồng thời với cùng một token cho ra một 200 và một 401, rồi family bị thu hồi. User DISABLED không refresh được: family bị thu hồi và trả 401 `AUTH_INVALID`.
+- **Logout:** thu hồi cả family của token trong cookie rồi xóa cookie (`Max-Age=0`, cùng Path/HttpOnly/SameSite/Secure). Luôn trả 204, kể cả khi thiếu cookie, cookie sai dạng hoặc token không tồn tại, để logout không dùng được để dò token. Access Token đã cấp vẫn dùng được đến khi hết hạn (tối đa 15 phút).
+- **Kiểm tra nguồn gốc (DEC-17, vẫn PROPOSED):** `/auth/refresh` và `/auth/logout` chỉ nhận request có `Origin` khớp một origin trong `AUTH_TRUSTED_ORIGINS` (danh sách phân tách dấu phẩy, ví dụ `http://localhost:3100`); thiếu `Origin` thì dùng origin của `Referer`. `Origin: null`, `Origin` sai, nhiều header `Origin`/`Referer`, hoặc thiếu cả hai đều trả 403 `FORBIDDEN` và không đọc cookie hay database. `Origin` sai không được thay bằng `Referer`. Để trống `AUTH_TRUSTED_ORIGINS` thì hai endpoint này từ chối mọi request. Giá trị sai (không phải `scheme://host[:port]`, có path hoặc `*`) làm service không khởi động.
+- **`GET /users/me`:** cần header `Authorization: Bearer <Access Token>`; mọi lỗi về token (thiếu, sai dạng, sai chữ ký hoặc issuer, hết hạn, user không còn tồn tại) trả 401 `AUTH_INVALID`. User DISABLED vẫn nhận 200 với `status: "DISABLED"`: người gọi (như Inventory) tự kiểm `status`. Role và status lấy từ database mỗi lần gọi, không lấy từ token. Có `Cache-Control: no-store`.
+- **Chưa có:** giới hạn tần suất và 429, đăng nhập Google và liên kết tài khoản (mục 5A), `GET /users/me/identities`.
 
 ## 6. API nội bộ
 

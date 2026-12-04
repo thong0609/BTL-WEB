@@ -44,6 +44,7 @@ def test_nothing_is_configured_by_default():
         assert auth.cookie_cipher is None
         assert auth.google_verifier is None
         assert auth.refresh_cookie_secure is False
+        assert auth.trusted_origins == frozenset()
         assert client.get("/health/live").status_code == 200
 
 
@@ -167,3 +168,13 @@ def test_get_auth_is_unavailable_when_startup_did_not_run():
     with pytest.raises(ServiceError) as caught:
         get_auth(request)  # type: ignore[arg-type]
     assert (caught.value.status, caught.value.code) == (503, "DEPENDENCY_UNAVAILABLE")
+
+
+def test_trusted_origins_from_settings_reach_the_components():
+    app = create_app(
+        settings(auth_trusted_origins="http://localhost:3100, https://Shop.example.com")
+    )
+    with TestClient(app):
+        assert app.state.auth.trusted_origins == frozenset(
+            {"http://localhost:3100", "https://shop.example.com"}
+        )
