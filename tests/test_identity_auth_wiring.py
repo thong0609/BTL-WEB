@@ -43,6 +43,8 @@ def test_nothing_is_configured_by_default():
         assert auth.access_tokens is None
         assert auth.cookie_cipher is None
         assert auth.google_verifier is None
+        assert auth.google_client is None
+        assert auth.google_result_path == "/login"
         assert auth.refresh_cookie_secure is False
         assert auth.trusted_origins == frozenset()
         assert client.get("/health/live").status_code == 200
@@ -178,3 +180,42 @@ def test_trusted_origins_from_settings_reach_the_components():
         assert app.state.auth.trusted_origins == frozenset(
             {"http://localhost:3100", "https://shop.example.com"}
         )
+
+
+GOOGLE = {
+    "google_client_id": "client-id.apps.googleusercontent.com",
+    "google_client_secret": SecretStr("client-secret"),
+    "google_redirect_uri": "http://localhost:3100/api/v1/auth/google/callback",
+}
+
+
+@pytest.mark.parametrize("missing", list(GOOGLE))
+def test_google_client_needs_id_secret_and_redirect_uri(missing):
+    values = {key: value for key, value in GOOGLE.items() if key != missing}
+    app = create_app(settings(**values))
+    with TestClient(app):
+        assert app.state.auth.google_client is None
+
+
+def test_google_client_is_built_when_fully_configured():
+    app = create_app(settings(**GOOGLE, google_result_redirect_path="/auth/done"))
+    with TestClient(app):
+        assert app.state.auth.google_client is not None
+        assert app.state.auth.google_verifier is not None
+        assert app.state.auth.google_result_path == "/auth/done"
+
+
+def test_google_client_shares_the_hardened_http_client():
+    app = create_app(settings(**GOOGLE))
+    with TestClient(app):
+        client = app.state.auth.google_client._http
+        assert client is app.state.auth.google_verifier._http
+        assert client.follow_redirects is False
+        assert client.trust_env is False
+
+
+def test_client_id_without_secret_still_gives_a_verifier_but_no_client():
+    app = create_app(settings(google_client_id=GOOGLE["google_client_id"]))
+    with TestClient(app):
+        assert app.state.auth.google_verifier is not None
+        assert app.state.auth.google_client is None

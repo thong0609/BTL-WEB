@@ -50,10 +50,10 @@ Validation thất bại trước khi tiếp nhận chưa giữ key. Đã tạo o
 | POST | `/auth/refresh` | Identity, cookie + Origin/CSRF | Access token mới, rotate cookie |
 | POST | `/auth/logout` | Identity, cookie + Origin/CSRF | 204, thu hồi phiên |
 | GET | `/users/me` | Identity, đã login | Hồ sơ |
-| GET | `/users/me/identities` | Identity, đã login | `{hasPassword, identities:[{provider, email}]}` (đề xuất) |
-| GET | `/auth/google/start` | Identity, public, mở bằng trình duyệt | 302 sang Google + cookie `googleOAuth` (đề xuất) |
-| GET | `/auth/google/callback` | Identity, public, Google gọi qua trình duyệt | Trang HTML (popup) hoặc 302 (redirect); xem mục 5A (đề xuất) |
-| POST | `/auth/google/link/begin` | Identity, đã login, Origin/Referer | 204 + cookie `googleLinkTicket` (đề xuất) |
+| GET | `/users/me/identities` | Identity, đã login | `{hasPassword, identities:[{provider, email}]}` |
+| GET | `/auth/google/start` | Identity, public, mở bằng trình duyệt | 302 sang Google + cookie `googleOAuth` |
+| GET | `/auth/google/callback` | Identity, public, Google gọi qua trình duyệt | Trang HTML (popup) hoặc 302 (redirect); xem mục 5A |
+| POST | `/auth/google/link/begin` | Identity, đã login, Origin/Referer | 204 + cookie `googleLinkTicket` |
 | GET | `/products`, `/products/{id}`, `/categories` | Catalog public | Chỉ dữ liệu bán công khai |
 | POST | `/orders/quote` | Order CUSTOMER | Quote không giữ hàng |
 | POST | `/orders` | Order CUSTOMER | 202 + orderId |
@@ -100,9 +100,9 @@ Không trả trực tiếp order_workflows với operationId, retry payload hay 
 | PAYMENT_FAILED | Kết quả workflow | Chờ hủy xong rồi đặt lại nếu muốn |
 | DEPENDENCY_UNAVAILABLE | 503 trước tiếp nhận | Retry có kiểm soát; nếu mất phản hồi vẫn replay cùng key |
 
-## 5A. Đăng nhập Google và liên kết tài khoản (đề xuất)
+## 5A. Đăng nhập Google và liên kết tài khoản
 
-Trạng thái: đề xuất, chưa triển khai. Chi tiết cookie và redirect phụ thuộc kết quả spike Next rewrite (302 và Set-Cookie của upstream có đi nguyên qua rewrite hay không); có thể chỉnh trước khi triển khai.
+Trạng thái: đã triển khai trong Identity (chưa đi qua Gateway, xem DEC-15). Các quyết định chi tiết cookie và redirect (DEC-16, DEC-17, DEC-18) vẫn là đề xuất cho tới khi nhóm duyệt. Chưa thử với Google thật và trình duyệt thật; xem rủi ro `window.opener` bên dưới.
 
 Google chỉ xác thực danh tính. Identity xác minh ID Token, tìm hoặc tạo User nội bộ rồi cấp token của hệ thống; Google token không được lưu và không dùng làm token hệ thống.
 
@@ -133,13 +133,24 @@ Kết quả của callback không dùng Error envelope và không phải HTTP st
 
 Cách báo kết quả:
 
-- `display=popup`: callback trả HTML nhỏ, gửi `{type, status, code?}` bằng `postMessage` tới cửa sổ mở popup và qua `BroadcastChannel` cùng origin. Bên nhận kiểm tra `event.origin === location.origin`. Message không chứa token. Trang HTML có `Cache-Control: no-store` và `Referrer-Policy: no-referrer`.
-- `display=redirect`: callback trả 302 về một route frontend do cấu hình phía server quyết định, không nhận URL từ request; kết quả nằm trong query string (tên tham số do thiết kế Frontend chốt). Dùng khi `window.open` trả null, khi trình duyệt làm mất `window.opener`, hoặc khi người dùng chọn.
+- `display=popup`: callback trả HTML nhỏ, gửi `{type: "google-auth", status, code?}` bằng `postMessage` (với `targetOrigin = location.origin`) tới cửa sổ mở popup và qua `BroadcastChannel` tên `commerce-google-auth` cùng origin, rồi tự đóng cửa sổ. Bên nhận kiểm tra `event.origin === location.origin`. Message không chứa token. Trang HTML có `Cache-Control: no-store`, `Referrer-Policy: no-referrer` và `Content-Security-Policy` chỉ cho phép đúng đoạn script của trang.
+- `display=redirect`: callback trả 302 về một route frontend do cấu hình phía server quyết định, không nhận URL từ request; kết quả nằm trong query string: `google=success`, hoặc `google=error&code=<code>` với `code` thuộc bảng trên. Route lấy từ cấu hình `GOOGLE_RESULT_REDIRECT_PATH` (mặc định `/login`, chỉ nhận đường dẫn dạng `/abc`, sai thì service không khởi động). Với liên kết thành công, frontend tự chuyển tiếp sang trang hồ sơ. Dùng khi `window.open` trả null, khi trình duyệt làm mất `window.opener`, hoặc khi người dùng chọn.
 - Rủi ro chưa kiểm chứng: việc trang Google có làm mất `window.opener` hay không cần test với Google thật; kênh `BroadcastChannel` và `display=redirect` là phương án giảm rủi ro, không phải bảo đảm.
 
 Tham số sai của `/auth/google/start` (giá trị `intent` hoặc `display` ngoài danh sách, hoặc `intent=link` thiếu ticket hợp lệ) trả 400 `VALIDATION_ERROR` dạng JSON.
 
 `/auth/google/link/begin` kiểm tra Origin, thiếu thì Referer, theo cùng danh sách origin tin cậy như `/auth/refresh` và `/auth/logout`. `/auth/google/start` và `/auth/google/callback` không nằm trong danh sách này vì là điều hướng GET và được bảo vệ bằng `state`.
+
+Hành vi đã triển khai:
+
+- **Cấu hình:** cần đủ `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` và `OAUTH_COOKIE_SECRET`. Thiếu một trong bốn thì `/auth/google/start` và `/auth/google/callback` trả 503 `DEPENDENCY_UNAVAILABLE` (JSON), `/auth/google/link/begin` trả 503 khi thiếu `OAUTH_COOKIE_SECRET`; các endpoint khác vẫn chạy. Giá trị có nhưng sai (như `GOOGLE_REDIRECT_URI` không phải URL http(s) tuyệt đối) làm service không khởi động.
+- **`/auth/google/start`:** tạo `state`, `nonce` và PKCE (`S256`) ngẫu nhiên cho mỗi lần, đặt cookie `googleOAuth` rồi 302 sang Google với scope `openid email profile`. Cookie chứa thêm `display` và, khi liên kết, id của User trong ticket.
+- **`/auth/google/callback`:** kiểm theo thứ tự: cookie `googleOAuth` đọc được và còn hạn; không có `error`; có `code` và `state`; `state` khớp cookie; khi liên kết, ticket còn hạn và đúng User của luồng; đổi `code` lấy ID Token (kèm `code_verifier` và client secret); xác minh ID Token (chữ ký, `iss`, `aud`, hạn, `nonce`, email đã xác minh). Mọi lỗi trong các bước đầu và lỗi gọi Google (Google không trả lời, lỗi 5xx, chưa tải được khóa) cùng báo `GOOGLE_AUTH_FAILED`, vì người dùng chỉ có thể bắt đầu lại. Callback luôn xóa cả hai cookie `googleOAuth` và `googleLinkTicket`. Khi cookie không đọc được thì không biết `display`, nên trả trang popup.
+- **Đăng nhập:** `sub` đã gắn với User thì đăng nhập User đó (email Google đổi không ảnh hưởng); User DISABLED nhận `GOOGLE_AUTH_FAILED`. `sub` chưa gắn: email đã có tài khoản thì `ACCOUNT_LINK_REQUIRED` và không thay đổi gì; email mới thì tạo User CUSTOMER ACTIVE không có mật khẩu kèm identity. Thành công đặt refresh cookie như `/auth/login` (mỗi lần một family mới); client gọi `POST /auth/refresh` để lấy access token. Hai request đồng thời cho cùng một tài khoản Google mới chỉ tạo một User.
+- **Liên kết:** callback chỉ gắn identity, không mở phiên mới. Thứ tự kiểm: User đã có Google identity (`GOOGLE_ALREADY_LINKED`), `sub` đã gắn User khác (`GOOGLE_IDENTITY_TAKEN`), email Google (đã trim và chữ thường) khác email tài khoản (`GOOGLE_EMAIL_MISMATCH`). Ticket lưu id User; callback từ chối nếu ticket không đúng User của luồng.
+- **`/auth/google/link/begin`:** kiểm Origin trước, rồi `Authorization: Bearer` (401 `AUTH_INVALID`), User DISABLED (403 `FORBIDDEN`), rồi nhập lại mật khẩu: sai, hoặc tài khoản không có mật khẩu, trả 403 `REAUTH_FAILED`. Mật khẩu 1–128 ký tự, body chỉ nhận `password`. Thành công: 204, cookie `googleLinkTicket`, `Cache-Control: no-store`.
+- **`GET /users/me/identities`:** cần `Authorization: Bearer`; trả `{hasPassword, identities:[{provider: "GOOGLE", email}]}` với `email` là email Google đã chuẩn hóa lúc liên kết. Như `GET /users/me`, User DISABLED vẫn nhận 200. Có `Cache-Control: no-store`.
+- Google token không được lưu và không có trong response nào.
 
 Rate limiting và 429 cho các endpoint auth chưa nằm trong đề xuất này; sẽ có quyết định riêng.
 
@@ -164,7 +175,7 @@ Các endpoint này chạy trong Identity. Chúng chưa đi qua Gateway (DEC-15),
 - **Logout:** thu hồi cả family của token trong cookie rồi xóa cookie (`Max-Age=0`, cùng Path/HttpOnly/SameSite/Secure). Luôn trả 204, kể cả khi thiếu cookie, cookie sai dạng hoặc token không tồn tại, để logout không dùng được để dò token. Access Token đã cấp vẫn dùng được đến khi hết hạn (tối đa 15 phút).
 - **Kiểm tra nguồn gốc (DEC-17, vẫn PROPOSED):** `/auth/refresh` và `/auth/logout` chỉ nhận request có `Origin` khớp một origin trong `AUTH_TRUSTED_ORIGINS` (danh sách phân tách dấu phẩy, ví dụ `http://localhost:3100`); thiếu `Origin` thì dùng origin của `Referer`. `Origin: null`, `Origin` sai, nhiều header `Origin`/`Referer`, hoặc thiếu cả hai đều trả 403 `FORBIDDEN` và không đọc cookie hay database. `Origin` sai không được thay bằng `Referer`. Để trống `AUTH_TRUSTED_ORIGINS` thì hai endpoint này từ chối mọi request. Giá trị sai (không phải `scheme://host[:port]`, có path hoặc `*`) làm service không khởi động.
 - **`GET /users/me`:** cần header `Authorization: Bearer <Access Token>`; mọi lỗi về token (thiếu, sai dạng, sai chữ ký hoặc issuer, hết hạn, user không còn tồn tại) trả 401 `AUTH_INVALID`. User DISABLED vẫn nhận 200 với `status: "DISABLED"`: người gọi (như Inventory) tự kiểm `status`. Role và status lấy từ database mỗi lần gọi, không lấy từ token. Có `Cache-Control: no-store`.
-- **Chưa có:** giới hạn tần suất và 429, đăng nhập Google và liên kết tài khoản (mục 5A), `GET /users/me/identities`.
+- **Chưa có:** giới hạn tần suất và 429. Đăng nhập Google, liên kết tài khoản và `GET /users/me/identities` nằm ở mục 5A.
 
 ## 6. API nội bộ
 
