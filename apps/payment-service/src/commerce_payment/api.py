@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,25 +16,18 @@ from commerce_payment.models import (
     PaymentAttempt,
     RefundAttempt,
 )
-from commerce_payment.security import customer_id, require_demo_admin, require_internal
-from commerce_payment.settings import Settings
+from commerce_payment.security import CurrentUser, DemoAdmin, InternalCaller
 from commerce_payment.views import DemoScenario, PaymentView, RefundView
 
 router = APIRouter()
 SessionDep = Annotated[AsyncSession, Depends(session_dependency)]
 
 
-def _settings(request: Request) -> Settings:
-    settings = request.app.state.settings
-    assert isinstance(settings, Settings)
-    return settings
-
-
-@router.get("/payments/{payment_id}", response_model=PaymentView)
-async def get_payment(payment_id: UUID, request: Request, session: SessionDep) -> PaymentView:
-    caller = customer_id(request)
+@router.get("/api/v1/payments/{payment_id}", response_model=PaymentView)
+async def get_payment(payment_id: UUID, user: CurrentUser, session: SessionDep) -> PaymentView:
     payment = await session.scalar(select(PaymentAttempt).where(PaymentAttempt.id == payment_id))
-    if payment is None or payment.customer_id != caller:
+    # Owner only; a payment of another customer is reported as missing.
+    if payment is None or payment.customer_id != user.id:
         raise ServiceError(404, "NOT_FOUND", "Resource not found")
     refund = await session.scalar(
         select(RefundAttempt).where(RefundAttempt.payment_id == payment.id)
@@ -48,9 +41,8 @@ async def get_payment(payment_id: UUID, request: Request, session: SessionDep) -
     tags=["internal"],
 )
 async def get_payment_by_order(
-    order_id: UUID, request: Request, session: SessionDep
+    order_id: UUID, _caller: InternalCaller, session: SessionDep
 ) -> PaymentView:
-    require_internal(request, _settings(request))
     payment = await session.scalar(
         select(PaymentAttempt).where(PaymentAttempt.order_id == order_id)
     )
@@ -62,9 +54,8 @@ async def get_payment_by_order(
     return _payment_view(payment, refund)
 
 
-@router.get("/admin/demo/payment-scenario", response_model=DemoScenario, tags=["Admin"])
-async def get_demo_scenario(request: Request, session: SessionDep) -> DemoScenario:
-    require_demo_admin(request, _settings(request))
+@router.get("/api/v1/admin/demo/payment-scenario", response_model=DemoScenario, tags=["Admin"])
+async def get_demo_scenario(_admin: DemoAdmin, session: SessionDep) -> DemoScenario:
     config = await session.get(DemoConfiguration, 1)
     if config is None:
         raise ServiceError(503, "DEPENDENCY_UNAVAILABLE", "Demo configuration is missing")
@@ -75,18 +66,16 @@ async def get_demo_scenario(request: Request, session: SessionDep) -> DemoScenar
     )
 
 
-@router.put("/admin/demo/payment-scenario", response_model=DemoScenario, tags=["Admin"])
+@router.put("/api/v1/admin/demo/payment-scenario", response_model=DemoScenario, tags=["Admin"])
 async def put_demo_scenario(
-    body: DemoScenario, request: Request, session: SessionDep
+    body: DemoScenario, admin: DemoAdmin, session: SessionDep
 ) -> DemoScenario:
-    require_demo_admin(request, _settings(request))
     async with session.begin():
         config = await session.get(DemoConfiguration, 1, with_for_update=True)
         if config is None:
             raise ServiceError(503, "DEPENDENCY_UNAVAILABLE", "Demo configuration is missing")
         now = datetime.now(UTC)
-        actor_raw = request.headers.get("X-User-Id", "").strip()
-        actor_id = UUID(actor_raw) if actor_raw else None
+        actor_id = admin.id
         config.payment_scenario = body.payment_scenario
         config.refund_scenario = body.refund_scenario
         config.delay_seconds = body.delay_seconds
