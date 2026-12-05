@@ -251,6 +251,14 @@ Backend trong wrapper hiện không bật auto-reload: sau khi sửa code cần 
 
 Bỏ `--once` sẽ theo dõi liên tục; Ctrl+C để dừng. Monitor không giữ hàng, xử lý thanh toán hay chuyển trạng thái đơn. Khi có handler/outbox trong các đợt sau, nhóm sẽ bổ sung quy trình chạy worker tương ứng.
 
+**Tạo ADMIN đầu tiên (Identity).** Đăng ký công khai chỉ tạo CUSTOMER. Muốn có ADMIN (ví dụ để vào trang quản trị Inventory), chạy một lần trong terminal thật, khi `apps/identity-service/.env` đã có `DATABASE_ENABLED=true` và runtime `DATABASE_URL`:
+
+```powershell
+uv run --locked --all-packages python -m commerce_identity create-admin --email admin@example.com --full-name "Quản Trị"
+```
+
+Lệnh hỏi mật khẩu hai lần ở prompt ẩn (10 đến 128 ký tự). Mật khẩu không nhận qua tham số hay biến môi trường và không đọc từ pipe. Email đã có tài khoản (kể cả CUSTOMER) bị từ chối, tài khoản đó không bị đổi quyền. Có thể chạy lại cho ADMIN khác. Lệnh in id và email của tài khoản vừa tạo, không bao giờ in mật khẩu. `python -m commerce_identity` không kèm lệnh vẫn là chạy service.
+
 ## 7. Những lần chạy tiếp theo
 
 Nếu không đổi dependency/schema/env thì không cần clone, copy env, cài lại package, bootstrap hoặc migration. Làm như sau:
