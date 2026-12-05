@@ -268,6 +268,7 @@ class InternalProduct(ApiModel):
     name: str
     status: ProductStatus
     price_amount: MoneyAmount
+    currency: Literal["VND"] = "VND"
     version: int
 
 

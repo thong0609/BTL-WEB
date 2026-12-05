@@ -103,3 +103,31 @@ def test_order_catalog_adapter_matches_proposed_internal_contract():
         for keyword in ("type", "pattern", "minimum", "maximum", "enum"):
             if keyword in expected["properties"][field]:
                 assert actual[keyword] == expected["properties"][field][keyword]
+
+
+def test_catalog_batch_response_is_accepted_by_the_order_adapter():
+    # Producer and consumer were written separately; feed what Catalog actually
+    # serializes into Order's parser so a missing field cannot slip through again.
+    from uuid import uuid4
+
+    from commerce_catalog.schemas import InternalBatch, InternalProduct
+
+    produced = InternalBatch(
+        items=[
+            InternalProduct(
+                id=uuid4(),
+                sku="KB-001",
+                name="Bàn phím cơ",
+                status="ACTIVE",
+                price_amount=1_290_000,
+                currency="VND",
+                version=3,
+            )
+        ]
+    ).model_dump_json(by_alias=True)
+
+    parsed = CatalogBatch.model_validate_json(produced)
+
+    assert parsed.items[0].currency == "VND"
+    assert parsed.items[0].price_amount == 1_290_000
+    assert parsed.items[0].version == 3
