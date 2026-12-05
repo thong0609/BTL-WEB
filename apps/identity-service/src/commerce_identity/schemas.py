@@ -1,4 +1,4 @@
-"""Request and response bodies for registration and login."""
+"""Request and response bodies for registration, login and account linking."""
 
 import re
 from typing import Annotated, Literal
@@ -54,6 +54,10 @@ class LoginRequest(ApiModel):
     password: LoginPassword
 
 
+class LinkBeginRequest(ApiModel):
+    password: LoginPassword
+
+
 class UserResponse(ApiModel):
     id: UUID
     email: str
@@ -66,3 +70,13 @@ class TokenResponse(ApiModel):
     access_token: str
     expires_in: int
     user: UserResponse
+
+
+class IdentityResponse(ApiModel):
+    provider: Literal["GOOGLE"]
+    email: str | None
+
+
+class IdentitiesResponse(ApiModel):
+    has_password: bool
+    identities: list[IdentityResponse]

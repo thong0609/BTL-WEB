@@ -74,10 +74,35 @@ def _stored_user_agent(user_agent: str | None) -> str | None:
     return user_agent[:MAX_USER_AGENT_LENGTH] if user_agent else None
 
 
-def _violated_constraint(error: IntegrityError) -> str | None:
+def violated_constraint(error: IntegrityError) -> str | None:
     cause = getattr(error.orig, "__cause__", None)
     name = getattr(cause, "constraint_name", None)
     return name if isinstance(name, str) else None
+
+
+def open_session_family(
+    session: AsyncSession, *, user_id: UUID, user_agent: str | None, now: datetime
+) -> tuple[str, datetime]:
+    """Add the first refresh token of a new family to ``session``.
+
+    Returns the token (only its hash is stored) and the end of its idle period. The caller
+    owns the transaction.
+    """
+    refresh = new_refresh_token()
+    family_ends = family_expires_at(now)
+    idle_ends = idle_expires_at(now, family_ends)
+    session.add(
+        RefreshSession(
+            id=uuid4(),
+            user_id=user_id,
+            family_id=uuid4(),
+            token_hash=refresh.token_hash,
+            expires_at=idle_ends,
+            family_expires_at=family_ends,
+            user_agent=_stored_user_agent(user_agent),
+        )
+    )
+    return refresh.token, idle_ends
 
 
 async def register_user(
@@ -98,7 +123,7 @@ async def register_user(
             session.add(user)
             await session.flush()
     except IntegrityError as error:
-        if _violated_constraint(error) == "uq_users_email":
+        if violated_constraint(error) == "uq_users_email":
             raise ServiceError(409, "CONFLICT", "Email is already registered") from error
         raise
     return _view(user)
@@ -136,10 +161,6 @@ async def login_user(
         raise ServiceError(403, "FORBIDDEN", "This account cannot sign in")
     upgraded_hash = await hash_password(password) if needs_rehash(stored_hash) else None
 
-    now = clock()
-    refresh = new_refresh_token()
-    family_ends = family_expires_at(now)
-    idle_ends = idle_expires_at(now, family_ends)
     async with session.begin():
         if upgraded_hash is not None:
             # Guarded by the old hash: a password changed in the meantime is never overwritten.
@@ -148,21 +169,13 @@ async def login_user(
                 .where(User.id == user.id, User.password_hash == stored_hash)
                 .values(password_hash=upgraded_hash)
             )
-        session.add(
-            RefreshSession(
-                id=uuid4(),
-                user_id=user.id,
-                family_id=uuid4(),
-                token_hash=refresh.token_hash,
-                expires_at=idle_ends,
-                family_expires_at=family_ends,
-                user_agent=_stored_user_agent(user_agent),
-            )
+        refresh_token, idle_ends = open_session_family(
+            session, user_id=user.id, user_agent=user_agent, now=clock()
         )
     return LoginResult(
         user=user,
         access_token=access_tokens.issue(user.id),
-        refresh_token=refresh.token,
+        refresh_token=refresh_token,
         refresh_expires_at=idle_ends,
     )
 

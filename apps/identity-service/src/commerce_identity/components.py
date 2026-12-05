@@ -12,6 +12,7 @@ from commerce_backend_common.application import AppLifespan
 from commerce_backend_common.errors import ServiceError
 from commerce_identity.access_tokens import AccessTokenService, load_private_key
 from commerce_identity.google_id_tokens import GoogleIdTokenVerifier
+from commerce_identity.google_oauth import DEFAULT_RESULT_PATH, GoogleOAuthClient
 from commerce_identity.oauth_cookies import CookieCipher, load_cookie_key
 from commerce_identity.settings import Settings
 
@@ -33,6 +34,9 @@ class AuthComponents:
     refresh_cookie_secure: bool
     clock: Callable[[], datetime]
     trusted_origins: frozenset[str] = frozenset()
+    # Present only when the client id, client secret and redirect URI are all configured.
+    google_client: GoogleOAuthClient | None = None
+    google_result_path: str = DEFAULT_RESULT_PATH
 
 
 def auth_lifespan(config: Settings, clock: Callable[[], datetime] | None = None) -> AppLifespan:
@@ -54,6 +58,7 @@ def auth_lifespan(config: Settings, clock: Callable[[], datetime] | None = None)
             )
         async with AsyncExitStack() as stack:
             google_verifier = None
+            google_client = None
             if config.google_client_id:
                 http_client = await stack.enter_async_context(
                     httpx.AsyncClient(
@@ -65,6 +70,13 @@ def auth_lifespan(config: Settings, clock: Callable[[], datetime] | None = None)
                 google_verifier = GoogleIdTokenVerifier(
                     client_id=config.google_client_id, http_client=http_client
                 )
+                if config.google_client_secret is not None and config.google_redirect_uri:
+                    google_client = GoogleOAuthClient(
+                        client_id=config.google_client_id,
+                        client_secret=config.google_client_secret.get_secret_value(),
+                        redirect_uri=config.google_redirect_uri,
+                        http_client=http_client,
+                    )
             app.state.auth = AuthComponents(
                 access_tokens=access_tokens,
                 cookie_cipher=cookie_cipher,
@@ -72,6 +84,8 @@ def auth_lifespan(config: Settings, clock: Callable[[], datetime] | None = None)
                 refresh_cookie_secure=config.refresh_cookie_secure,
                 clock=clock or _utc_now,
                 trusted_origins=frozenset(config.auth_trusted_origins),
+                google_client=google_client,
+                google_result_path=config.google_result_redirect_path,
             )
             try:
                 yield
