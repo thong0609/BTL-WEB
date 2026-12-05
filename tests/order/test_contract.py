@@ -88,7 +88,6 @@ def test_order_catalog_adapter_matches_proposed_internal_contract():
             Path(__file__).resolve().parents[2] / "docs/contracts/catalog-internal.openapi.yaml"
         ).read_text(encoding="utf-8")
     )
-    assert draft["info"]["version"].endswith("draft")
     operation = draft["paths"]["/internal/products/batch"]["post"]
     assert operation["security"] == [{"serviceBearer": []}]
     response = operation["responses"]["200"]["content"]["application/json"]["schema"]

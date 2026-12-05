@@ -256,13 +256,37 @@ def test_postgres_bootstrap_migrations_and_runtime_isolation(postgres_test):
                         )
                     )
                 ).all()
+                from commerce_catalog import models as catalog_models  # noqa: F401
+                from commerce_catalog.db import Base as CatalogBase
+                from commerce_identity import models as identity_models  # noqa: F401
+                from commerce_identity.db import Base as IdentityBase
+                from commerce_inventory import models  # noqa: F401
+                from commerce_inventory.db import Base as InventoryBase
                 from commerce_order import models as order_models
                 from commerce_order.db import Base as OrderBase
+                from commerce_payment import models as payment_models  # noqa: F401
+                from commerce_payment.db import Base as PaymentBase
 
                 assert order_models.OrderRecord.__table__.schema == "commerce_orders"
                 expected = {(s.schema, "alembic_version") for s in DATABASE_SPECS}
                 expected.update(
                     (table.schema, table.name) for table in OrderBase.metadata.tables.values()
+                )
+                expected.update(
+                    ("commerce_catalog", name)
+                    for name in (table.name for table in CatalogBase.metadata.tables.values())
+                )
+                expected.update(
+                    ("commerce_inventory", name)
+                    for name in (table.name for table in InventoryBase.metadata.tables.values())
+                )
+                expected.update(
+                    ("commerce_payments", name)
+                    for name in (table.name for table in PaymentBase.metadata.tables.values())
+                )
+                expected.update(
+                    ("commerce_identity", name)
+                    for name in (table.name for table in IdentityBase.metadata.tables.values())
                 )
                 assert set(tables) == expected
             # Autogenerate must ignore actual tables outside the service, not just version tables.

@@ -1,25 +1,36 @@
 openapi: 3.1.0
 info:
-  title: Catalog internal batch — Order integration draft
-  version: 0.1.0-draft
+  title: Catalog internal product lookup
+  version: 0.2.0
   description: >-
-    PROPOSED shape/auth for the existing internal batch route. Used by Order's
-    adapter and tests; Catalog handler/auth are not implemented or accepted by
-    the producer merely because this file exists. Never expose this route via Gateway.
+    Implemented by Catalog (CAT-01). Callers are Inventory (INV-01, warehouse
+    initialization) and Order (checkout quote and snapshot). Never expose this
+    route through the public Gateway.
 paths:
   /internal/products/batch:
     post:
       operationId: internalProductsBatch
       security:
         - serviceBearer: []
+      description: >-
+        Authorize the caller with its service credential. Return the requested
+        products that exist, including drafts and discontinued products: Inventory
+        needs them for warehouse initialization, and Order must reject non-ACTIVE
+        products without showing their details to customers. Omit IDs that do not
+        exist; never return duplicate or unrequested IDs.
+      parameters:
+        - in: header
+          name: X-Request-Id
+          schema:
+            type: string
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              additionalProperties: false
               required: [productIds]
+              additionalProperties: false
               properties:
                 productIds:
                   type: array
@@ -29,33 +40,31 @@ paths:
                   items: {type: string, format: uuid}
       responses:
         '200':
-          description: >-
-            Found products, in any order. Omit missing IDs. No duplicate or
-            unrequested IDs. Includes status for the trusted Order caller;
-            Order must not expose inactive product information to customers.
+          description: Existing products in request order; items is empty when none exist.
           content:
             application/json:
               schema:
                 type: object
-                additionalProperties: true
                 required: [items]
+                additionalProperties: true
                 properties:
                   items:
                     type: array
                     maxItems: 50
                     items: {$ref: '#/components/schemas/BatchProduct'}
-        '400': {description: Invalid request}
-        '401': {description: Missing or invalid service credential}
-        '403': {description: Caller lacks access to the internal route}
-        '503': {description: Catalog temporarily unavailable}
+        '400': {description: Invalid request.}
+        '401': {description: Missing or invalid service credential.}
+        '403': {description: Caller is not allowed to access this endpoint.}
+        '503': {description: Catalog is unavailable or the credential is not configured.}
 components:
   securitySchemes:
     serviceBearer:
       type: http
       scheme: bearer
       description: >-
-        Proposed caller-specific server credential, separate from customer JWT.
-        Source is CATALOG_SERVICE_TOKEN in Order; verify/rotate outside Git.
+        Server credential separate from customer JWTs. Catalog reads it from
+        CATALOG_SERVICE_TOKEN; Inventory and Order send their CATALOG_SERVICE_TOKEN.
+        Verify and rotate outside Git.
   schemas:
     BatchProduct:
       type: object
