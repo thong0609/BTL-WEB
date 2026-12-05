@@ -129,6 +129,35 @@ async def register_user(
     return _view(user)
 
 
+async def create_admin_user(
+    session: AsyncSession, *, email: str, full_name: str, password: str
+) -> UserView:
+    """Create an ADMIN. Only the one-off command line tool calls this.
+
+    It is deliberately not ``register_user`` with a ``role`` argument: nothing reachable
+    over HTTP can name a role (UC-ID-01). An email that already has an account, whatever
+    its role, is refused and left untouched: no account is ever promoted. ``email`` must
+    already be normalized.
+    """
+    password_hash = await hash_password(password)
+    user = User(
+        email=email,
+        password_hash=password_hash,
+        full_name=full_name,
+        role="ADMIN",
+        status="ACTIVE",
+    )
+    try:
+        async with session.begin():
+            session.add(user)
+            await session.flush()
+    except IntegrityError as error:
+        if violated_constraint(error) == "uq_users_email":
+            raise ServiceError(409, "CONFLICT", "Email is already registered") from error
+        raise
+    return _view(user)
+
+
 def _invalid_credentials() -> ServiceError:
     return ServiceError(401, "AUTH_INVALID", "Invalid email or password")
 
