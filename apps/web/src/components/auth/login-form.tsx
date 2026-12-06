@@ -30,6 +30,9 @@ export function LoginForm() {
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // `submitting` is React state: it is still false when a second submit arrives in the same tick.
+  // This ref is set synchronously, so only one request is ever in flight.
+  const inFlight = useRef(false);
 
   // Google sends the browser back here with ?google=... when the popup was not used. Read it once;
   // it stays until the user starts another sign-in, so the redirect rule below cannot swallow it.
@@ -68,20 +71,25 @@ export function LoginForm() {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting || inFlight.current) return;
+    inFlight.current = true;
     setFormError(null);
     dismissLanding();
     const checked = validateLogin({ email, password });
     if (!checked.ok) {
       setErrors(checked.errors);
+      inFlight.current = false;
       return;
     }
     setErrors({});
     setSubmitting(true);
     try {
       await auth.login(checked.value.email, checked.value.password);
+      // On success `inFlight` stays true: the signed-in rule below redirects, and `submitting` is
+      // reset in `finally`, so without it a second request could start before the redirect.
     } catch (error) {
       setFormError(describeAuthError(error, "login"));
+      inFlight.current = false;
     } finally {
       setSubmitting(false);
     }
