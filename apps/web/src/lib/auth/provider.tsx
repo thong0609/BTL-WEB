@@ -13,6 +13,8 @@ type AuthContextValue = {
   /** The first session check failed for a reason other than "no session" (network, 5xx). */
   restoreFailed: boolean;
   retryRestore: () => void;
+  /** Ask the server for the session now (e.g. after Google set the refresh cookie). Rejects on network/5xx. */
+  restore: SessionManager["restore"];
   login: (email: string, password: string) => Promise<AuthUser>;
   register: (email: string, fullName: string, password: string) => Promise<AuthUser>;
   logout: () => Promise<void>;
@@ -50,6 +52,7 @@ export function AuthProvider({ children, manager: injected }: { children: ReactN
         setRestoreFailed(false);
         manager.restore().catch(() => setRestoreFailed(true));
       },
+      restore: manager.restore,
       login: manager.login,
       register: manager.register,
       logout: manager.logout,

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AuthCard } from "./auth-card";
+import { SignInMethods } from "./sign-in-methods";
 import { roleLabel, statusLabel } from "@/lib/auth/account";
 import { isActiveUser } from "@/lib/auth/guard";
 import { useAuth } from "@/lib/auth/provider";
@@ -74,6 +75,7 @@ export function AccountView() {
           Không tải được thông tin mới nhất. Đang hiển thị thông tin từ lần đăng nhập.
         </p>
       ) : null}
+      <SignInMethods />
       <button
         type="button"
         onClick={onLogout}

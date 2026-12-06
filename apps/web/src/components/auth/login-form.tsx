@@ -2,13 +2,18 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { AuthCard } from "./auth-card";
+import { GoogleSignInButton } from "./google-button";
 import { TextField } from "./text-field";
 import { describeAuthError, fieldErrorMessage, validateLogin } from "@/lib/auth/forms";
 import type { FieldErrorCode } from "@/lib/auth/forms";
-import { authPageUrl, decideGuestOnly } from "@/lib/auth/guard";
+import { googleErrorMessage, flowFailureMessage } from "@/lib/auth/google-errors";
+import { decideLoginLanding } from "@/lib/auth/google-flow";
+import { parseGoogleRedirect } from "@/lib/auth/google-message";
+import type { GoogleAuthResult } from "@/lib/auth/google-message";
+import { authPageUrl, isSignedIn } from "@/lib/auth/guard";
 import { useAuth } from "@/lib/auth/provider";
 
 type Errors = Partial<Record<"email" | "password", FieldErrorCode>>;
@@ -26,8 +31,36 @@ export function LoginForm() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // Google sends the browser back here with ?google=... when the popup was not used. Read it once;
+  // it stays until the user starts another sign-in, so the redirect rule below cannot swallow it.
+  const [landing, setLanding] = useState<GoogleAuthResult | null>(() => parseGoogleRedirect(params));
+  const [landingNotice, setLandingNotice] = useState<string | null>(
+    landing?.status === "error" ? googleErrorMessage(landing.code) : null,
+  );
+  const landingHandled = useRef(false);
+  const { restore } = auth;
+  useEffect(() => {
+    if (landing === null || landingHandled.current) return;
+    landingHandled.current = true;
+    if (landing.status === "error") {
+      // Take the result out of the address bar so a reload does not show it again.
+      router.replace(authPageUrl("/login", next), { scroll: false });
+      return;
+    }
+    // Success: the callback set the refresh cookie; fetch the session. The signed-in rule moves on.
+    restore()
+      .then((state) => {
+        if (!isSignedIn(state)) setLandingNotice(flowFailureMessage("no-session"));
+      })
+      .catch(() => setLandingNotice(flowFailureMessage("network")));
+  }, [landing, next, restore, router]);
+  function dismissLanding() {
+    setLanding(null);
+    setLandingNotice(null);
+  }
+
   // After a successful login, or when a signed-in user opens this page, go on to the target.
-  const decision = decideGuestOnly(auth.state, next);
+  const decision = decideLoginLanding(auth.state, next, landing);
   const target = decision.kind === "redirect" ? decision.to : null;
   useEffect(() => {
     if (target !== null) router.replace(target);
@@ -37,6 +70,7 @@ export function LoginForm() {
     event.preventDefault();
     if (submitting) return;
     setFormError(null);
+    dismissLanding();
     const checked = validateLogin({ email, password });
     if (!checked.ok) {
       setErrors(checked.errors);
@@ -58,6 +92,11 @@ export function LoginForm() {
       {justRegistered ? (
         <p role="status" className="mb-4 text-sm border border-black rounded px-3 py-2 bg-neutral-50">
           Đăng ký thành công. Hãy đăng nhập.
+        </p>
+      ) : null}
+      {landingNotice ? (
+        <p role="alert" className="mb-4 text-sm text-red-700">
+          {landingNotice}
         </p>
       ) : null}
       {auth.restoreFailed ? (
@@ -99,6 +138,7 @@ export function LoginForm() {
           {submitting ? "Đang đăng nhập..." : "Đăng nhập"}
         </button>
       </form>
+      <GoogleSignInButton disabled={submitting} onStart={dismissLanding} />
       <p className="mt-6 text-sm text-neutral-600">
         Chưa có tài khoản?{" "}
         <Link href={authPageUrl("/register", next)} className="font-semibold text-black underline">

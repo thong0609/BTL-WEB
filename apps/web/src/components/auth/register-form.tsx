@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { AuthCard } from "./auth-card";
+import { GoogleSignInButton } from "./google-button";
 import { TextField } from "./text-field";
 import { describeAuthError, fieldErrorMessage, validateRegister } from "@/lib/auth/forms";
 import type { FieldErrorCode } from "@/lib/auth/forms";
@@ -112,6 +113,7 @@ export function RegisterForm() {
           {submitting ? "Đang đăng ký..." : "Đăng ký"}
         </button>
       </form>
+      <GoogleSignInButton disabled={submitting} />
       <p className="mt-6 text-sm text-neutral-600">
         Đã có tài khoản?{" "}
         <Link href={authPageUrl("/login", next)} className="font-semibold text-black underline">
