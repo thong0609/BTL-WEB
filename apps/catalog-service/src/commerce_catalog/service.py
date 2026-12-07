@@ -6,7 +6,7 @@ import zlib
 from email.parser import BytesParser
 from email.policy import HTTP
 from pathlib import Path
-from typing import cast
+from typing import Literal, cast
 from uuid import UUID, uuid4
 
 from sqlalchemy import ColumnElement, Select, func, or_, select, text
@@ -670,6 +670,7 @@ async def batch_lookup(session: AsyncSession, product_ids: list[UUID]) -> Intern
                 name=p.name,
                 status=cast(ProductStatus, p.status),
                 price_amount=p.price_amount,
+                currency=cast(Literal["VND"], p.currency),
                 version=p.version,
             )
             for pid in product_ids
