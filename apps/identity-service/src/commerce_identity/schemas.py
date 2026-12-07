@@ -8,6 +8,7 @@ from pydantic import AfterValidator, StringConstraints
 
 from commerce_backend_common.schemas import ApiModel
 from commerce_identity.emails import normalize_email
+from commerce_identity.text_safety import has_unstorable_text
 
 # Deliberately loose (one "@", no whitespace, a dot in the domain), like the web form check.
 _EMAIL_SHAPE = re.compile(r"[^\s@]+@[^\s@.]+(\.[^\s@.]+)+")
@@ -18,10 +19,18 @@ PASSWORD_MAX_LENGTH = 128
 
 
 def _normalized_email(value: str) -> str:
+    if has_unstorable_text(value):
+        raise ValueError("Email is not valid")
     email = normalize_email(value)
     if not _EMAIL_SHAPE.fullmatch(email):
         raise ValueError("Email is not valid")
     return email
+
+
+def _storable_name(value: str) -> str:
+    if has_unstorable_text(value):
+        raise ValueError("Full name is not valid")
+    return value
 
 
 Email = Annotated[str, StringConstraints(strict=True), AfterValidator(_normalized_email)]
@@ -31,6 +40,7 @@ FullName = Annotated[
     StringConstraints(
         strict=True, strip_whitespace=True, min_length=1, max_length=FULL_NAME_MAX_LENGTH
     ),
+    AfterValidator(_storable_name),
 ]
 NewPassword = Annotated[
     str,
