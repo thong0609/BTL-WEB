@@ -181,6 +181,7 @@ def test_rabbitmq_routing_ack_deadletter_smoke_and_cleanup(rabbitmq_test):
                     assert parse_envelope(message.body) == probe
                     await message.ack()
             events = await channel.get_queue("order.events")
+            assert events.declaration_result.consumer_count == 0
             for key in EVENT_ROUTES:
                 await broker.publish(
                     EVENTS, key, MessageEnvelope.new("TransportProbe", uuid4(), {})
