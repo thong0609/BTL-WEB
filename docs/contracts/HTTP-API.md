@@ -91,6 +91,7 @@ Không trả trực tiếp order_workflows với operationId, retry payload hay 
 | FORBIDDEN | 403 | Không thử lại cùng quyền |
 | CONFLICT | 409 của `/auth/register` | Email đã được đăng ký (không phân biệt hoa thường); báo lỗi ở ô email |
 | REAUTH_FAILED | 403 của `/auth/google/link/begin` | Mật khẩu xác thực lại sai hoặc tài khoản không có mật khẩu; không gọi refresh (đề xuất) |
+| RATE_LIMITED | 429 của `/auth/login`, `/auth/register`, `/auth/google/link/begin` | Message chung `Too many requests`; chờ `details.retryAfterSeconds` giây rồi thử lại; xem mục 5B (đề xuất, chưa triển khai) |
 | NOT_FOUND | 404 | Không lộ tài nguyên người khác |
 | PRICE_CHANGED | 409 trước tạo đơn | Xem quote mới, xác nhận lại |
 | IDEMPOTENCY_CONFLICT | 409 | Không dùng key cũ cho payload mới |
@@ -152,7 +153,7 @@ Hành vi đã triển khai:
 - **`GET /users/me/identities`:** cần `Authorization: Bearer`; trả `{hasPassword, identities:[{provider: "GOOGLE", email}]}` với `email` là email Google đã chuẩn hóa lúc liên kết. Như `GET /users/me`, User DISABLED vẫn nhận 200. Có `Cache-Control: no-store`.
 - Google token không được lưu và không có trong response nào.
 
-Rate limiting và 429 cho các endpoint auth chưa nằm trong đề xuất này; sẽ có quyết định riêng.
+Giới hạn tần suất và 429 của các endpoint auth được mô tả ở mục 5B (đoạn "Giới hạn tần suất"); Google `start` và `callback` chưa có 429 (là điều hướng của trình duyệt, JSON 429 sẽ hiện thô trong popup).
 
 ## 5B. Đăng ký và đăng nhập bằng Email/Password (đã triển khai trong Identity)
 
@@ -160,8 +161,8 @@ Các endpoint này chạy trong Identity. Chúng chưa đi qua Gateway (DEC-15),
 
 | Endpoint | Thành công | Lỗi |
 | --- | --- | --- |
-| `POST /auth/register` | 201 `User` (CUSTOMER, ACTIVE); không đăng nhập, không đặt cookie | 400 `VALIDATION_ERROR`; 409 `CONFLICT` (email đã có); 503 |
-| `POST /auth/login` | 200 `Token` kèm `Set-Cookie` refresh | 400 `VALIDATION_ERROR`; 401 `AUTH_INVALID`; 403 `FORBIDDEN`; 503 |
+| `POST /auth/register` | 201 `User` (CUSTOMER, ACTIVE); không đăng nhập, không đặt cookie | 400 `VALIDATION_ERROR`; 409 `CONFLICT` (email đã có); 429 `RATE_LIMITED` (đề xuất); 503 |
+| `POST /auth/login` | 200 `Token` kèm `Set-Cookie` refresh | 400 `VALIDATION_ERROR`; 401 `AUTH_INVALID`; 403 `FORBIDDEN`; 429 `RATE_LIMITED` (đề xuất); 503 |
 | `POST /auth/refresh` | 200 `Token` kèm `Set-Cookie` refresh mới | 401 `AUTH_INVALID` / `SESSION_EXPIRED`; 403 `FORBIDDEN` (sai Origin); 503 |
 | `POST /auth/logout` | 204 kèm `Set-Cookie` xóa cookie | 403 `FORBIDDEN` (sai Origin); 503 |
 | `GET /users/me` | 200 `User` | 401 `AUTH_INVALID`; 503 |
@@ -175,7 +176,14 @@ Các endpoint này chạy trong Identity. Chúng chưa đi qua Gateway (DEC-15),
 - **Logout:** thu hồi cả family của token trong cookie rồi xóa cookie (`Max-Age=0`, cùng Path/HttpOnly/SameSite/Secure). Luôn trả 204, kể cả khi thiếu cookie, cookie sai dạng hoặc token không tồn tại, để logout không dùng được để dò token. Access Token đã cấp vẫn dùng được đến khi hết hạn (tối đa 15 phút).
 - **Kiểm tra nguồn gốc (DEC-17, vẫn PROPOSED):** `/auth/refresh` và `/auth/logout` chỉ nhận request có `Origin` khớp một origin trong `AUTH_TRUSTED_ORIGINS` (danh sách phân tách dấu phẩy, ví dụ `http://localhost:3100`); thiếu `Origin` thì dùng origin của `Referer`. `Origin: null`, `Origin` sai, nhiều header `Origin`/`Referer`, hoặc thiếu cả hai đều trả 403 `FORBIDDEN` và không đọc cookie hay database. `Origin` sai không được thay bằng `Referer`. Để trống `AUTH_TRUSTED_ORIGINS` thì hai endpoint này từ chối mọi request. Giá trị sai (không phải `scheme://host[:port]`, có path hoặc `*`) làm service không khởi động.
 - **`GET /users/me`:** cần header `Authorization: Bearer <Access Token>`; mọi lỗi về token (thiếu, sai dạng, sai chữ ký hoặc issuer, hết hạn, user không còn tồn tại) trả 401 `AUTH_INVALID`. User DISABLED vẫn nhận 200 với `status: "DISABLED"`: người gọi (như Inventory) tự kiểm `status`. Role và status lấy từ database mỗi lần gọi, không lấy từ token. Có `Cache-Control: no-store`.
-- **Chưa có:** giới hạn tần suất và 429. Đăng nhập Google, liên kết tài khoản và `GET /users/me/identities` nằm ở mục 5A.
+- **Giới hạn tần suất (429 `RATE_LIMITED`), đề xuất, chưa triển khai:**
+  - Chỉ ba endpoint có thể trả 429: `POST /auth/login`, `POST /auth/register` và `POST /auth/google/link/begin`. `GET /users/me` và `GET /users/me/identities` không bao giờ trả 429 (Inventory, Catalog, Payment gọi từ cùng một địa chỉ, giới hạn sẽ chặn nhầm cả hệ thống). `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/google/start` và `GET /auth/google/callback` chưa có 429 ở giai đoạn đầu; việc thêm sau này là thay đổi contract riêng.
+  - `POST /auth/login` chỉ tính các lần trả 401 `AUTH_INVALID`; lần trả 403 `FORBIDDEN` (tài khoản DISABLED, mật khẩu đúng) không được tính.
+  - Response: HTTP 429, body theo Error envelope với `code` = `RATE_LIMITED`, `message` = `Too many requests` và `details.retryAfterSeconds` (số nguyên >= 1, số giây cần chờ). Header `Retry-After` (số nguyên giây) và `Cache-Control: no-store` đi kèm.
+  - Giới hạn áp cho mọi email như nhau, kể cả email chưa đăng ký, nên response 429 không cho biết email có tồn tại hay không.
+  - Gateway hiện làm rơi `Retry-After` (DEC-15 chưa làm), nên kênh đáng tin cậy là `details.retryAfterSeconds` trong body; client không được chỉ dựa vào header.
+  - Ngưỡng, cửa sổ thời gian và cách đếm là cấu hình của Identity, không thuộc contract này.
+- Đăng nhập Google, liên kết tài khoản và `GET /users/me/identities` nằm ở mục 5A.
 
 ## 6. API nội bộ
 
