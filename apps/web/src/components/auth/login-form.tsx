@@ -7,7 +7,7 @@ import type { FormEvent } from "react";
 import { AuthCard } from "./auth-card";
 import { GoogleSignInButton } from "./google-button";
 import { TextField } from "./text-field";
-import { describeAuthError, fieldErrorMessage, validateLogin } from "@/lib/auth/forms";
+import { describeAuthError, fieldErrorMessage, firstErrorField, validateLogin } from "@/lib/auth/forms";
 import type { FieldErrorCode } from "@/lib/auth/forms";
 import { googleErrorMessage, flowFailureMessage } from "@/lib/auth/google-errors";
 import { decideLoginLanding } from "@/lib/auth/google-flow";
@@ -17,6 +17,9 @@ import { authPageUrl, isSignedIn } from "@/lib/auth/guard";
 import { useAuth } from "@/lib/auth/provider";
 
 type Errors = Partial<Record<"email" | "password", FieldErrorCode>>;
+
+const FIELD_ORDER = ["email", "password"] as const;
+const FIELD_IDS = { email: "login-email", password: "login-password" } as const;
 
 export function LoginForm() {
   const auth = useAuth();
@@ -79,6 +82,8 @@ export function LoginForm() {
     if (!checked.ok) {
       setErrors(checked.errors);
       inFlight.current = false;
+      const first = firstErrorField(checked.errors, FIELD_ORDER);
+      if (first) document.getElementById(FIELD_IDS[first])?.focus();
       return;
     }
     setErrors({});
@@ -108,9 +113,16 @@ export function LoginForm() {
         </p>
       ) : null}
       {auth.restoreFailed ? (
-        <p role="alert" className="mb-4 text-sm text-red-700">
-          Không kiểm tra được phiên đăng nhập hiện tại. Bạn vẫn có thể đăng nhập bên dưới.
-        </p>
+        <div role="alert" className="mb-4 text-sm text-red-700">
+          <p>Không kiểm tra được phiên đăng nhập hiện tại. Bạn vẫn có thể đăng nhập bên dưới.</p>
+          <button
+            type="button"
+            onClick={auth.retryRestore}
+            className="mt-2 py-1 px-3 border border-black rounded text-sm font-semibold text-black hover:bg-neutral-100"
+          >
+            Thử lại
+          </button>
+        </div>
       ) : null}
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <TextField

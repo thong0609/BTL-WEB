@@ -4,6 +4,7 @@ import { ApiError } from "../src/lib/api-client";
 import {
   describeAuthError,
   fieldErrorMessage,
+  firstErrorField,
   validateLogin,
   validateRegister,
   type FieldErrorCode,
@@ -160,10 +161,41 @@ test("every error code has a Vietnamese message", () => {
 const apiError = (status: number, code = "X", message = "server text") =>
   new ApiError(message, code, status, "req-1");
 
-test("login treats 401, 403 and 400 as the same generic message", () => {
-  const messages = [401, 403, 400].map((s) => describeAuthError(apiError(s), "login"));
+test("login treats 401 and 400 as the same generic message", () => {
+  const messages = [401, 400].map((s) => describeAuthError(apiError(s), "login"));
   assert.equal(new Set(messages).size, 1);
   assert.equal(messages[0], "Email hoặc mật khẩu không đúng.");
+});
+
+test("login shows a locked-account message only for 403", () => {
+  const locked = describeAuthError(apiError(403, "FORBIDDEN"), "login");
+  assert.equal(locked, "Tài khoản này đã bị khóa. Vui lòng liên hệ quản trị viên.");
+  assert.notEqual(locked, describeAuthError(apiError(401), "login"));
+  assert.notEqual(locked, describeAuthError(apiError(500), "login"));
+  assert.doesNotMatch(describeAuthError(apiError(403), "login"), /server text/);
+});
+
+test("a 403 on register is not the locked-account message", () => {
+  assert.doesNotMatch(describeAuthError(apiError(403), "register"), /khóa/);
+});
+
+test("firstErrorField follows the page order, not the object key order", () => {
+  const order = ["fullName", "email", "password", "confirmPassword"] as const;
+  assert.equal(firstErrorField({ confirmPassword: "mismatch", email: "invalid_email" }, order), "email");
+  assert.equal(firstErrorField({ password: "too_short" }, order), "password");
+  assert.equal(firstErrorField({ fullName: "required", confirmPassword: "mismatch" }, order), "fullName");
+  assert.equal(firstErrorField({}, order), null);
+});
+
+test("firstErrorField on real validation output picks the topmost failing field", () => {
+  const result = validateRegister({ ...validRegister, email: "nope", password: "short", confirmPassword: "x" });
+  assert.equal(result.ok, false);
+  if (!result.ok) {
+    assert.equal(firstErrorField(result.errors, ["fullName", "email", "password", "confirmPassword"]), "email");
+  }
+  const login = validateLogin({ email: "user@example.com", password: "" });
+  assert.equal(login.ok, false);
+  if (!login.ok) assert.equal(firstErrorField(login.errors, ["email", "password"]), "password");
 });
 
 test("register maps 409 to email taken and 400 to invalid fields", () => {

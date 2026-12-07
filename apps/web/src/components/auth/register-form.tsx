@@ -7,13 +7,21 @@ import type { FormEvent } from "react";
 import { AuthCard } from "./auth-card";
 import { GoogleSignInButton } from "./google-button";
 import { TextField } from "./text-field";
-import { describeAuthError, fieldErrorMessage, validateRegister } from "@/lib/auth/forms";
+import { describeAuthError, fieldErrorMessage, firstErrorField, validateRegister } from "@/lib/auth/forms";
 import type { FieldErrorCode } from "@/lib/auth/forms";
 import { authPageUrl, decideGuestOnly } from "@/lib/auth/guard";
 import { useAuth } from "@/lib/auth/provider";
 
 type Field = "fullName" | "email" | "password" | "confirmPassword";
 type Errors = Partial<Record<Field, FieldErrorCode>>;
+
+const FIELD_ORDER = ["fullName", "email", "password", "confirmPassword"] as const;
+const FIELD_IDS = {
+  fullName: "register-full-name",
+  email: "register-email",
+  password: "register-password",
+  confirmPassword: "register-confirm-password",
+} as const;
 
 export function RegisterForm() {
   const auth = useAuth();
@@ -48,6 +56,8 @@ export function RegisterForm() {
     if (!checked.ok) {
       setErrors(checked.errors);
       inFlight.current = false;
+      const first = firstErrorField(checked.errors, FIELD_ORDER);
+      if (first) document.getElementById(FIELD_IDS[first])?.focus();
       return;
     }
     setErrors({});

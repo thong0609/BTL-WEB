@@ -53,7 +53,12 @@ export function AuthProvider({ children, manager: injected }: { children: ReactN
         manager.restore().catch(() => setRestoreFailed(true));
       },
       restore: manager.restore,
-      login: manager.login,
+      // A successful sign-in proves the server is reachable, so the old "could not check" notice goes.
+      login: async (email, password) => {
+        const user = await manager.login(email, password);
+        setRestoreFailed(false);
+        return user;
+      },
       register: manager.register,
       logout: manager.logout,
       authorizedRequest: manager.authorizedRequest,
