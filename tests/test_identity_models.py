@@ -276,6 +276,7 @@ def test_identity_runtime_migration_and_rotation(postgres_test):
                     "uq_refresh_sessions_one_unrevoked_per_family",
                     "ix_refresh_sessions_user_id_revoked_at",
                     "ix_refresh_sessions_family_expires_at",
+                    "ix_refresh_sessions_replaced_by_id",
                 },
             ),
             (
