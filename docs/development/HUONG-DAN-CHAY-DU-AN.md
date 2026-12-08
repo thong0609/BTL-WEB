@@ -259,6 +259,17 @@ uv run --locked --all-packages python -m commerce_identity create-admin --email 
 
 Lệnh hỏi mật khẩu hai lần ở prompt ẩn (10 đến 128 ký tự). Mật khẩu không nhận qua tham số hay biến môi trường và không đọc từ pipe. Email đã có tài khoản (kể cả CUSTOMER) bị từ chối, tài khoản đó không bị đổi quyền. Có thể chạy lại cho ADMIN khác. Lệnh in id và email của tài khoản vừa tạo, không bao giờ in mật khẩu. `python -m commerce_identity` không kèm lệnh vẫn là chạy service.
 
+**Dọn phiên đăng nhập hết hạn (Identity).** Bảng `refresh_sessions` chỉ lớn lên: mỗi lần đăng nhập hoặc refresh thêm một dòng. Lệnh sau xóa các phiên đã chết từ lâu, chạy một lần hoặc theo lịch (chưa có người lập lịch):
+
+```powershell
+uv run --locked --all-packages python -m commerce_identity purge-sessions --dry-run
+uv run --locked --all-packages python -m commerce_identity purge-sessions
+```
+
+Chỉ xóa dòng có `family_expires_at` sớm hơn hiện tại trừ `--older-than-days` ngày (mặc định 7); phiên còn dùng được hoặc mới hết hạn không bị đụng. `--batch-size` (mặc định 1000) là cỡ lô; mỗi lô một transaction và luôn lấy trọn cả family. `--dry-run` chỉ đếm, không xóa. Lệnh dùng `DATABASE_URL` runtime của service như `create-admin`, in `Deleted N rows in M batches`, thoát 0 khi xong, 1 khi lỗi (không có DB, DB lỗi, hoặc vi phạm khóa ngoại), 2 khi sai tham số. Chạy lại nhiều lần vô hại.
+
+Lưu ý khi dùng thật: lệnh chưa được lập lịch (người lập lịch chưa chốt). `--older-than-days` tối đa 3650 và `--batch-size` tối đa 100000, vượt thì thoát mã 2. Cột `replaced_by_id` (khóa ngoại tự tham chiếu) chưa có index nên mỗi dòng bị xóa làm Postgres quét cả bảng; trên bảng lớn (cỡ vài chục nghìn dòng trở lên) một lô có thể vượt timeout truy vấn và lệnh thoát 1 kèm số dòng đã xóa, chạy lại sẽ tiếp tục phần còn lại. Một migration riêng thêm index này sẽ có sau. Trong lúc đó có thể nâng timeout bằng biến môi trường `DB_QUERY_TIMEOUT_SECONDS` (mặc định 5, tối đa 30), ví dụ `set DB_QUERY_TIMEOUT_SECONDS=30` trước khi chạy lệnh.
+
 ## 7. Những lần chạy tiếp theo
 
 Nếu không đổi dependency/schema/env thì không cần clone, copy env, cài lại package, bootstrap hoặc migration. Làm như sau:
