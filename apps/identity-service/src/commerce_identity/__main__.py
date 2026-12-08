@@ -19,6 +19,9 @@ def serve() -> None:
         host=settings.http_host,
         port=settings.http_port,
         access_log=False,
+        # Never believe X-Forwarded-* from the peer: uvicorn trusts loopback by default, and
+        # behind Next/Gateway everyone shares one peer address.
+        proxy_headers=False,
     )
 
 

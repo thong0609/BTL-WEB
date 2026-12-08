@@ -78,6 +78,18 @@ def load_private_key(pem: str | bytes) -> rsa.RSAPrivateKey:
     return key
 
 
+def _canonical_uuid(value: str) -> UUID:
+    """The UUID in ``sub``, only when written the way this service writes it.
+
+    ``UUID()`` also accepts braces, ``urn:uuid:``, no hyphens and upper case; none of those
+    is ever issued here, so a token carrying one is refused.
+    """
+    parsed = UUID(value)
+    if str(parsed) != value:
+        raise ValueError("subject is not a canonical UUID")
+    return parsed
+
+
 class AccessTokenService:
     """Signs and verifies Access Tokens with one RSA key.
 
@@ -136,7 +148,7 @@ class AccessTokenService:
                 options={"require": _REQUIRED_CLAIMS},
             )
             return AccessTokenClaims(
-                user_id=UUID(payload["sub"]),
+                user_id=_canonical_uuid(payload["sub"]),
                 issued_at=datetime.fromtimestamp(payload["iat"], UTC),
                 expires_at=datetime.fromtimestamp(payload["exp"], UTC),
             )
