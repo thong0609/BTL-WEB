@@ -35,6 +35,7 @@ from commerce_identity.google_oauth import (
 from commerce_identity.models import User, UserIdentity
 from commerce_identity.passwords import verify_against_dummy, verify_password
 from commerce_identity.schemas import FULL_NAME_MAX_LENGTH
+from commerce_identity.text_safety import has_unstorable_text, strip_unstorable_text
 
 PROVIDER = "GOOGLE"
 _UQ_USER_EMAIL = "uq_users_email"
@@ -68,10 +69,16 @@ def _full_name(name: str | None, email: str) -> str | None:
     """The claim ``name``, else the part of the email before ``@`` as Google wrote it (so the
     capitals are kept); trimmed, at most 150 characters."""
     for candidate in (name or "", email.partition("@")[0]):
-        value = candidate.strip()[:FULL_NAME_MAX_LENGTH].strip()
+        # Characters the database cannot store are dropped, not refused: the name is only a label.
+        value = strip_unstorable_text(candidate).strip()[:FULL_NAME_MAX_LENGTH].strip()
         if value:
             return value
     return None
+
+
+def _is_storable(identity: GoogleIdentity) -> bool:
+    """``sub`` and the email go into the database as they are; the name is cleaned instead."""
+    return not (has_unstorable_text(identity.subject) or has_unstorable_text(identity.email))
 
 
 async def _user_by_id(session: AsyncSession, user_id: UUID) -> User | None:
@@ -91,6 +98,8 @@ async def sign_in_with_google(
     changes nothing: ACCOUNT_LINK_REQUIRED. A DISABLED account gets the same generic
     GOOGLE_AUTH_FAILED as any other failure.
     """
+    if not _is_storable(identity):
+        return GoogleResult(error=GOOGLE_AUTH_FAILED)
     for _ in range(_SIGN_IN_ATTEMPTS):
         try:
             async with session.begin():
@@ -164,6 +173,8 @@ async def link_google(
     Refused when the user already has a Google identity (the MVP allows one), when the
     ``sub`` belongs to someone else, or when the Google email is not the account's email.
     """
+    if not _is_storable(identity):
+        return GoogleResult(error=GOOGLE_AUTH_FAILED)
     try:
         email = normalize_email(identity.email)
     except ValueError:
