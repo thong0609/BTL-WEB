@@ -64,6 +64,7 @@ class RefreshSession(CreatedAtMixin, Base):
         ),
         Index("ix_refresh_sessions_user_id_revoked_at", "user_id", "revoked_at"),
         Index("ix_refresh_sessions_family_expires_at", "family_expires_at"),
+        Index("ix_refresh_sessions_replaced_by_id", "replaced_by_id"),
     )
 
     id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
