@@ -32,6 +32,7 @@ class AuthComponents:
     google_verifier: GoogleIdTokenVerifier | None
     refresh_cookie_secure: bool
     clock: Callable[[], datetime]
+    trusted_origins: frozenset[str] = frozenset()
 
 
 def auth_lifespan(config: Settings, clock: Callable[[], datetime] | None = None) -> AppLifespan:
@@ -70,6 +71,7 @@ def auth_lifespan(config: Settings, clock: Callable[[], datetime] | None = None)
                 google_verifier=google_verifier,
                 refresh_cookie_secure=config.refresh_cookie_secure,
                 clock=clock or _utc_now,
+                trusted_origins=frozenset(config.auth_trusted_origins),
             )
             try:
                 yield

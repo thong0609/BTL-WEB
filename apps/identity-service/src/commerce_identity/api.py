@@ -2,22 +2,65 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Response
+from fastapi import APIRouter, Cookie, Depends, Header, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from commerce_backend_common.errors import ServiceError
-from commerce_identity.auth_service import UserView, login_user, register_user
+from commerce_identity.access_tokens import AccessTokenService
+from commerce_identity.auth_service import (
+    LoginResult,
+    UserView,
+    get_current_user,
+    login_user,
+    logout_session,
+    refresh_session,
+    register_user,
+)
 from commerce_identity.components import AuthComponents, get_auth
 from commerce_identity.db import session_dependency
+from commerce_identity.origins import require_trusted_origin
 from commerce_identity.schemas import LoginRequest, RegisterRequest, TokenResponse, UserResponse
 
 REFRESH_COOKIE_NAME = "refreshToken"
 REFRESH_COOKIE_PATH = "/api/v1/auth"
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
+users_router = APIRouter(prefix="/api/v1/users", tags=["users"])
 
 SessionDep = Annotated[AsyncSession, Depends(session_dependency)]
 AuthDep = Annotated[AuthComponents, Depends(get_auth)]
+
+
+def _check_origin(request: Request, auth: AuthDep) -> None:
+    """Route-level dependency: runs before the cookie is read or the database is touched."""
+    require_trusted_origin(request, auth.trusted_origins)
+
+
+def _require_signing(auth: AuthComponents) -> AccessTokenService:
+    if auth.access_tokens is None:
+        raise ServiceError(503, "DEPENDENCY_UNAVAILABLE", "Authentication is not available")
+    return auth.access_tokens
+
+
+def _set_refresh_cookie(response: Response, auth: AuthComponents, result: LoginResult) -> None:
+    max_age = int((result.refresh_expires_at - auth.clock()).total_seconds())
+    response.set_cookie(
+        REFRESH_COOKIE_NAME,
+        result.refresh_token,
+        max_age=max(max_age, 1),
+        path=REFRESH_COOKIE_PATH,
+        httponly=True,
+        samesite="lax",
+        secure=auth.refresh_cookie_secure,
+    )
+
+
+def _token_response(result: LoginResult) -> TokenResponse:
+    return TokenResponse(
+        access_token=result.access_token.token,
+        expires_in=result.access_token.expires_in,
+        user=_user_response(result.user),
+    )
 
 
 def _user_response(user: UserView) -> UserResponse:
@@ -47,30 +90,70 @@ async def login(
     auth: AuthDep,
     user_agent: Annotated[str | None, Header()] = None,
 ) -> TokenResponse:
-    if auth.access_tokens is None:
-        # Checked first, so nothing is hashed or stored when signing is not configured.
-        raise ServiceError(503, "DEPENDENCY_UNAVAILABLE", "Authentication is not available")
+    # Checked first, so nothing is hashed or stored when signing is not configured.
+    access_tokens = _require_signing(auth)
     result = await login_user(
         session,
         email=body.email,
         password=body.password,
         user_agent=user_agent,
-        access_tokens=auth.access_tokens,
+        access_tokens=access_tokens,
         clock=auth.clock,
     )
-    max_age = int((result.refresh_expires_at - auth.clock()).total_seconds())
-    response.set_cookie(
+    _set_refresh_cookie(response, auth, result)
+    response.headers["Cache-Control"] = "no-store"
+    return _token_response(result)
+
+
+@router.post("/refresh", response_model=TokenResponse, dependencies=[Depends(_check_origin)])
+async def refresh(
+    response: Response,
+    session: SessionDep,
+    auth: AuthDep,
+    refresh_token: Annotated[str | None, Cookie(alias=REFRESH_COOKIE_NAME)] = None,
+    user_agent: Annotated[str | None, Header()] = None,
+) -> TokenResponse:
+    access_tokens = _require_signing(auth)
+    result = await refresh_session(
+        session,
+        token=refresh_token,
+        user_agent=user_agent,
+        access_tokens=access_tokens,
+        clock=auth.clock,
+    )
+    _set_refresh_cookie(response, auth, result)
+    response.headers["Cache-Control"] = "no-store"
+    return _token_response(result)
+
+
+@router.post("/logout", status_code=204, dependencies=[Depends(_check_origin)])
+async def logout(
+    session: SessionDep,
+    auth: AuthDep,
+    refresh_token: Annotated[str | None, Cookie(alias=REFRESH_COOKIE_NAME)] = None,
+) -> Response:
+    await logout_session(session, token=refresh_token, clock=auth.clock)
+    response = Response(status_code=204)
+    response.delete_cookie(
         REFRESH_COOKIE_NAME,
-        result.refresh_token,
-        max_age=max(max_age, 1),
         path=REFRESH_COOKIE_PATH,
         httponly=True,
         samesite="lax",
         secure=auth.refresh_cookie_secure,
     )
     response.headers["Cache-Control"] = "no-store"
-    return TokenResponse(
-        access_token=result.access_token.token,
-        expires_in=result.access_token.expires_in,
-        user=_user_response(result.user),
+    return response
+
+
+@users_router.get("/me", response_model=UserResponse)
+async def me(
+    response: Response,
+    session: SessionDep,
+    auth: AuthDep,
+    authorization: Annotated[str | None, Header()] = None,
+) -> UserResponse:
+    user = await get_current_user(
+        session, authorization=authorization, access_tokens=_require_signing(auth)
     )
+    response.headers["Cache-Control"] = "no-store"
+    return _user_response(user)
