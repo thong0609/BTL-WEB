@@ -261,6 +261,17 @@ def flipped_values(value: str):
 
 
 def mangled_values(value: str):
+    """Yield (label, mutated value), skipping a mutation that happens to change nothing.
+
+    The value is random: one without "-" or "_" (about 2% of runs) is left as it is by
+    "standard-alphabet", and the unchanged cookie would rightly be accepted.
+    """
+    for label, changed in _mangled_candidates(value):
+        if changed != value:
+            yield label, changed
+
+
+def _mangled_candidates(value: str):
     last = value[-1]
     other = "A" if last != "A" else "B"
     yield "empty", ""
