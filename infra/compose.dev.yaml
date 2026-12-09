@@ -47,6 +47,7 @@ services:
     environment:
       HTTP_HOST: 0.0.0.0
       HTTP_PORT: 3000
+      IDENTITY_BASE_URL: http://identity-service:3001
       CATALOG_BASE_URL: http://catalog-service:3002
       INVENTORY_BASE_URL: http://inventory-service:3003
       ORDER_BASE_URL: http://order-service:3004

@@ -127,7 +127,7 @@ Không cần cấu hình riêng này trên máy Docker chạy bình thường. K
 
 | Dấu hiệu | Kiểm tra / xử lý |
 | --- | --- |
-| UI login 404 | Gateway chưa chuyển tiếp route Identity (DEC-15); không thay bằng token tự khai |
+| UI login 404/503 | Kiểm tra `IDENTITY_BASE_URL` của Gateway và Identity đang chạy; không thay bằng token tự khai |
 | AUTH_UNAVAILABLE | Order không gọi được Identity: kiểm tra `IDENTITY_BASE_URL` và Identity có đang chạy, có `JWT_PRIVATE_KEY_PEM` |
 | Quote 503 | Kiểm tra phí ship, credential Catalog, API nội bộ và URL; chưa tạo đơn thì chưa giữ key |
 | POST timeout/5xx | Bấm gửi lại yêu cầu đang lưu; giữ nguyên key/body, không tạo đơn khác để thử |

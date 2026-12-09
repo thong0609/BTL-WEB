@@ -96,7 +96,7 @@ Không trả trực tiếp order_workflows với operationId, retry payload hay 
 
 Triển khai Order Step 6: danh sách dùng createdAt giảm dần rồi id giảm dần; count và items đọc trong cùng snapshot. `q` của `/admin/orders` tìm chuỗi con trong orderNumber, không phân biệt hoa/thường; khoảng trắng hai đầu được bỏ và ký tự `%`/`_` được hiểu theo nghĩa ký tự thường. Chưa tìm theo tên/điện thoại. API đọc đơn trả `Cache-Control: no-store`.
 
-Xác thực của Order: mỗi request có Bearer được Order kiểm bằng Identity `GET /api/v1/users/me` (`IDENTITY_BASE_URL`), không cache. Thiếu Bearer hoặc Identity trả 401 thì Order trả 401 `AUTH_INVALID`; User không ACTIVE trả 403 `FORBIDDEN`; Identity không gọi được, trả mã khác hoặc body sai dạng thì trả 503 `AUTH_UNAVAILABLE` (đóng mặc định). Không lấy user/role từ X-User-Id/X-Role của client. Trình duyệt vẫn chưa lấy được token qua Gateway vì Gateway chưa chuyển tiếp route của Identity (DEC-15).
+Xác thực của Order: mỗi request có Bearer được Order kiểm bằng Identity `GET /api/v1/users/me` (`IDENTITY_BASE_URL`), không cache. Thiếu Bearer hoặc Identity trả 401 thì Order trả 401 `AUTH_INVALID`; User không ACTIVE trả 403 `FORBIDDEN`; Identity không gọi được, trả mã khác hoặc body sai dạng thì trả 503 `AUTH_UNAVAILABLE` (đóng mặc định). Không lấy user/role từ X-User-Id/X-Role của client.
 
 ## 5. Mã lỗi nghiệp vụ
 
@@ -119,7 +119,7 @@ Xác thực của Order: mỗi request có Bearer được Order kiểm bằng I
 
 ## 5A. Đăng nhập Google và liên kết tài khoản
 
-Trạng thái: đã triển khai trong Identity (chưa đi qua Gateway, xem DEC-15). Các quyết định chi tiết cookie và redirect (DEC-16, DEC-17, DEC-18) vẫn là đề xuất cho tới khi nhóm duyệt. Spike Next rewrite (Next 16.4.3, chế độ standalone, upstream giả, kiểm bằng curl) cho thấy `302` kèm `Location`, nhiều `Set-Cookie` và `204` đi nguyên qua rewrite; Gateway hiện chưa chuyển tiếp những thứ này (DEC-15). Chưa kiểm bằng trình duyệt thật, `next dev`, HTTPS, Gateway thật, Google thật và COOP; xem rủi ro `window.opener` bên dưới.
+Trạng thái: đã triển khai trong Identity và đi qua Gateway (DEC-15, xem mục "Gateway và Identity" ở 5B). Các quyết định chi tiết cookie và redirect (DEC-16, DEC-17, DEC-18) vẫn là đề xuất cho tới khi nhóm duyệt. Spike Next rewrite (Next 16.4.3, chế độ standalone, upstream giả, kiểm bằng curl) cho thấy `302` kèm `Location`, nhiều `Set-Cookie` và `204` đi nguyên qua rewrite; Gateway giờ cũng chuyển tiếp chúng (DEC-15). Chưa kiểm bằng trình duyệt thật, `next dev`, HTTPS, Google thật và COOP; xem rủi ro `window.opener` bên dưới.
 
 Google chỉ xác thực danh tính. Identity xác minh ID Token, tìm hoặc tạo User nội bộ rồi cấp token của hệ thống; Google token không được lưu và không dùng làm token hệ thống.
 
@@ -173,7 +173,12 @@ Giới hạn tần suất và 429 của các endpoint auth được mô tả ở
 
 ## 5B. Đăng ký và đăng nhập bằng Email/Password (đã triển khai trong Identity)
 
-Các endpoint này chạy trong Identity. Chúng chưa đi qua Gateway (DEC-15), nên trình duyệt chưa gọi được qua `/api/v1` cho tới khi Gateway có route Identity.
+Các endpoint này chạy trong Identity và trình duyệt gọi qua Next rewrite `/api/v1` rồi Gateway.
+
+**Gateway và Identity (DEC-15).** Gateway có router riêng cho Identity ([identity.py](../../apps/api-gateway/src/commerce_gateway/identity.py), `IDENTITY_BASE_URL`), không dùng chung hàm forward JSON của Catalog, Inventory, Order:
+- Route cố định: `POST /auth/register|login|refresh|logout`, `GET /users/me`, `GET /users/me/identities`, `GET /auth/google/start|callback`, `POST /auth/google/link/begin`. Path khác không được mở.
+- Chiều vào: chuyển `Authorization`, `Origin`, `Referer`, `User-Agent` (giữ nguyên khi lặp, để Identity tự từ chối) và `X-Request-Id`. Header `Cookie` chỉ giữ `refreshToken`, `googleOAuth`, `googleLinkTicket`. Không chuyển `X-User-Id`, `X-Role`, `X-Forwarded-*`. Body chỉ nhận JSON. Query chỉ giữ `intent`, `display` (start) và `code`, `state`, `error` (callback).
+- Chiều ra: giữ mọi `Set-Cookie`, cùng `Cache-Control` (mặc định `no-store`), `Content-Security-Policy`, `Referrer-Policy`, `X-Content-Type-Options`, `Retry-After`. Nhận 200, 201, 204, 302, 400, 401, 403, 404, 409, 429, 503. `302` chỉ được tới một path trong site, riêng `/auth/google/start` được tới `https://accounts.google.com/`. HTML chỉ nhận từ `/auth/google/callback`. Lỗi JSON chỉ giữ `code`, `message`, `details` kèm `requestId` của Gateway. Trường hợp khác trả 502 `UPSTREAM_INVALID_RESPONSE`; không gọi được Identity trả 503 `DEPENDENCY_UNAVAILABLE`.
 
 | Endpoint | Thành công | Lỗi |
 | --- | --- | --- |
@@ -197,7 +202,7 @@ Các endpoint này chạy trong Identity. Chúng chưa đi qua Gateway (DEC-15),
   - `POST /auth/login` chỉ tính các lần trả 401 `AUTH_INVALID`; lần trả 403 `FORBIDDEN` (tài khoản DISABLED, mật khẩu đúng) không được tính.
   - Response: HTTP 429, body theo Error envelope với `code` = `RATE_LIMITED`, `message` = `Too many requests` và `details.retryAfterSeconds` (số nguyên >= 1, số giây cần chờ). Header `Retry-After` (số nguyên giây) và `Cache-Control: no-store` đi kèm.
   - Giới hạn áp cho mọi email như nhau, kể cả email chưa đăng ký, nên response 429 không cho biết email có tồn tại hay không.
-  - Gateway hiện làm rơi `Retry-After` (DEC-15 chưa làm), nên kênh đáng tin cậy là `details.retryAfterSeconds` trong body; client không được chỉ dựa vào header.
+  - Gateway chuyển tiếp `Retry-After` (DEC-15), nhưng kênh đáng tin cậy vẫn là `details.retryAfterSeconds` trong body; client không được chỉ dựa vào header.
   - Ngưỡng, cửa sổ thời gian và cách đếm là cấu hình của Identity, không thuộc contract này.
 - Đăng nhập Google, liên kết tài khoản và `GET /users/me/identities` nằm ở mục 5A.
 
