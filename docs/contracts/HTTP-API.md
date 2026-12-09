@@ -117,7 +117,7 @@ Trạng thái tích hợp auth hiện tại: Order có dependency xác thực đ
 
 ## 5A. Đăng nhập Google và liên kết tài khoản (đề xuất)
 
-Trạng thái: đề xuất, chưa triển khai. Chi tiết cookie và redirect phụ thuộc kết quả spike Next rewrite (302 và Set-Cookie của upstream có đi nguyên qua rewrite hay không); có thể chỉnh trước khi triển khai.
+Trạng thái: đề xuất, chưa triển khai. Spike Next rewrite (Next 16.4.3, chế độ standalone, upstream giả, kiểm bằng curl) cho thấy `302` kèm `Location`, nhiều `Set-Cookie` và `204` đi nguyên qua rewrite. Gateway hiện chưa chuyển tiếp những thứ này (DEC-15). Chưa kiểm bằng trình duyệt thật, `next dev`, HTTPS, Gateway thật, Google thật và COOP; chi tiết cookie và redirect có thể chỉnh trước khi triển khai.
 
 Google chỉ xác thực danh tính. Identity xác minh ID Token, tìm hoặc tạo User nội bộ rồi cấp token của hệ thống; Google token không được lưu và không dùng làm token hệ thống.
 
