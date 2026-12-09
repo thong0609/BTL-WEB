@@ -23,3 +23,6 @@ class Settings(DatabaseSettings):
     google_client_id: str | None = None
     google_client_secret: SecretStr | None = None
     google_redirect_uri: str | None = None
+    # Set true when browsers reach this service over HTTPS, so cookies get the Secure flag.
+    # An explicit setting: a forwarded-protocol header from the client is not trusted.
+    refresh_cookie_secure: bool = False

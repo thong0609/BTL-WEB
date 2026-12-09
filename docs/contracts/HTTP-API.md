@@ -105,6 +105,7 @@ Trạng thái tích hợp auth hiện tại: Order có dependency xác thực đ
 | VALIDATION_ERROR | 400 | Chỉ rõ field |
 | AUTH_INVALID / SESSION_EXPIRED | 401 | Login/refresh phù hợp |
 | FORBIDDEN | 403 | Không thử lại cùng quyền |
+| CONFLICT | 409 của `/auth/register` | Email đã được đăng ký (không phân biệt hoa thường); báo lỗi ở ô email |
 | REAUTH_FAILED | 403 của `/auth/google/link/begin` | Mật khẩu xác thực lại sai hoặc tài khoản không có mật khẩu; không gọi refresh (đề xuất) |
 | NOT_FOUND | 404 | Không lộ tài nguyên người khác |
 | PRICE_CHANGED | 409 trước tạo đơn | Xem quote mới, xác nhận lại |
@@ -157,6 +158,22 @@ Tham số sai của `/auth/google/start` (giá trị `intent` hoặc `display` n
 `/auth/google/link/begin` kiểm tra Origin, thiếu thì Referer, theo cùng danh sách origin tin cậy như `/auth/refresh` và `/auth/logout`. `/auth/google/start` và `/auth/google/callback` không nằm trong danh sách này vì là điều hướng GET và được bảo vệ bằng `state`.
 
 Rate limiting và 429 cho các endpoint auth chưa nằm trong đề xuất này; sẽ có quyết định riêng.
+
+## 5B. Đăng ký và đăng nhập bằng Email/Password (đã triển khai trong Identity)
+
+Hai endpoint này chạy trong Identity. Chúng chưa đi qua Gateway (DEC-15), nên trình duyệt chưa gọi được qua `/api/v1` cho tới khi Gateway có route Identity.
+
+| Endpoint | Thành công | Lỗi |
+| --- | --- | --- |
+| `POST /auth/register` | 201 `User` (CUSTOMER, ACTIVE); không đăng nhập, không đặt cookie | 400 `VALIDATION_ERROR`; 409 `CONFLICT` (email đã có); 503 |
+| `POST /auth/login` | 200 `Token` kèm `Set-Cookie` refresh | 400 `VALIDATION_ERROR`; 401 `AUTH_INVALID`; 403 `FORBIDDEN`; 503 |
+
+- **Chuẩn hóa:** email được trim và đổi sang chữ thường trước khi lưu và tra cứu; họ tên được trim; mật khẩu giữ nguyên, không trim. Độ dài tính theo code point (emoji là một ký tự). Đăng ký: mật khẩu 10–128, họ tên 1–150, email tối đa 254. Đăng nhập: mật khẩu 1–128, không áp chính sách độ dài tối thiểu.
+- **Body chỉ nhận đúng các field của contract.** Gửi thêm `role`, `status` hoặc `id` bị từ chối bằng 400; không có đường nào tự đặt role khi đăng ký.
+- **Lỗi đăng nhập dùng một thông báo chung:** sai email, sai mật khẩu và tài khoản không có mật khẩu (chỉ đăng nhập bằng Google) cùng trả 401 `AUTH_INVALID` với thông báo giống hệt nhau. Tài khoản DISABLED chỉ nhận 403 `FORBIDDEN` sau khi mật khẩu đúng; mật khẩu sai vẫn là 401.
+- **503** khi Identity chưa cấu hình khóa ký Access Token (`JWT_PRIVATE_KEY_PEM`) hoặc chưa kết nối được database.
+- **Refresh cookie** (theo DEC-16, vẫn PROPOSED): tên `refreshToken`, HttpOnly, SameSite=Lax, Path `/api/v1/auth`, Max-Age 7 ngày, có cờ Secure khi Identity chạy với `REFRESH_COOKIE_SECURE=true`. Mỗi lần đăng nhập mở một family refresh mới (hạn tuyệt đối 30 ngày). Response đăng ký và đăng nhập có `Cache-Control: no-store`.
+- **Chưa có:** `/auth/refresh`, `/auth/logout`, `GET /users/me`, giới hạn tần suất và 429.
 
 ## 6. API nội bộ
 

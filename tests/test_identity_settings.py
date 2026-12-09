@@ -12,6 +12,7 @@ AUTH_VARIABLES = (
     "GOOGLE_CLIENT_ID",
     "GOOGLE_CLIENT_SECRET",
     "GOOGLE_REDIRECT_URI",
+    "REFRESH_COOKIE_SECURE",
 )
 
 
@@ -33,6 +34,7 @@ def test_auth_settings_defaults(tmp_path: Path) -> None:
     assert settings.google_client_id is None
     assert settings.google_client_secret is None
     assert settings.google_redirect_uri is None
+    assert settings.refresh_cookie_secure is False
 
 
 def test_auth_settings_read_from_env_file(tmp_path: Path) -> None:
@@ -104,3 +106,9 @@ def test_env_example_lists_auth_variables() -> None:
     example = Path("apps/identity-service/.env.example").read_text(encoding="utf-8")
     for name in AUTH_VARIABLES[1:]:
         assert name in example
+
+
+def test_refresh_cookie_secure_is_read_from_env_file(tmp_path: Path) -> None:
+    env_file = tmp_path / ".env"
+    env_file.write_text("REFRESH_COOKIE_SECURE=true\n", encoding="utf-8")
+    assert load(env_file).refresh_cookie_secure is True
