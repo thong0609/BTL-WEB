@@ -39,6 +39,10 @@ Trạng thái: ACCEPTED hoặc SUPERSEDED. Không sửa đè quyết định cũ
 | IDN-09 | Giữ lịch sử refresh sau rotation, dọn theo cấu hình vận hành | ACCEPTED |
 | IDN-10 | Hoãn xác minh email khi đăng ký khỏi MVP | ACCEPTED |
 | IDN-11 | Hoãn đặt mật khẩu cho tài khoản chỉ có Google khỏi MVP | ACCEPTED |
+| IDN-12 | Bộ dependency xác thực và cách xác minh Google ID Token | ACCEPTED |
+| IDN-13 | Cookie OAuth mã hóa bằng AES-256-GCM | ACCEPTED |
+| IDN-14 | Argon2id t=3, m=64 MiB, p=1, pool riêng 4 worker | ACCEPTED |
+| IDN-15 | Hình dạng Access Token và định dạng Refresh Token | ACCEPTED |
 
 Tham chiếu sang file chung: cookie (DEC-16), Origin/Referer (DEC-17), popup Google (DEC-18),
 Gateway (DEC-15), bootstrap ADMIN (DEC-19).
@@ -161,3 +165,46 @@ Gateway (DEC-15), bootstrap ADMIN (DEC-19).
 - **Lý do và phương án đã cân nhắc:** Giữ MVP gọn, tránh mở thêm luồng nhạy cảm.
 - **Hệ quả / công việc phát sinh:** Frontend phải xử lý trường hợp đăng nhập Email/Password vào tài khoản Google-only bằng lỗi chung.
 - **Tài liệu, contract và test cần đổi:** `MO-TA-HE-THONG.md` mục 8, `KE-HOACH-KIEM-THU.md`.
+
+**IDN-12 — Bộ dependency xác thực và cách xác minh Google ID Token**
+
+- **Ngày / người đề xuất / người duyệt:** 03/12/2026 / vq / vq
+- **Trạng thái:** ACCEPTED
+- **Bối cảnh và vấn đề:** Identity cần băm mật khẩu, ký và verify JWT, mã hóa cookie OAuth và gọi Google. `main` chưa có thư viện nào cho việc này.
+- **Quyết định:** Thêm bốn dependency cho `commerce-identity-service`: `argon2-cffi>=25.1,<26` (Argon2id), `PyJWT[crypto]>=2.15,<3` (ký và verify JWT RS256, verify Google ID Token), `cryptography>=50.0,<51` (khóa RSA và AES-GCM), `httpx>=0.28,<1` (tải JWKS của Google, đổi code lấy token). Chỉ nhận version đã upload từ 2 tuần trở lên, kể cả package kéo theo; specifier dạng cận dưới minor cộng trần major. `argon2-cffi-bindings` được ghim 26.1.0 trong `uv.lock` vì 26.2.0 (upload 13/11/2026) chưa đủ 2 tuần. Google ID Token được xác minh bằng PyJWT với JWKS của Google tải bằng httpx, luôn truyền `algorithms=["RS256"]`.
+- **Lý do và phương án đã cân nhắc:** Cần kiểm `nonce` và chạy bất đồng bộ. Đã loại `google-auth` (`verify_oauth2_token` không có tham số nonce, code đồng bộ, kéo nhiều package), `authlib` (nặng, đụng thiết kế cookie của DEC-18), `python-jose` và `passlib`.
+- **Hệ quả / công việc phát sinh:** `uv sync --locked` trong CI cần `uv.lock` khớp; `uv lock --upgrade` sẽ kéo lại `argon2-cffi-bindings` 26.2.0 hoặc mới hơn, nếu muốn giữ phải ghim lại. Dependency thêm sau này vẫn phải được chủ Identity duyệt từng thư viện.
+- **Chạm ra ngoài Identity:** `uv.lock` là file chung của workspace; đã đi qua review ở PR #6.
+- **Tài liệu, contract và test cần đổi:** không; code ở #6 (dependency), #12 (băm mật khẩu), #13 (Access Token), #14 (Refresh Token), #15 (Google ID Token), #16 (cookie OAuth).
+
+**IDN-13 — Cookie OAuth mã hóa bằng AES-256-GCM**
+
+- **Ngày / người đề xuất / người duyệt:** 03/12/2026 / vq / vq
+- **Trạng thái:** ACCEPTED
+- **Bối cảnh và vấn đề:** DEC-18 để backend lưu `state`, `nonce` và `code_verifier` của luồng Google trong cookie ngắn hạn. Cookie này vừa không được lộ nội dung, vừa không được sửa hoặc dùng chéo.
+- **Quyết định:** Cookie `googleOAuth` (TTL 10 phút) và `googleLinkTicket` (TTL 5 phút) được mã hóa AES-256-GCM. AAD là tên cookie, nonce 12 byte ngẫu nhiên mới mỗi lần mã hóa, thời điểm hết hạn `exp` nằm trong payload và được kiểm sau khi giải mã. Khóa là biến `OAUTH_COOKIE_SECRET`, bằng base64url của 32 byte ngẫu nhiên (43 ký tự); sai độ dài hoặc định dạng thì lỗi ngay khi khởi động.
+- **Lý do và phương án đã cân nhắc:** Cần cả giữ kín lẫn xác thực, và AAD gắn giá trị với đúng tên cookie nên cookie này không dùng được ở chỗ của cookie kia. Đã loại: chỉ HMAC (không giấu nội dung), lưu phía server (cần kho lưu trữ, MVP không có Redis), Fernet (không có AAD).
+- **Hệ quả / công việc phát sinh:** Hiện chỉ có một khóa, chưa có cơ chế xoay khóa; đổi khóa làm cookie đang dùng mất hiệu lực, chấp nhận được vì TTL ngắn. Tầng route còn phải đặt và xóa cookie với thuộc tính theo `HTTP-API.md` mục 5A.
+- **Chạm ra ngoài Identity:** thuộc tính cookie đi qua Gateway nằm ở DEC-15, DEC-16 và DEC-18.
+- **Tài liệu, contract và test cần đổi:** test của module ở #16; test route cho cookie hết hạn, sai tên, bị sửa thuộc task route.
+
+**IDN-14 — Argon2id t=3, m=64 MiB, p=1, pool riêng 4 worker**
+
+- **Ngày / người đề xuất / người duyệt:** 03/12/2026 / vq / vq
+- **Trạng thái:** ACCEPTED
+- **Bối cảnh và vấn đề:** Argon2 tốn bộ nhớ và CPU; chạy trong event loop sẽ chặn request khác, còn chạy trong executor mặc định có thể dùng quá nhiều bộ nhớ khi nhiều người đăng nhập cùng lúc.
+- **Quyết định:** Argon2id với `time_cost=3`, `memory_cost=65536` KiB (64 MiB), `parallelism=1`. Băm và kiểm tra chạy trong `ThreadPoolExecutor` riêng 4 worker, tức bộ nhớ đỉnh khoảng 4 × 64 MiB. Khi không có User hoặc User không có mật khẩu, login vẫn kiểm một hash giả cố định để chi phí hash gần như không đổi.
+- **Lý do và phương án đã cân nhắc:** `asyncio.to_thread` dùng executor mặc định tới 32 luồng, tức khoảng 2 GiB bộ nhớ đỉnh. Chọn `p=1` vì mỗi hash không sinh thêm luồng nội bộ nên các lần đăng nhập đồng thời ít tranh CPU; nhận định này chưa đối chiếu lại với RFC 9106 và OWASP. Phương án dự phòng là giữ mặc định thư viện `p=4`. Đo trên môi trường kiểm 1 CPU: khoảng 191 ms với `p=4`, 160 ms với `p=1`; chưa đo trên máy thật hoặc CI.
+- **Hệ quả / công việc phát sinh:** Dùng `needs_rehash` để nâng cấp hash cũ khi đổi tham số. Hash giả chỉ cân bằng chi phí băm, không cân bằng thời gian truy vấn DB; phần đó thuộc task login. Độ dài mật khẩu 10–128 do schema của request kiểm, không do module.
+- **Tài liệu, contract và test cần đổi:** test của module ở #12; test login không lộ email tồn tại thuộc task login.
+
+**IDN-15 — Hình dạng Access Token và định dạng Refresh Token**
+
+- **Ngày / người đề xuất / người duyệt:** 03/12/2026 / vq / vq
+- **Trạng thái:** ACCEPTED
+- **Bối cảnh và vấn đề:** IDN-06 và IDN-07 chốt thuật toán và vòng đời; chưa ghi rõ nội dung token.
+- **Quyết định:** Access Token có header `alg=RS256`, `typ=JWT`, `kid`, và payload chỉ gồm `iss`, `sub`, `iat`, `exp`; không có `role` hay `status`. `kid` là base64url của SHA-256 trên SubjectPublicKeyInfo DER của khóa công khai. Khóa riêng nạp từ nội dung PEM trong biến `JWT_PRIVATE_KEY_PEM` (RSA, từ 2048 bit, không mã hóa); `JWT_ISSUER` mặc định `commerce-identity-service`. Refresh Token là 32 byte ngẫu nhiên mã hóa base64url (43 ký tự), chỉ lưu SHA-256 hex 64 ký tự, không dùng muối vì đã đủ 256 bit ngẫu nhiên; token sai dạng bị từ chối trước khi hash và trước khi truy vấn DB.
+- **Lý do và phương án đã cân nhắc:** Role và status có thể đổi khi token còn hiệu lực nên không đưa vào token; Inventory đọc `GET /users/me` (IDN-06). Nhận PEM trực tiếp thay vì đường dẫn file để cấu hình qua biến môi trường như các secret khác.
+- **Hệ quả / công việc phát sinh:** Đổi `JWT_ISSUER` làm mọi Access Token đang sống mất hiệu lực. Hiện chỉ có một khóa, chưa có JWKS hay endpoint công khai cho public key.
+- **Chạm ra ngoài Identity:** nếu service khác tự verify JWT thì `iss`, `kid` và claims thành contract chung; việc đó chưa được quyết.
+- **Tài liệu, contract và test cần đổi:** test của module ở #13 và #14.
