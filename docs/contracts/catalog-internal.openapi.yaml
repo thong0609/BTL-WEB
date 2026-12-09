@@ -1,22 +1,23 @@
 openapi: 3.1.0
 info:
-  title: Catalog internal product lookup consumed by Inventory
-  version: 0.1.0
+  title: Catalog internal product lookup
+  version: 0.2.0
   description: >-
-    Consumer contract for INV-01. Catalog currently has a skeleton only;
-    its owner must implement and review this endpoint before live integration.
-    This endpoint is not exposed by the public gateway.
+    Implemented by Catalog (CAT-01). Callers are Inventory (INV-01, warehouse
+    initialization) and Order (checkout quote and snapshot). Never expose this
+    route through the public Gateway.
 paths:
   /internal/products/batch:
     post:
-      operationId: internal_products_batch
+      operationId: internalProductsBatch
       security:
         - serviceBearer: []
       description: >-
-        Authorize the Inventory caller using its dedicated service credential.
-        Return existing requested products, including drafts and inactive products
-        for warehouse initialization. Omit IDs that do not exist. Additional
-        product fields can be included for other callers.
+        Authorize the caller with its service credential. Return the requested
+        products that exist, including drafts and discontinued products: Inventory
+        needs them for warehouse initialization, and Order must reject non-ACTIVE
+        products without showing their details to customers. Omit IDs that do not
+        exist; never return duplicate or unrequested IDs.
       parameters:
         - in: header
           name: X-Request-Id
@@ -36,38 +37,44 @@ paths:
                   minItems: 1
                   maxItems: 50
                   uniqueItems: true
-                  items:
-                    type: string
-                    format: uuid
+                  items: {type: string, format: uuid}
       responses:
         '200':
-          description: Existing products; items is empty when none exist.
+          description: Existing products in request order; items is empty when none exist.
           content:
             application/json:
               schema:
                 type: object
                 required: [items]
+                additionalProperties: true
                 properties:
                   items:
                     type: array
                     maxItems: 50
-                    items:
-                      type: object
-                      required: [id]
-                      properties:
-                        id:
-                          type: string
-                          format: uuid
-        '400':
-          description: Invalid request.
-        '401':
-          description: Invalid service credential.
-        '403':
-          description: Caller is not allowed to access this endpoint.
-        '503':
-          description: Catalog is unavailable.
+                    items: {$ref: '#/components/schemas/BatchProduct'}
+        '400': {description: Invalid request.}
+        '401': {description: Missing or invalid service credential.}
+        '403': {description: Caller is not allowed to access this endpoint.}
+        '503': {description: Catalog is unavailable or the credential is not configured.}
 components:
   securitySchemes:
     serviceBearer:
       type: http
       scheme: bearer
+      description: >-
+        Server credential separate from customer JWTs. Catalog reads it from
+        CATALOG_SERVICE_TOKEN; Inventory and Order send their CATALOG_SERVICE_TOKEN.
+        Verify and rotate outside Git.
+  schemas:
+    BatchProduct:
+      type: object
+      additionalProperties: true
+      required: [id, sku, name, status, priceAmount, currency, version]
+      properties:
+        id: {type: string, format: uuid}
+        sku: {type: string, minLength: 1, maxLength: 64}
+        name: {type: string, minLength: 1, maxLength: 200}
+        status: {type: string, enum: [DRAFT, ACTIVE, DISCONTINUED]}
+        priceAmount: {type: string, pattern: '^[0-9]+$'}
+        currency: {type: string, enum: [VND]}
+        version: {type: integer, minimum: 0, maximum: 2147483647}

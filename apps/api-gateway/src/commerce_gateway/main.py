@@ -1,4 +1,4 @@
-"""Gateway lifespan owns one bounded async HTTP client."""
+"""Gateway lifespan owns one bounded async HTTP client per upstream service."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -8,7 +8,9 @@ from fastapi import FastAPI
 
 from commerce_backend_common.application import build_app
 from commerce_gateway.api import router
+from commerce_gateway.catalog import router as catalog_router
 from commerce_gateway.inventory import router as inventory_router
+from commerce_gateway.orders import router as orders_router
 from commerce_gateway.settings import Settings
 
 
@@ -16,34 +18,37 @@ def create_app(
     settings: Settings | None = None,
     *,
     transport: httpx.AsyncBaseTransport | None = None,
+    order_transport: httpx.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     config = settings if settings is not None else Settings()
+
+    def upstream(
+        base_url: object, upstream_transport: httpx.AsyncBaseTransport | None
+    ) -> httpx.AsyncClient:
+        return httpx.AsyncClient(
+            base_url=str(base_url),
+            timeout=httpx.Timeout(config.http_timeout_seconds),
+            limits=httpx.Limits(max_connections=config.http_max_connections),
+            follow_redirects=False,
+            trust_env=False,
+            transport=upstream_transport,
+        )
 
     @asynccontextmanager
     async def resources(app: FastAPI) -> AsyncIterator[None]:
         async with (
-            httpx.AsyncClient(
-                base_url=str(config.catalog_base_url),
-                timeout=httpx.Timeout(config.http_timeout_seconds),
-                limits=httpx.Limits(max_connections=config.http_max_connections),
-                follow_redirects=False,
-                trust_env=False,
-                transport=transport,
-            ) as client,
-            httpx.AsyncClient(
-                base_url=str(config.inventory_base_url),
-                timeout=httpx.Timeout(config.http_timeout_seconds),
-                limits=httpx.Limits(max_connections=config.http_max_connections),
-                follow_redirects=False,
-                trust_env=False,
-                transport=transport,
-            ) as inventory,
+            upstream(config.catalog_base_url, transport) as client,
+            upstream(config.inventory_base_url, transport) as inventory,
+            upstream(config.order_base_url, order_transport) as order_client,
         ):
             app.state.catalog_client = client
             app.state.inventory_client = inventory
+            app.state.order_client = order_client
             yield
 
     app = build_app(config, resources)
     app.include_router(router)
     app.include_router(inventory_router)
+    app.include_router(catalog_router)
+    app.include_router(orders_router)
     return app
