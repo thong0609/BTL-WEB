@@ -9,12 +9,15 @@ The endpoints are constants (values of the Google discovery document), not read 
 import base64
 import hashlib
 import json
+import logging
 import re
 import secrets
 from typing import Final
 from urllib.parse import urlencode, urlsplit
 
 import httpx
+
+logger = logging.getLogger(__name__)
 
 GOOGLE_AUTHORIZATION_ENDPOINT: Final = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_ENDPOINT: Final = "https://oauth2.googleapis.com/token"
@@ -143,6 +146,10 @@ class GoogleOAuthClient:
             )
         except httpx.HTTPError as exc:
             raise GoogleExchangeUnavailableError("Google token endpoint unreachable") from exc
+        if response.status_code != 200:
+            # Only the status number: the body, the code, the verifier and the client secret
+            # never reach the log.
+            logger.warning("Google token endpoint answered HTTP %d", response.status_code)
         if response.status_code >= 500:
             raise GoogleExchangeUnavailableError("Google token endpoint failed")
         if response.status_code != 200:
@@ -165,6 +172,15 @@ def redirect_location(path: str, *, code: str | None) -> str:
     return f"{path}?{query}"
 
 
+def _embed(value: object) -> str:
+    """A JavaScript string literal that can sit inside ``<script>`` without ending it.
+
+    ``json.dumps`` already escapes quotes, backslashes and non-ASCII text, but leaves ``<``,
+    so ``</script>`` or ``<!--`` in a value would end or change the script element.
+    """
+    return json.dumps(value).replace("<", "\\u003c")
+
+
 def popup_script(*, code: str | None) -> str:
     """The script of the popup result page. Only fixed vocabulary is embedded, never input."""
     message: dict[str, str] = {
@@ -174,9 +190,9 @@ def popup_script(*, code: str | None) -> str:
     if code is not None:
         message["code"] = code
     return (
-        f"(function(){{var m={json.dumps(message)};"
+        f"(function(){{var m={_embed(message)};"
         "try{if(window.opener){window.opener.postMessage(m,location.origin);}}catch(e){}"
-        f"try{{var c=new BroadcastChannel({json.dumps(BROADCAST_CHANNEL_NAME)});"
+        f"try{{var c=new BroadcastChannel({_embed(BROADCAST_CHANNEL_NAME)});"
         "c.postMessage(m);c.close();}catch(e){}"
         "setTimeout(function(){try{window.close();}catch(e){}},100);})();"
     )
