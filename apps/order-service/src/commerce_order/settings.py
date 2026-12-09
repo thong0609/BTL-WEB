@@ -17,6 +17,7 @@ class Settings(DatabaseSettings):
     service_name: Literal["order-service"] = "order-service"
     http_port: int = Field(default=3004, ge=1024, le=65535)
     db_schema: Literal["commerce_orders"] = "commerce_orders"
+    identity_base_url: HttpUrl = HttpUrl("http://127.0.0.1:3001")
     catalog_base_url: HttpUrl = HttpUrl("http://127.0.0.1:3002")
     catalog_service_token: SecretStr | None = None
     inventory_base_url: HttpUrl = HttpUrl("http://127.0.0.1:3003")
@@ -39,7 +40,9 @@ class Settings(DatabaseSettings):
         Field(default=[1000, 5000, 30000], min_length=1, max_length=10)
     )
 
-    @field_validator("catalog_base_url", "inventory_base_url", "payment_base_url")
+    @field_validator(
+        "identity_base_url", "catalog_base_url", "inventory_base_url", "payment_base_url"
+    )
     @classmethod
     def catalog_origin(cls, value: HttpUrl) -> HttpUrl:
         if (
