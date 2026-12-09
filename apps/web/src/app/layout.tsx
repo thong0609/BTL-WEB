@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AuthProvider } from "@/lib/auth/provider";
 import { OrderSessionProvider } from "@/components/order-session";
 import "./globals.css";
 
@@ -8,5 +9,13 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="vi"><body><OrderSessionProvider>{children}</OrderSessionProvider></body></html>;
+  return (
+    <html lang="vi">
+      <body>
+        <AuthProvider>
+          <OrderSessionProvider>{children}</OrderSessionProvider>
+        </AuthProvider>
+      </body>
+    </html>
+  );
 }
