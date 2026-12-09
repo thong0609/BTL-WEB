@@ -13,6 +13,7 @@ AUTH_VARIABLES = (
     "GOOGLE_CLIENT_SECRET",
     "GOOGLE_REDIRECT_URI",
     "REFRESH_COOKIE_SECURE",
+    "GOOGLE_RESULT_REDIRECT_PATH",
 )
 
 
@@ -112,3 +113,21 @@ def test_refresh_cookie_secure_is_read_from_env_file(tmp_path: Path) -> None:
     env_file = tmp_path / ".env"
     env_file.write_text("REFRESH_COOKIE_SECURE=true\n", encoding="utf-8")
     assert load(env_file).refresh_cookie_secure is True
+
+
+def test_google_result_redirect_path_defaults_to_login(tmp_path: Path) -> None:
+    assert load(tmp_path / "missing.env").google_result_redirect_path == "/login"
+
+
+def test_google_result_redirect_path_is_read_from_env_file(tmp_path: Path) -> None:
+    env_file = tmp_path / ".env"
+    env_file.write_text("GOOGLE_RESULT_REDIRECT_PATH=/auth/done\n", encoding="utf-8")
+    assert load(env_file).google_result_redirect_path == "/auth/done"
+
+
+@pytest.mark.parametrize("value", ["login", "//evil.com", "https://evil.com/x", "/a?b=1"])
+def test_google_result_redirect_path_must_be_a_site_path(tmp_path: Path, value: str) -> None:
+    env_file = tmp_path / ".env"
+    env_file.write_text(f"GOOGLE_RESULT_REDIRECT_PATH={value}\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        load(env_file)

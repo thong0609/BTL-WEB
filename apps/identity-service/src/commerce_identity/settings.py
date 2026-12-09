@@ -8,6 +8,7 @@ from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import NoDecode, SettingsConfigDict
 
 from commerce_backend_common.database import DatabaseSettings
+from commerce_identity.google_oauth import DEFAULT_RESULT_PATH, parse_result_path
 from commerce_identity.origins import parse_trusted_origins
 
 
@@ -31,8 +32,16 @@ class Settings(DatabaseSettings):
     # Origins allowed to call the endpoints that rely on the refresh cookie (DEC-17).
     # Comma-separated in the environment. Empty means those endpoints refuse every request.
     auth_trusted_origins: Annotated[tuple[str, ...], NoDecode] = ()
+    # Frontend route that ``display=redirect`` sends the browser back to after Google. A path
+    # fixed by configuration, never taken from the request, so it cannot be an open redirect.
+    google_result_redirect_path: str = DEFAULT_RESULT_PATH
 
     @field_validator("auth_trusted_origins", mode="before")
     @classmethod
     def _parse_trusted_origins(cls, value: str | Collection[str]) -> tuple[str, ...]:
         return parse_trusted_origins(value)
+
+    @field_validator("google_result_redirect_path")
+    @classmethod
+    def _parse_result_path(cls, value: str) -> str:
+        return parse_result_path(value)

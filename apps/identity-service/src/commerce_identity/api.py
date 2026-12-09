@@ -1,5 +1,6 @@
 """Public authentication routes (mounted under /api/v1)."""
 
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, Header, Request, Response
@@ -18,8 +19,16 @@ from commerce_identity.auth_service import (
 )
 from commerce_identity.components import AuthComponents, get_auth
 from commerce_identity.db import session_dependency
+from commerce_identity.google_service import list_identities
 from commerce_identity.origins import require_trusted_origin
-from commerce_identity.schemas import LoginRequest, RegisterRequest, TokenResponse, UserResponse
+from commerce_identity.schemas import (
+    IdentitiesResponse,
+    IdentityResponse,
+    LoginRequest,
+    RegisterRequest,
+    TokenResponse,
+    UserResponse,
+)
 
 REFRESH_COOKIE_NAME = "refreshToken"
 REFRESH_COOKIE_PATH = "/api/v1/auth"
@@ -42,11 +51,13 @@ def _require_signing(auth: AuthComponents) -> AccessTokenService:
     return auth.access_tokens
 
 
-def _set_refresh_cookie(response: Response, auth: AuthComponents, result: LoginResult) -> None:
-    max_age = int((result.refresh_expires_at - auth.clock()).total_seconds())
+def _set_refresh_cookie(
+    response: Response, auth: AuthComponents, *, token: str, expires_at: datetime
+) -> None:
+    max_age = int((expires_at - auth.clock()).total_seconds())
     response.set_cookie(
         REFRESH_COOKIE_NAME,
-        result.refresh_token,
+        token,
         max_age=max(max_age, 1),
         path=REFRESH_COOKIE_PATH,
         httponly=True,
@@ -100,7 +111,9 @@ async def login(
         access_tokens=access_tokens,
         clock=auth.clock,
     )
-    _set_refresh_cookie(response, auth, result)
+    _set_refresh_cookie(
+        response, auth, token=result.refresh_token, expires_at=result.refresh_expires_at
+    )
     response.headers["Cache-Control"] = "no-store"
     return _token_response(result)
 
@@ -121,7 +134,9 @@ async def refresh(
         access_tokens=access_tokens,
         clock=auth.clock,
     )
-    _set_refresh_cookie(response, auth, result)
+    _set_refresh_cookie(
+        response, auth, token=result.refresh_token, expires_at=result.refresh_expires_at
+    )
     response.headers["Cache-Control"] = "no-store"
     return _token_response(result)
 
@@ -157,3 +172,22 @@ async def me(
     )
     response.headers["Cache-Control"] = "no-store"
     return _user_response(user)
+
+
+@users_router.get("/me/identities", response_model=IdentitiesResponse)
+async def identities(
+    response: Response,
+    session: SessionDep,
+    auth: AuthDep,
+    authorization: Annotated[str | None, Header()] = None,
+) -> IdentitiesResponse:
+    view = await list_identities(
+        session, authorization=authorization, access_tokens=_require_signing(auth)
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return IdentitiesResponse(
+        has_password=view.has_password,
+        identities=[
+            IdentityResponse(provider="GOOGLE", email=email) for _provider, email in view.identities
+        ],
+    )
