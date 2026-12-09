@@ -53,13 +53,22 @@ def test_action_hash_includes_type_and_normalized_payload():
 
 @pytest.mark.parametrize("path", ["/api/v1/orders", "/api/v1/admin/orders"])
 def test_runtime_auth_cannot_be_bypassed_by_identity_headers(path):
-    app = create_app(Settings(app_env="test"))
+    seen = []
+
+    def identity(request):
+        seen.append(request)
+        return httpx.Response(401, json={"code": "AUTH_INVALID"})
+
+    app = create_app(Settings(app_env="test"), identity_transport=httpx.MockTransport(identity))
     with TestClient(app) as client:
         spoofed = {"X-User-Id": str(uuid4()), "X-Role": "ADMIN"}
         assert client.get(path, headers=spoofed).status_code == 401
+        assert seen == []  # No Bearer: Identity is not even asked.
         response = client.get(path, headers={**spoofed, "Authorization": "Bearer unverified"})
-        assert response.status_code == 503
-        assert response.json()["code"] == "AUTH_UNAVAILABLE"
+        assert response.status_code == 401
+        assert response.json()["code"] == "AUTH_INVALID"
+    assert seen[0].headers["authorization"] == "Bearer unverified"
+    assert "x-user-id" not in seen[0].headers and "x-role" not in seen[0].headers
 
 
 def test_gateway_fixed_order_route_forwards_only_allowed_headers_and_queries():

@@ -13,6 +13,7 @@ from commerce_order.api.admin import router as admin_router
 from commerce_order.api.customer import router as customer_router
 from commerce_order.api.dependencies import TokenVerifier
 from commerce_order.clients.catalog import CatalogClient
+from commerce_order.clients.identity import IdentityTokenVerifier
 from commerce_order.db import SPEC
 from commerce_order.services.quote import QuoteService
 from commerce_order.settings import Settings
@@ -23,29 +24,42 @@ def create_app(
     *,
     token_verifier: TokenVerifier | None = None,
     catalog_transport: httpx.AsyncBaseTransport | None = None,
+    identity_transport: httpx.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     config = settings if settings is not None else Settings()
 
-    @asynccontextmanager
-    async def catalog_resources(app: FastAPI) -> AsyncIterator[None]:
-        async with httpx.AsyncClient(
-            base_url=str(config.catalog_base_url),
+    def upstream(base_url: object, transport: httpx.AsyncBaseTransport | None) -> httpx.AsyncClient:
+        return httpx.AsyncClient(
+            base_url=str(base_url),
             timeout=httpx.Timeout(config.http_timeout_seconds),
             limits=httpx.Limits(max_connections=config.http_max_connections),
             follow_redirects=False,
             trust_env=False,
-            transport=catalog_transport,
-        ) as client:
+            transport=transport,
+        )
+
+    @asynccontextmanager
+    async def upstream_resources(app: FastAPI) -> AsyncIterator[None]:
+        async with (
+            upstream(config.catalog_base_url, catalog_transport) as client,
+            upstream(config.identity_base_url, identity_transport) as identity,
+        ):
             app.state.catalog_client = client
+            app.state.identity_client = identity
             app.state.quote_service = QuoteService(
                 CatalogClient(client, config.catalog_service_token), config.shipping_fee_amount
             )
-            yield
+            # An injected verifier (tests) wins; otherwise Identity vouches for every token.
+            app.state.token_verifier = token_verifier or IdentityTokenVerifier(identity)
+            try:
+                yield
+            finally:
+                app.state.token_verifier = token_verifier
 
     app = build_app(
         config,
         combine_lifespans(
-            database_lifespan(config, SPEC), broker_lifespan(config), catalog_resources
+            database_lifespan(config, SPEC), broker_lifespan(config), upstream_resources
         ),
     )
     app.state.token_verifier = token_verifier

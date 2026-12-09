@@ -96,7 +96,7 @@ Không trả trực tiếp order_workflows với operationId, retry payload hay 
 
 Triển khai Order Step 6: danh sách dùng createdAt giảm dần rồi id giảm dần; count và items đọc trong cùng snapshot. `q` của `/admin/orders` tìm chuỗi con trong orderNumber, không phân biệt hoa/thường; khoảng trắng hai đầu được bỏ và ký tự `%`/`_` được hiểu theo nghĩa ký tự thường. Chưa tìm theo tên/điện thoại. API đọc đơn trả `Cache-Control: no-store`.
 
-Trạng thái tích hợp auth hiện tại: Order có dependency xác thực đóng mặc định, chưa có adapter Identity thật. Thiếu Bearer trả 401; có Bearer nhưng chưa cấu hình bộ xác minh trả 503 AUTH_UNAVAILABLE. Không lấy user/role từ X-User-Id/X-Role của client. Tests dùng dependency override để kiểm chứng quyền, chưa phải login/token end-to-end đã hoạt động.
+Xác thực của Order: mỗi request có Bearer được Order kiểm bằng Identity `GET /api/v1/users/me` (`IDENTITY_BASE_URL`), không cache. Thiếu Bearer hoặc Identity trả 401 thì Order trả 401 `AUTH_INVALID`; User không ACTIVE trả 403 `FORBIDDEN`; Identity không gọi được, trả mã khác hoặc body sai dạng thì trả 503 `AUTH_UNAVAILABLE` (đóng mặc định). Không lấy user/role từ X-User-Id/X-Role của client. Trình duyệt vẫn chưa lấy được token qua Gateway vì Gateway chưa chuyển tiếp route của Identity (DEC-15).
 
 ## 5. Mã lỗi nghiệp vụ
 

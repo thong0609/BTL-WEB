@@ -234,7 +234,10 @@ def test_quote_http_needs_no_database_and_overflow_is_rejected():
 
 @pytest.mark.parametrize("path", ["/api/v1/orders/quote", "/api/v1/orders"])
 def test_checkout_auth_defaults_closed_and_admin_cannot_buy(path, create_payload):
-    app = create_app(Settings(app_env="test"))
+    app = create_app(
+        Settings(app_env="test"),
+        identity_transport=httpx.MockTransport(lambda request: httpx.Response(503)),
+    )
     payload = (
         create_payload
         if path.endswith("orders")

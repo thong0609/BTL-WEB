@@ -34,10 +34,10 @@ CUSTOMER gọi admin route bị 403. Xem ID của khách khác bị 404, không 
 [api/dependencies.py](../../apps/order-service/src/commerce_order/api/dependencies.py) có `current_actor` và kiểu `TokenVerifier` bất đồng bộ, trả Actor chứa UUID/vai trò đã xác thực.
 
 - Thiếu Bearer: 401 AUTH_INVALID.
-- Có Bearer nhưng chưa cấu hình verifier: 503 AUTH_UNAVAILABLE, không cấp quyền từ nội dung token chưa kiểm chứng.
+- Có Bearer: `IdentityTokenVerifier` ([clients/identity.py](../../apps/order-service/src/commerce_order/clients/identity.py)) gọi Identity `GET /api/v1/users/me`. 401 thành 401 AUTH_INVALID, User không ACTIVE thành 403 FORBIDDEN, Identity lỗi/không gọi được thành 503 AUTH_UNAVAILABLE; không cấp quyền từ nội dung token chưa kiểm chứng.
 - Verifier phải trả Actor hợp lệ với UUID và CUSTOMER/ADMIN. Những lỗi xác thực cần được adapter thật chuyển sang ServiceError phù hợp.
 - Không đọc X-User-Id/X-Role để cấp danh tính, không có DEV_TOKEN/mật khẩu mặc định hoặc nhánh mock auth bật bằng env.
-- Factory Order nhận `token_verifier` qua cấu hình bootstrap bằng code. Entrypoint hiện chưa gắn adapter Identity vì repo chưa có contract xác minh token; đây là phần còn chưa hoàn thành.
+- Factory Order mặc định dùng `IdentityTokenVerifier` với client tạo trong lifespan; tham số `token_verifier` chỉ để test thay thế.
 - Test quyền dùng `app.dependency_overrides[current_actor]` trong test; không có đường nhận test principal trong API runtime.
 
 Health ready chỉ phản ánh lifespan/DB/broker theo cấu hình; không được dùng để suy ra verifier Identity hoặc login thật đã hoạt động.
