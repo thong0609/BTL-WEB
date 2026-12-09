@@ -2,17 +2,26 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { AuthCard } from "./auth-card";
+import { GoogleSignInButton } from "./google-button";
 import { TextField } from "./text-field";
-import { describeAuthError, fieldErrorMessage, validateRegister } from "@/lib/auth/forms";
+import { describeAuthError, fieldErrorMessage, firstErrorField, validateRegister } from "@/lib/auth/forms";
 import type { FieldErrorCode } from "@/lib/auth/forms";
 import { authPageUrl, decideGuestOnly } from "@/lib/auth/guard";
 import { useAuth } from "@/lib/auth/provider";
 
 type Field = "fullName" | "email" | "password" | "confirmPassword";
 type Errors = Partial<Record<Field, FieldErrorCode>>;
+
+const FIELD_ORDER = ["fullName", "email", "password", "confirmPassword"] as const;
+const FIELD_IDS = {
+  fullName: "register-full-name",
+  email: "register-email",
+  password: "register-password",
+  confirmPassword: "register-confirm-password",
+} as const;
 
 export function RegisterForm() {
   const auth = useAuth();
@@ -27,6 +36,9 @@ export function RegisterForm() {
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // `submitting` is React state: it is still false when a second submit arrives in the same tick.
+  // This ref is set synchronously, so only one request is ever in flight.
+  const inFlight = useRef(false);
 
   // A signed-in user has no reason to register again.
   const decision = decideGuestOnly(auth.state, next);
@@ -37,11 +49,15 @@ export function RegisterForm() {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting || inFlight.current) return;
+    inFlight.current = true;
     setFormError(null);
     const checked = validateRegister({ fullName, email, password, confirmPassword });
     if (!checked.ok) {
       setErrors(checked.errors);
+      inFlight.current = false;
+      const first = firstErrorField(checked.errors, FIELD_ORDER);
+      if (first) document.getElementById(FIELD_IDS[first])?.focus();
       return;
     }
     setErrors({});
@@ -51,9 +67,11 @@ export function RegisterForm() {
       // Registering does not sign anyone in (UC-ID-01): continue on the login page.
       const login = authPageUrl("/login", next);
       router.replace(login.includes("?") ? `${login}&registered=1` : `${login}?registered=1`);
+      // On success `submitting` stays true and so does `inFlight`: the page is being replaced.
     } catch (error) {
       setFormError(describeAuthError(error, "register"));
       setSubmitting(false);
+      inFlight.current = false;
     }
   }
 
@@ -112,6 +130,7 @@ export function RegisterForm() {
           {submitting ? "Đang đăng ký..." : "Đăng ký"}
         </button>
       </form>
+      <GoogleSignInButton disabled={submitting} />
       <p className="mt-6 text-sm text-neutral-600">
         Đã có tài khoản?{" "}
         <Link href={authPageUrl("/login", next)} className="font-semibold text-black underline">

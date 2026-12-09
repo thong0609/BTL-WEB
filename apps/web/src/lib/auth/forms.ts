@@ -80,6 +80,18 @@ export function validateRegister(
   };
 }
 
+// The first field with an error, in the order the fields appear on the page. The form moves
+// keyboard focus there so a screen reader announces the problem and the user can start fixing it.
+export function firstErrorField<Field extends string>(
+  errors: Partial<Record<Field, FieldErrorCode>>,
+  order: readonly Field[],
+): Field | null {
+  for (const field of order) {
+    if (errors[field]) return field;
+  }
+  return null;
+}
+
 export function fieldErrorMessage(code: FieldErrorCode): string {
   switch (code) {
     case "required":
@@ -98,18 +110,20 @@ export function fieldErrorMessage(code: FieldErrorCode): string {
 const GENERIC_ERROR = "Đã có lỗi xảy ra. Vui lòng thử lại sau.";
 const LOGIN_REJECTED = "Email hoặc mật khẩu không đúng.";
 const UNREACHABLE = "Không kết nối được máy chủ. Vui lòng thử lại sau.";
+const ACCOUNT_DISABLED = "Tài khoản này đã bị khóa. Vui lòng liên hệ quản trị viên.";
 
 // Turns a failed auth request into one message for the form. It never shows the server's own
-// message text, and for login it never says which part was wrong or whether the account exists.
+// message text, and for login it never says which part was wrong or whether the email exists.
 export function describeAuthError(error: unknown, action: "login" | "register"): string {
   if (!(error instanceof ApiError)) return GENERIC_ERROR;
   if (["NETWORK_ERROR", "REQUEST_TIMEOUT"].includes(error.code) || error.status === 503) {
     return UNREACHABLE;
   }
   if (action === "login") {
-    // 403 is shown the same as 401: a DISABLED account must not be told apart from a bad password.
-    if (error.status === 401 || error.status === 403) return LOGIN_REJECTED;
-    if (error.status === 400) return LOGIN_REJECTED;
+    // The server answers 403 only after the password was correct (a wrong password is always 401),
+    // so telling the user the account is locked reveals nothing to someone who does not hold it.
+    if (error.status === 403) return ACCOUNT_DISABLED;
+    if (error.status === 401 || error.status === 400) return LOGIN_REJECTED;
     return GENERIC_ERROR;
   }
   if (error.status === 409) return "Email này đã được đăng ký.";
