@@ -18,11 +18,15 @@ class Settings(DatabaseSettings):
 
     identity_base_url: HttpUrl = HttpUrl("http://127.0.0.1:3001")
     catalog_service_token: SecretStr | None = None
+    # Catalog -> Inventory availability lookups (Inventory's INVENTORY_CATALOG_TOKEN).
+    inventory_base_url: HttpUrl = HttpUrl("http://127.0.0.1:3003")
+    inventory_service_token: SecretStr | None = None
+    availability_timeout_seconds: float = Field(default=3, gt=0, le=30)
     catalog_storage_dir: Path = Field(
         default_factory=lambda: Path(tempfile.gettempdir()) / "commerce-catalog-images"
     )
 
-    @field_validator("identity_base_url")
+    @field_validator("identity_base_url", "inventory_base_url")
     @classmethod
     def upstream_origin(cls, value: HttpUrl) -> HttpUrl:
         if (
@@ -38,6 +42,7 @@ class Settings(DatabaseSettings):
             "127.0.0.1",
             "::1",
             "identity-service",
+            "inventory-service",
         }:
             raise ValueError("Cross-host upstream connections require HTTPS")
         return value

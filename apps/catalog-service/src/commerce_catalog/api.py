@@ -28,7 +28,12 @@ from commerce_catalog.schemas import (
     SortOrder,
 )
 from commerce_catalog.settings import Settings
-from commerce_catalog.upstreams import Principal, require_admin, require_internal_service
+from commerce_catalog.upstreams import (
+    Principal,
+    require_admin,
+    require_internal_service,
+    with_availability,
+)
 
 Admin = Annotated[Principal, Depends(require_admin)]
 InternalAuth = Annotated[None, Depends(require_internal_service)]
@@ -80,7 +85,7 @@ async def list_products_public(
 ) -> Page[ProductOut]:
     min_p, max_p = service.parse_price_query(min_price, max_price)
     async with open_db_session(request) as session:
-        return await service.list_products(
+        page_result = await service.list_products(
             session,
             admin=False,
             q=q,
@@ -92,6 +97,8 @@ async def list_products_public(
             page=page,
             page_size=page_size,
         )
+    page_result.items = await with_availability(request, page_result.items)
+    return page_result
 
 
 @public_router.get("/products/{id}", response_model=ProductOut)
@@ -100,7 +107,8 @@ async def get_product_public(
     request: Request,
 ) -> ProductOut:
     async with open_db_session(request) as session:
-        return await service.get_product(session, id, admin=False)
+        product = await service.get_product(session, id, admin=False)
+    return (await with_availability(request, [product]))[0]
 
 
 @public_router.get("/catalog/images/{path:path}")
@@ -164,7 +172,7 @@ async def list_products_admin(
 ) -> Page[ProductOut]:
     min_p, max_p = service.parse_price_query(min_price, max_price)
     async with open_db_session(request) as session:
-        return await service.list_products(
+        page_result = await service.list_products(
             session,
             admin=True,
             q=q,
@@ -176,6 +184,8 @@ async def list_products_admin(
             page=page,
             page_size=page_size,
         )
+    page_result.items = await with_availability(request, page_result.items)
+    return page_result
 
 
 @admin_router.post("/products", response_model=ProductOut, status_code=201)
@@ -195,7 +205,8 @@ async def get_product_admin(
     _admin: Admin,
 ) -> ProductOut:
     async with open_db_session(request) as session:
-        return await service.get_product(session, id, admin=True)
+        product = await service.get_product(session, id, admin=True)
+    return (await with_availability(request, [product]))[0]
 
 
 @admin_router.patch("/products/{id}", response_model=ProductOut)

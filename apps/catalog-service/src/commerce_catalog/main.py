@@ -30,8 +30,12 @@ def create_app(
 
     @asynccontextmanager
     async def upstreams(app: FastAPI) -> AsyncIterator[None]:
-        async with client(str(config.identity_base_url)) as identity:
+        async with (
+            client(str(config.identity_base_url)) as identity,
+            client(str(config.inventory_base_url)) as inventory,
+        ):
             app.state.identity_client = identity
+            app.state.inventory_client = inventory
             yield
 
     app = build_app(
