@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from http.cookiejar import CookieJar, DefaultCookiePolicy
 
 import httpx
 from fastapi import FastAPI
@@ -13,6 +14,16 @@ from commerce_gateway.identity import router as identity_router
 from commerce_gateway.inventory import router as inventory_router
 from commerce_gateway.orders import router as orders_router
 from commerce_gateway.settings import Settings
+
+
+def no_cookie_jar() -> CookieJar:
+    """A jar that never stores anything.
+
+    One client serves every user. httpx would otherwise keep each Set-Cookie it sees (the
+    refresh token of whoever logged in last) and attach it to later requests that carry no
+    cookie, handing that session to anyone. Cookies travel only as explicit headers.
+    """
+    return CookieJar(policy=DefaultCookiePolicy(allowed_domains=[]))
 
 
 def create_app(
@@ -35,6 +46,7 @@ def create_app(
             limits=httpx.Limits(max_connections=config.http_max_connections),
             follow_redirects=False,
             trust_env=False,
+            cookies=no_cookie_jar(),
             transport=upstream_transport,
         )
 
