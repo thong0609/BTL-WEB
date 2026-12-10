@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, test } from "node:test";
 import { ApiError } from "../src/lib/api-client";
 import { createSessionManager } from "../src/lib/auth/session";
-import { clearOrderSession, mutate, readPending } from "../src/lib/order-intent";
+import { addToCart, cartKey, clearOrderSession, mutate, readCart, readPending } from "../src/lib/order-intent";
 import { actionPath, createPayload, formatMoney, orderPost, parseAccepted, parseCart, parseOrder, parseQuote, shouldPoll } from "../src/lib/orders";
 
 const fixture = JSON.parse(readFileSync(new URL("../../../docs/order/fixtures/http.json", import.meta.url), "utf-8"));
@@ -104,4 +104,27 @@ test("logout removes pending address data without deleting unrelated browser sta
   await assert.rejects(mutate(storage, "a", "/orders", create, async () => { throw new Error("network"); }));
   clearOrderSession(storage);
   assert.equal(storage.length, 1); assert.equal(storage.getItem("unrelated"), "keep");
+});
+test("addToCart appends, merges and caps lines; unreadable carts start empty", () => {
+  const storage = new MemoryStorage();
+  const a = "11111111-1111-4111-8111-111111111111", b = "22222222-2222-4222-8222-222222222222";
+  assert.deepEqual(addToCart(storage, a, 2), { items: [{ productId: a, quantity: 2 }], quantity: 2, capped: false });
+  assert.deepEqual(addToCart(storage, b, 1).items, [{ productId: a, quantity: 2 }, { productId: b, quantity: 1 }]);
+  assert.deepEqual(addToCart(storage, a, 3).items[0], { productId: a, quantity: 5 });
+  const capped = addToCart(storage, a, 999);
+  assert.equal(capped.quantity, 999);
+  assert.equal(capped.capped, true);
+  assert.deepEqual(readCart(storage), capped.items);
+  for (const quantity of [0, 1.5, 1000]) assert.throws(() => addToCart(storage, a, quantity), /INVALID_QUANTITY/);
+  assert.throws(() => addToCart(storage, "not-a-uuid", 1));
+  storage.setItem(cartKey, "{broken");
+  assert.deepEqual(readCart(storage), []);
+  assert.deepEqual(addToCart(storage, a, 1).items, [{ productId: a, quantity: 1 }]);
+});
+test("addToCart refuses a 51st distinct product but still tops up an existing line", () => {
+  const storage = new MemoryStorage();
+  const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  storage.setItem(cartKey, JSON.stringify(Array.from({ length: 50 }, (_, n) => ({ productId: id(n), quantity: 1 }))));
+  assert.throws(() => addToCart(storage, id(50), 1), /CART_FULL/);
+  assert.equal(addToCart(storage, id(0), 1).quantity, 2);
 });

@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { AddToCart } from "@/components/add-to-cart";
 import { Navbar } from "@/components/navbar";
 import { ApiError } from "@/lib/api-client";
 import {
@@ -150,6 +151,19 @@ export default function ProductDetailPage() {
                     <span className="text-3xl font-extrabold">
                       {formatVND(product.priceAmount)}
                     </span>
+                  </div>
+
+                  <div className="mb-6">
+                    <AddToCart
+                      productId={product.id}
+                      unavailableReason={
+                        product.status !== "ACTIVE"
+                          ? "Sản phẩm này hiện không mở bán."
+                          : product.availability === "OUT_OF_STOCK"
+                            ? "Sản phẩm tạm hết hàng."
+                            : null
+                      }
+                    />
                   </div>
 
                   <div className="space-y-4">

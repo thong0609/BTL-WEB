@@ -2,13 +2,31 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { getSavedAdminToken } from "@/lib/catalog";
+import { readCart } from "@/lib/order-intent";
+
+function subscribeCart(listener: () => void) {
+  window.addEventListener("commerce:cart-changed", listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    window.removeEventListener("commerce:cart-changed", listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+function cartCount() {
+  try {
+    return readCart(sessionStorage).reduce((sum, item) => sum + item.quantity, 0);
+  } catch {
+    return 0;
+  }
+}
 
 export function Navbar() {
   const pathname = usePathname();
   const [adminToken, setAdminToken] = useState<string>(() => getSavedAdminToken());
   const [showTokenInput, setShowTokenInput] = useState<boolean>(false);
+  const inCart = useSyncExternalStore(subscribeCart, cartCount, () => 0);
 
   const saveToken = (val: string) => {
     setAdminToken(val);
@@ -35,6 +53,16 @@ export function Navbar() {
                 }`}
               >
                 Sản phẩm
+              </Link>
+              <Link
+                href="/checkout"
+                className={`px-3 py-1.5 rounded ${
+                  pathname.startsWith("/checkout")
+                    ? "bg-black text-white"
+                    : "text-black hover:bg-neutral-100"
+                }`}
+              >
+                Giỏ hàng ({inCart})
               </Link>
               <Link
                 href="/admin/products"
