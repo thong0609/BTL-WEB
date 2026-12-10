@@ -39,6 +39,12 @@ async def _forward(request: Request, path: str, *, admin_list: bool = False) -> 
         upstream = await client.request(
             request.method, path, headers=headers, params=urlencode(params), content=content
         )
+    except httpx.TimeoutException as exc:
+        # The request may still commit (e.g. an order being placed): say "unknown", not "busy",
+        # so the client retries with the same Idempotency-Key instead of starting over.
+        raise ServiceError(
+            504, "UPSTREAM_TIMEOUT", "Order did not answer in time; the request may still complete"
+        ) from exc
     except httpx.RequestError as exc:
         raise ServiceError(503, "DEPENDENCY_UNAVAILABLE", "Order service is unavailable") from exc
     if upstream.status_code not in {200, 202, 400, 401, 403, 404, 409, 429, 500, 503}:

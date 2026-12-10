@@ -116,7 +116,7 @@ def test_gateway_fixed_order_route_forwards_only_allowed_headers_and_queries():
 
 @pytest.mark.parametrize(
     "failure,expected",
-    [("timeout", 503), ("redirect", 502), ("invalid", 502), ("private-error", 502)],
+    [("timeout", 504), ("redirect", 502), ("invalid", 502), ("private-error", 502)],
 )
 def test_gateway_does_not_leak_invalid_upstream_data(failure, expected):
     def upstream(request):
@@ -169,3 +169,32 @@ def test_gateway_preserves_public_error_status_and_normalizes_request_id(status)
         assert response.status_code == status and response.json()["code"] == "PUBLIC_CODE"
         assert response.json()["requestId"] == response.headers["x-request-id"]
         assert "internal" not in response.json()
+
+
+def test_gateway_waits_longer_for_order_than_for_other_upstreams():
+    app = gateway_app(GatewaySettings(app_env="test", http_timeout_seconds=5))
+    with TestClient(app):
+        assert app.state.order_client.timeout.read == 25
+        assert app.state.catalog_client.timeout.read == 5
+    app = gateway_app(GatewaySettings(app_env="test", order_timeout_seconds=12))
+    with TestClient(app):
+        assert app.state.order_client.timeout.read == 12
+    with pytest.raises(ValidationError):
+        GatewaySettings(app_env="test", order_timeout_seconds=0)
+
+
+def test_gateway_reports_order_timeout_as_unknown_outcome():
+    def upstream(request):
+        raise httpx.ReadTimeout("slow", request=request)
+
+    app = gateway_app(
+        GatewaySettings(app_env="test"), order_transport=httpx.MockTransport(upstream)
+    )
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/orders",
+            json={},
+            headers={"Authorization": "Bearer token", "Idempotency-Key": "k"},
+        )
+    assert response.status_code == 504
+    assert response.json()["code"] == "UPSTREAM_TIMEOUT"
