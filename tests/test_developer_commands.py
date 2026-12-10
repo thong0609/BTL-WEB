@@ -154,3 +154,73 @@ def test_container_env_excludes_migration_and_bootstrap_credentials(
     assert "@rabbitmq:5672/commerce_dev" in content
     stack.write_apps_env(offline=True)
     assert "DATABASE_URL" not in (module.LOCAL / "apps/order-service.env").read_text()
+
+
+@pytest.fixture
+def dev_module(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+    return importlib.import_module("dev")
+
+
+@pytest.mark.parametrize(
+    "service,module,mode,once,expected",
+    [
+        ("order-service", "commerce_order", "all", False, ["--run", "--mode", "all"]),
+        (
+            "order-service",
+            "commerce_order",
+            "monitor",
+            True,
+            ["--run", "--mode", "monitor", "--once"],
+        ),
+        ("inventory-service", "commerce_inventory", "all", False, ["--run"]),
+        ("inventory-service", "commerce_inventory", "all", True, ["--run", "--once"]),
+        ("payment-service", "commerce_payment", "all", False, ["--consume"]),
+        ("payment-service", "commerce_payment", "monitor", True, ["--run", "--once"]),
+    ],
+)
+def test_worker_modes_start_each_services_business_cli(
+    dev_module, service, module, mode, once, expected
+):
+    command = dev_module.worker_command("py", service, module, mode, once)
+    assert command == ["py", "-m", f"{module}.worker", *expected]
+
+
+@pytest.mark.parametrize(
+    "service,module,mode,once",
+    [
+        ("inventory-service", "commerce_inventory", "monitor", False),
+        ("payment-service", "commerce_payment", "outbox", False),
+        ("inventory-service", "commerce_inventory", "recovery", False),
+        ("payment-service", "commerce_payment", "all", True),
+    ],
+)
+def test_worker_modes_without_a_matching_cli_are_refused(dev_module, service, module, mode, once):
+    with pytest.raises(ValueError):
+        dev_module.worker_command("py", service, module, mode, once)
+
+
+def test_env_file_from_another_checkout_explains_how_to_recover(local_stack):
+    module, stack = local_stack
+    text = stack.env_file.read_text(encoding="utf-8")
+    workspace = stack.values()["WORKSPACE_ID"]
+    stack.env_file.write_text(text.replace(workspace, "0" * len(workspace)), encoding="utf-8")
+    with pytest.raises(module.SetupError, match="another checkout"):
+        stack.values()
+
+
+def test_dev_prints_setup_errors_but_hides_other_messages(dev_module, monkeypatch, capsys):
+    def fail(error):
+        def manage(self, *args, **kwargs):
+            raise error
+
+        return manage
+
+    monkeypatch.setattr(dev_module.LocalStack, "manage", fail(dev_module.SetupError("readable")))
+    monkeypatch.setattr("sys.argv", ["dev.py", "infra", "dev", "status"])
+    assert dev_module.main() == 1
+    assert "Command failed: readable" in capsys.readouterr().out
+    monkeypatch.setattr(dev_module.LocalStack, "manage", fail(ValueError("amqp://u:secret@h")))
+    assert dev_module.main() == 1
+    out = capsys.readouterr().out
+    assert "secret" not in out and "ValueError" in out

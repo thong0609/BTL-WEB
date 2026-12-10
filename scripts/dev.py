@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from local_stack import MESSAGING, ROOT, SERVICES, LocalStack, clean_test_env
+from local_stack import MESSAGING, ROOT, SERVICES, LocalStack, SetupError, clean_test_env
 
 
 def execute(command: list[str], *, cwd: Path = ROOT, env: dict[str, str] | None = None) -> None:
@@ -17,8 +17,35 @@ def execute(command: list[str], *, cwd: Path = ROOT, env: dict[str, str] | None 
 def npm(action: str) -> None:
     binary = shutil.which("npm")
     if not binary:
-        raise ValueError("npm is not available on PATH")
+        raise SetupError("npm is not available on PATH")
     execute([binary, "run", action], cwd=ROOT / "apps/web")
+
+
+def worker_command(python: str, service: str, module: str, mode: str, once: bool) -> list[str]:
+    """Each worker has its own CLI; map the shared --mode onto it.
+
+    monitor: broker connectivity only. all: the business consumer (and outbox) that the
+    order flow needs: Order's outbox/consumer, Inventory's stock commands, Payment's
+    payment commands.
+    """
+    command = [python, "-m", f"{module}.worker"]
+    if service == "order-service":
+        command += ["--run", "--mode", mode]
+    elif mode not in {"monitor", "all"}:
+        raise SetupError("outbox/consumer/recovery modes exist for Order only; use all")
+    elif service == "inventory-service":
+        if mode == "monitor":
+            raise SetupError("Inventory has no monitor-only worker; use --mode all")
+        command.append("--run")
+    elif mode == "monitor":
+        command.append("--run")
+    else:
+        if once:
+            raise SetupError("The Payment business worker runs until stopped; omit --once")
+        command.append("--consume")
+    if once:
+        command.append("--once")
+    return command
 
 
 def main() -> int:
@@ -76,7 +103,7 @@ def main() -> int:
             service = args.service
             if service == "web":
                 if args.test_stack:
-                    raise ValueError("Use smoke-web to check an isolated frontend/backend chain")
+                    raise SetupError("Use smoke-web to check an isolated frontend/backend chain")
                 npm("dev")
                 return 0
             env = os.environ.copy()
@@ -101,15 +128,7 @@ def main() -> int:
                 module = SERVICES[service]
                 command = [python, "-m", module]
                 if args.action == "worker":
-                    if service != "order-service" and args.mode != "monitor":
-                        raise ValueError(
-                            "Business worker modes are currently implemented for Order only"
-                        )
-                    command = [python, "-m", f"{module}.worker", "--run"]
-                    if service == "order-service":
-                        command.extend(["--mode", args.mode])
-                    if args.once:
-                        command.append("--once")
+                    command = worker_command(python, service, module, args.mode, args.once)
             execute(command, env=env)
         elif args.action == "smoke-web":
             execute([python, str(ROOT / "scripts/smoke_web.py")], env=clean_test_env())
@@ -154,6 +173,9 @@ def main() -> int:
         return 0
     except KeyboardInterrupt:
         return 130
+    except SetupError as exc:
+        print(f"Command failed: {exc}")
+        return 1
     except Exception as exc:
         print(f"Command failed ({type(exc).__name__}); check local setup and the step 6 guide")
         return 1

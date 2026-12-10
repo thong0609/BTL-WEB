@@ -121,6 +121,38 @@ services:
     depends_on:
       rabbitmq: {condition: service_healthy}
 
+  # The order flow needs all three workers: Order (outbox/events), Inventory (stock
+  # commands) and Payment (payment commands). Same images as the APIs, other entrypoints.
+  inventory-worker:
+    <<: *backend
+    profiles: [order-workers]
+    build:
+      context: ..
+      dockerfile: apps/inventory-service/Dockerfile
+    env_file:
+      - {path: ./.local/apps/inventory-service.env, required: false, format: raw}
+    environment: {HTTP_HOST: 0.0.0.0, HTTP_PORT: 3003, CATALOG_BASE_URL: "http://catalog-service:3002"}
+    command: [/opt/venv/bin/python, -m, commerce_inventory.worker, --run]
+    healthcheck: {disable: true}
+    restart: on-failure
+    depends_on:
+      rabbitmq: {condition: service_healthy}
+
+  payment-worker:
+    <<: *backend
+    profiles: [order-workers]
+    build:
+      context: ..
+      dockerfile: apps/payment-service/Dockerfile
+    env_file:
+      - {path: ./.local/apps/payment-service.env, required: false, format: raw}
+    environment: {HTTP_HOST: 0.0.0.0, HTTP_PORT: 3005}
+    command: [/opt/venv/bin/python, -m, commerce_payment.worker, --consume]
+    healthcheck: {disable: true}
+    restart: on-failure
+    depends_on:
+      rabbitmq: {condition: service_healthy}
+
   payment-service:
     <<: *backend
     build:

@@ -29,6 +29,13 @@ SERVICES = {
 MESSAGING = {"inventory-service", "order-service", "payment-service"}
 
 
+class SetupError(ValueError):
+    """A local-setup problem whose message is written here and safe to print.
+
+    dev.py hides other exception messages, which may echo URLs or credentials.
+    """
+
+
 def clean_test_env() -> dict[str, str]:
     """Do not inherit credential-bearing settings from a developer shell."""
     blocked = (
@@ -65,7 +72,7 @@ def clean_test_env() -> dict[str, str]:
 
 def write_env(path: Path, values: dict[str, str]) -> None:
     if any("\n" in value or "\r" in value for value in values.values()):
-        raise ValueError("Multiline environment values are not supported")
+        raise SetupError("Multiline environment values are not supported")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join(f"{key}={value}\n" for key, value in values.items()), encoding="utf-8")
 
@@ -77,7 +84,7 @@ def checked(command: list[str], *, env: dict[str, str] | None = None) -> None:
 class LocalStack:
     def __init__(self, mode: str):
         if mode not in {"dev", "test"}:
-            raise ValueError("Only local dev/test stacks are supported")
+            raise SetupError("Only local dev/test stacks are supported")
         self.mode = mode
         self.project = f"commerce-{mode}-{WORKSPACE}"
         self.file = ROOT / f"infra/compose.{mode}.yaml"
@@ -106,7 +113,7 @@ class LocalStack:
 
     def values(self) -> dict[str, str]:
         if not self.env_file.is_file():
-            raise ValueError(f"Run infra {self.mode} init first")
+            raise SetupError(f"Run infra {self.mode} init first")
         values = dict(dotenv_values(self.env_file, interpolate=False))
         keys = {
             "WORKSPACE_ID",
@@ -117,10 +124,13 @@ class LocalStack:
             "TEST_POSTGRES_PORT",
         }
         if set(values) != keys or values["WORKSPACE_ID"] != WORKSPACE:
-            raise ValueError("Unexpected local configuration keys or workspace")
+            raise SetupError(
+                f"infra/.local/{self.mode}.env has unexpected keys or belongs to another "
+                f"checkout; remove infra/.local/{self.mode}*.env and run infra {self.mode} init"
+            )
         for key in ("LOCAL_BROKER_PASSWORD", "TEST_POSTGRES_PASSWORD"):
             if not re.fullmatch(r"[a-f0-9]{48}", values[key] or ""):
-                raise ValueError("Retain the generated hexadecimal local passwords")
+                raise SetupError("Retain the generated hexadecimal local passwords")
         ports = [
             int(values[key] or "0")
             for key in (
@@ -130,7 +140,7 @@ class LocalStack:
             )
         ]
         if any(not 1024 <= port <= 65535 for port in ports) or len(set(ports)) != 3:
-            raise ValueError("Local ports must be distinct numbers from 1024 to 65535")
+            raise SetupError("Local ports must be distinct numbers from 1024 to 65535")
         return {key: str(value) for key, value in values.items()}
 
     def process_env(self) -> dict[str, str]:
@@ -170,10 +180,10 @@ class LocalStack:
     def guard_test_config(self, config: dict) -> None:
         """Allowlist endpoints AND resource shapes before any test data deletion."""
         if self.mode != "test" or config.get("name") != self.project:
-            raise ValueError("Only this repository's test project can be reset")
+            raise SetupError("Only this repository's test project can be reset")
         services = config.get("services", {})
         if set(services) != {"postgres", "rabbitmq"}:
-            raise ValueError("Test stack may contain only PostgreSQL and RabbitMQ")
+            raise SetupError("Test stack may contain only PostgreSQL and RabbitMQ")
         values = self.values()
         expected = {
             "postgres": ("postgres:16", {5432: values["TEST_POSTGRES_PORT"]}, "postgres_test"),
@@ -196,36 +206,36 @@ class LocalStack:
                     "env_file",
                 )
             ):
-                raise ValueError("Unexpected test service image or execution settings")
+                raise SetupError("Unexpected test service image or execution settings")
             labels = service.get("labels", {})
             if (
                 labels.get("io.commerce.environment") != "test"
                 or labels.get("io.commerce.workspace") != WORKSPACE
             ):
-                raise ValueError("Test ownership labels do not match")
+                raise SetupError("Test ownership labels do not match")
             actual = service.get("ports", [])
             if len(actual) != len(ports) or any(
                 item.get("host_ip") != "127.0.0.1"
                 or str(item.get("published")) != ports.get(item.get("target"))
                 for item in actual
             ):
-                raise ValueError("Test endpoints must match the allowlisted loopback ports")
+                raise SetupError("Test endpoints must match the allowlisted loopback ports")
             mounts = service.get("volumes", [])
             if (
                 len(mounts) != 1
                 or mounts[0].get("type") != "volume"
                 or mounts[0].get("source") != volume
             ):
-                raise ValueError("Test stack cannot mount external/bind storage")
+                raise SetupError("Test stack cannot mount external/bind storage")
         pg = services["postgres"]["environment"]
         broker = services["rabbitmq"]["environment"]
         if pg.get("POSTGRES_DB") != "commerce_test" or pg.get("POSTGRES_USER") != "postgres":
-            raise ValueError("Only database commerce_test is allowed")
+            raise SetupError("Only database commerce_test is allowed")
         if (
             pg.get("POSTGRES_PASSWORD") != values["TEST_POSTGRES_PASSWORD"]
             or broker.get("RABBITMQ_DEFAULT_PASS") != values["LOCAL_BROKER_PASSWORD"]
         ):
-            raise ValueError("Test credentials differ from the local test configuration")
+            raise SetupError("Test credentials differ from the local test configuration")
         if any(
             broker.get(key) != "commerce_test"
             for key in (
@@ -233,10 +243,10 @@ class LocalStack:
                 "RABBITMQ_DEFAULT_VHOST",
             )
         ):
-            raise ValueError("Only the commerce_test broker user/vhost is allowed")
+            raise SetupError("Only the commerce_test broker user/vhost is allowed")
         volumes = config.get("volumes", {})
         if set(volumes) != {"postgres_test", "rabbitmq_test"}:
-            raise ValueError("Unexpected test volumes")
+            raise SetupError("Unexpected test volumes")
         for key, volume in volumes.items():
             if (
                 volume.get("driver", "local") != "local"
@@ -244,7 +254,7 @@ class LocalStack:
                 or volume.get("driver_opts")
                 or volume.get("name") != f"{self.project}_{key}"
             ):
-                raise ValueError("Test volumes must belong to this Compose project")
+                raise SetupError("Test volumes must belong to this Compose project")
 
     def guard_existing_test_resources(self, *, require_running: bool = False) -> None:
         """Do not trust APP_ENV or the Compose file to identify existing resources."""
@@ -265,7 +275,7 @@ class LocalStack:
             info = json.loads(subprocess.check_output(["docker", "inspect", container]))[0]
             found.add(self.guard_container(info, require_running=require_running))
         if require_running and found != {"postgres", "rabbitmq"}:
-            raise ValueError("Start both verified test services before connecting")
+            raise SetupError("Start both verified test services before connecting")
         for key in ("postgres_test", "rabbitmq_test"):
             result = subprocess.run(
                 ["docker", "volume", "inspect", f"{self.project}_{key}"],
@@ -279,7 +289,7 @@ class LocalStack:
         labels = info["Config"].get("Labels", {})
         service = labels.get("com.docker.compose.service")
         if service not in {"postgres", "rabbitmq"}:
-            raise ValueError("Unexpected container in the test project")
+            raise SetupError("Unexpected container in the test project")
         self.guard_labels(labels)
         values = self.values()
         ports = (
@@ -294,9 +304,9 @@ class LocalStack:
             key: [{"HostIp": "127.0.0.1", "HostPort": value}] for key, value in ports.items()
         }
         if info["HostConfig"].get("PortBindings") != expected:
-            raise ValueError("Existing container ports differ from the allowlisted test endpoints")
+            raise SetupError("Existing container ports differ from the allowlisted test endpoints")
         if require_running and not info["State"]["Running"]:
-            raise ValueError("Test containers must be running before connecting")
+            raise SetupError("Test containers must be running before connecting")
         return service
 
     def guard_labels(self, labels: dict) -> None:
@@ -308,7 +318,7 @@ class LocalStack:
                 "io.commerce.workspace": WORKSPACE,
             }.items()
         ):
-            raise ValueError("Existing resource does not belong to this workspace's test stack")
+            raise SetupError("Existing resource does not belong to this workspace's test stack")
 
     def broker_env(self, *, container: bool = False) -> dict[str, str]:
         values = self.values()
@@ -321,7 +331,7 @@ class LocalStack:
 
     def test_env(self, service: str | None = None) -> dict[str, str]:
         if self.mode != "test":
-            raise ValueError("Test URLs cannot be generated for dev")
+            raise SetupError("Test URLs cannot be generated for dev")
         from commerce_backend_common.database import DATABASE_SPECS
 
         values = self.values()
@@ -386,7 +396,7 @@ class LocalStack:
 
     def write_apps_env(self, *, offline: bool) -> None:
         if self.mode != "dev":
-            raise ValueError("Application containers use the dev Compose project")
+            raise SetupError("Application containers use the dev Compose project")
         (LOCAL / "certs").mkdir(parents=True, exist_ok=True)
         for service, module in SERVICES.items():
             values = {"APP_ENV": "dev", "DATABASE_ENABLED": "false", "BROKER_ENABLED": "false"}
@@ -429,7 +439,7 @@ class LocalStack:
 
     def manage(self, action: str, *, apply: bool = False, offline: bool = False) -> None:
         if action == "reset" and (self.mode != "test" or not apply):
-            raise ValueError("Only infra test reset --apply can delete test data")
+            raise SetupError("Only infra test reset --apply can delete test data")
         if action == "init":
             self.init()
             return
@@ -442,7 +452,7 @@ class LocalStack:
             print("Reset only the verified local test project; run infra test prepare next")
         elif action == "prepare":
             if self.mode != "test":
-                raise ValueError("Preparing a dev database is outside this script")
+                raise SetupError("Preparing a dev database is outside this script")
             self.prepare_test()
         elif action == "up":
             services = ["rabbitmq"] if self.mode == "dev" else ["postgres", "rabbitmq"]
@@ -459,4 +469,4 @@ class LocalStack:
         elif action == "apps-down" and self.mode == "dev":
             self.compose("stop", *SERVICES, "web", apps=True)
         else:
-            raise ValueError("Unsupported stack action")
+            raise SetupError("Unsupported stack action")
