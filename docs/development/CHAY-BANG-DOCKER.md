@@ -60,6 +60,31 @@ Cuối cùng lệnh in địa chỉ và nơi lấy mật khẩu:
 - **Sau khi sửa code:** chạy lại `local up`. Container không mount source nên không hot reload.
 - **Về mật khẩu:** đừng xóa hay sửa `local.env` khi volume còn dữ liệu. PostgreSQL giữ mật khẩu cũ. Muốn đổi thì chạy `local reset --apply`, xóa file rồi `local up`.
 
+## Đăng nhập bằng Google (tùy chọn)
+
+Mặc định nút "Tiếp tục với Google" báo lỗi `DEPENDENCY_UNAVAILABLE`, vì chưa có OAuth client. Mỗi người tự tạo client trên tài khoản Google của mình:
+
+1. Vào [Google Cloud Console](https://console.cloud.google.com/), tạo hoặc chọn một project.
+2. **APIs & Services → OAuth consent screen**: chọn **External**, điền tên ứng dụng và email hỗ trợ. Khi app ở trạng thái **Testing**, thêm email Google sẽ dùng thử vào **Test users**.
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
+   - **Application type**: Web application.
+   - **Authorized redirect URIs**: `http://localhost:3100/api/v1/auth/google/callback`. Phải khớp từng ký tự.
+4. Chép **Client ID** và **Client secret** vào `infra/.local/local.env`:
+
+   ```
+   GOOGLE_CLIENT_ID='xxxx.apps.googleusercontent.com'
+   GOOGLE_CLIENT_SECRET='xxxx'
+   ```
+
+5. Chạy lại `.\scripts\dev.ps1 local up`. Cuối lệnh in `Google: on` là xong.
+
+Lưu ý:
+
+- Điền đủ cả hai giá trị hoặc để trống cả hai. Chỉ có một giá trị thì `local up` dừng và báo thiếu giá trị còn lại.
+- `OAUTH_COOKIE_SECRET` do `local init` tự sinh. File `local.env` tạo từ bản cũ sẽ được bổ sung giá trị này khi chạy `local up`.
+- Không commit Client secret. File `local.env` đã bị Git bỏ qua.
+- Tài khoản Google mới đăng nhập lần đầu sẽ thành khách hàng (CUSTOMER). Tài khoản đã đăng ký bằng mật khẩu thì liên kết Google trong trang **Tài khoản**.
+
 ## Khác gì cách chạy hằng ngày
 
 | | Docker Desktop (tài liệu này) | Hằng ngày (mục 2–6) |

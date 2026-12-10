@@ -12,6 +12,7 @@ Nothing here talks to Supabase. Secrets live only in the ignored infra/.local/lo
 
 from __future__ import annotations
 
+import base64
 import json
 import secrets
 import shutil
@@ -28,6 +29,12 @@ COMPOSE_FILE = ROOT / "infra/compose.local.yaml"
 PROJECT = "commerce-local"
 ADMIN_EMAIL = "admin.demo@example.com"
 ROLE_PREFIXES = ("identity", "catalog", "inventory", "order", "payment")
+# Generated values that are not tied to data in the volumes: an env file from an older
+# version gets them added instead of needing a reset.
+ADDABLE = {"OAUTH_COOKIE_SECRET"}
+# Filled in by the developer (Google Cloud console); empty means Google sign-in is off.
+GOOGLE_KEYS = ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET")
+GOOGLE_REDIRECT_URI = "http://localhost:3100/api/v1/auth/google/callback"
 TOKENS = (
     "CATALOG_SERVICE_TOKEN",
     "INVENTORY_ORDER_TOKEN",
@@ -63,6 +70,8 @@ def generate_values() -> dict[str, str]:
     values["SEED_ADMIN_EMAIL"] = ADMIN_EMAIL
     values["SEED_ADMIN_PASSWORD"] = "Admin-" + secrets.token_hex(8)
     values["JWT_PRIVATE_KEY_PEM"] = private_key_line()
+    # Encrypts the short-lived Google sign-in cookies: base64url of 32 random bytes.
+    values["OAUTH_COOKIE_SECRET"] = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode()
     return values
 
 
@@ -86,20 +95,48 @@ def read_env(path: Path = ENV_FILE) -> dict[str, str]:
     return values
 
 
+GOOGLE_HELP = f"""
+# Google sign-in (optional). Create an OAuth client of type "Web application" in the Google
+# Cloud console, add the redirect URI {GOOGLE_REDIRECT_URI}
+# and paste its ID and secret below, then run local up again. Empty: Google sign-in is off.
+GOOGLE_CLIENT_ID=''
+GOOGLE_CLIENT_SECRET=''
+"""
+
+
 def init(path: Path = ENV_FILE) -> bool:
-    """Create the env file once. Returns False when it already exists (kept as is: the
-    database volume was created with those passwords)."""
+    """Create the env file once. Returns False when it already exists. Existing values are
+    kept (the database volume was created with those passwords); values added by a newer
+    version that hold no data, such as the Google cookie key, are appended."""
     if path.exists():
-        missing = set(generate_values()) - set(read_env(path))
-        if missing:
+        existing = read_env(path)
+        fresh = generate_values()
+        missing = set(fresh) - set(existing)
+        if missing - ADDABLE:
             raise SetupError(
-                f"{path.name} lacks {', '.join(sorted(missing))}; "
+                f"{path.name} lacks {', '.join(sorted(missing - ADDABLE))}; "
                 "run local reset --apply, delete it and init again"
             )
+        extra = render_env({k: fresh[k] for k in sorted(missing)}).split("\n", 1)[1]
+        if not set(GOOGLE_KEYS) <= set(existing):
+            extra += GOOGLE_HELP
+        if extra.strip():
+            text = path.read_text(encoding="utf-8")
+            path.write_text(text.rstrip("\n") + "\n" + extra, encoding="utf-8", newline="\n")
         return False
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(render_env(generate_values()), encoding="utf-8", newline="\n")
+    path.write_text(render_env(generate_values()) + GOOGLE_HELP, encoding="utf-8", newline="\n")
     return True
+
+
+def check_google(values: dict[str, str]) -> None:
+    """Identity refuses to start with only half of the Google client configured."""
+    filled = [key for key in GOOGLE_KEYS if values.get(key, "").strip()]
+    if len(filled) == 1:
+        missing = next(key for key in GOOGLE_KEYS if key not in filled)
+        raise SetupError(
+            f"{ENV_FILE.name} has {filled[0]} but no {missing}; fill in both or neither"
+        )
 
 
 def compose_command(*args: str) -> list[str]:
@@ -133,6 +170,10 @@ def summary() -> None:
     print("RabbitMQ:  http://localhost:15673 (user commerce_local, password BROKER_PASSWORD)")
     print("Postgres:  127.0.0.1:55432 db commerce_local (user postgres, POSTGRES_PASSWORD)")
     print(f"ADMIN:     {values['SEED_ADMIN_EMAIL']}  (password: SEED_ADMIN_PASSWORD in {ENV_FILE})")
+    if values.get("GOOGLE_CLIENT_ID") and values.get("GOOGLE_CLIENT_SECRET"):
+        print("Google:    on (redirect URI " + GOOGLE_REDIRECT_URI + ")")
+    else:
+        print(f"Google:    off; set GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET in {ENV_FILE}")
     if ACCOUNTS_FILE.is_file():
         customers = json.loads(ACCOUNTS_FILE.read_text(encoding="utf-8")).get("customers", [])
         print(f"Customers: {len(customers)} accounts, passwords in {ACCOUNTS_FILE}")
@@ -142,8 +183,8 @@ def manage(operation: str, *, apply: bool = False) -> None:
     if operation == "init":
         print("Created" if init() else "Kept existing", ENV_FILE)
     elif operation == "up":
-        if init():
-            print("Created", ENV_FILE)
+        print("Created" if init() else "Using", ENV_FILE)
+        check_google(read_env())
         OUTPUT.mkdir(parents=True, exist_ok=True)
         compose("up", "--detach", "--build", "--wait", "--wait-timeout", "300")
         compose("run", "--rm", "seed")

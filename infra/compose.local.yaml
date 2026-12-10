@@ -48,6 +48,11 @@ x-identity: &identity-env
   DATABASE_URL: postgresql+asyncpg://identity_runtime:${IDENTITY_RUNTIME_PASSWORD:?}@postgres:5432/commerce_local
   JWT_PRIVATE_KEY_PEM: ${JWT_PRIVATE_KEY_PEM:?}
   AUTH_TRUSTED_ORIGINS: http://localhost:3100
+  # Google sign-in: on only when the developer filled in the client ID and secret.
+  OAUTH_COOKIE_SECRET: ${OAUTH_COOKIE_SECRET:?Run scripts/dev.py local init}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  GOOGLE_REDIRECT_URI: http://localhost:3100/api/v1/auth/google/callback
 
 x-catalog: &catalog-env
   <<: *app-env
