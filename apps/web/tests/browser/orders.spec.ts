@@ -220,3 +220,46 @@ test("one session for the site: signing in at /login opens order pages, logout e
   await page.goto("/checkout");
   await expect(page).toHaveURL(/\/login\?next=%2Fcheckout/);
 });
+
+function product(patch: Record<string, unknown> = {}) {
+  const item = quoted.items[0];
+  return { id: item.productId, sku: item.sku, slug: "ui-product", name: item.name, categoryId: "10000000-0000-4000-8000-000000000301", description: "", specifications: {}, priceAmount: item.unitPriceAmount, currency: "VND", status: "ACTIVE", version: item.catalogVersion, images: [], availability: "IN_STOCK", ...patch };
+}
+async function productPage(page: Page, patch: Record<string, unknown> = {}) {
+  await harness(page, false, async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === `/api/v1/products/${quoted.items[0].productId}`) { await ok(route, product(patch)); return true; }
+    if (path === "/api/v1/categories") { await ok(route, { items: [], page: 1, pageSize: 100, total: 0 }); return true; }
+    return false;
+  });
+  await page.goto(`/products/${quoted.items[0].productId}`);
+}
+
+test("product page adds to the cart, merges quantities and buy-now opens checkout with that cart", async ({ page }) => {
+  await productPage(page);
+  await page.getByLabel("Số lượng").fill("2");
+  await page.getByRole("button", { name: "Thêm vào giỏ" }).click();
+  await expect(page.getByRole("status")).toContainText("Trong giỏ: 2");
+  await expect(page.getByRole("link", { name: "Giỏ hàng (2)" })).toBeVisible();
+  await page.getByLabel("Số lượng").fill("1");
+  await page.getByRole("button", { name: "Mua ngay" }).click();
+  await expect(page).toHaveURL(/\/login\?next=%2Fcheckout|\/login\?next=\/checkout/);
+  await page.getByLabel("Email", { exact: true }).fill("ui@example.test");
+  await page.getByLabel("Mật khẩu", { exact: true }).fill("test-only-password");
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await expect(page).toHaveURL("/checkout");
+  await expect(page.getByLabel("Số lượng sản phẩm 1")).toHaveValue("3");
+  const quoteBody = page.waitForRequest((r) => new URL(r.url()).pathname === "/api/v1/orders/quote");
+  await page.getByRole("button", { name: "Xem giá và phí giao hàng" }).click();
+  expect((await quoteBody).postDataJSON()).toEqual({ items: [{ productId: quoted.items[0].productId, quantity: 3 }] });
+});
+
+test("product page offers no add-to-cart for out-of-stock or inactive products", async ({ page }) => {
+  await productPage(page, { availability: "OUT_OF_STOCK" });
+  await expect(page.getByText("Sản phẩm tạm hết hàng.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Thêm vào giỏ" })).toHaveCount(0);
+  await page.unrouteAll();
+  await productPage(page, { status: "DISCONTINUED" });
+  await expect(page.getByText("Sản phẩm này hiện không mở bán.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mua ngay" })).toHaveCount(0);
+});

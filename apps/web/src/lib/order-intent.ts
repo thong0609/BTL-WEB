@@ -1,4 +1,5 @@
 import { ApiError } from "./api-client";
+import { parseCart, type CartItem } from "./orders";
 
 export type PendingRequest = { key: string; path: string; body: unknown };
 const prefix = "commerce.order.pending.v1:";
@@ -32,7 +33,27 @@ export function clearOrderSession(storage: Storage) {
   }
 }
 export const cartKey = "commerce.cart.v1";
+export const maxCartLines = 50;
+export const maxLineQuantity = 999;
 export function saveCart(items: { productId: string; quantity: number }[]) {
   sessionStorage.setItem(cartKey, JSON.stringify(items));
   window.dispatchEvent(new Event("commerce:cart-changed"));
+}
+/** Saved cart lines; unreadable or tampered data counts as an empty cart. */
+export function readCart(storage: Storage): CartItem[] {
+  try { return parseCart(JSON.parse(storage.getItem(cartKey) ?? "[]")); } catch { return []; }
+}
+export type AddToCartResult = { items: CartItem[]; quantity: number; capped: boolean };
+/** Adds to an existing line (capped at the order limit) or appends a new one. */
+export function addToCart(storage: Storage, productId: string, quantity: number): AddToCartResult {
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > maxLineQuantity) throw new Error("INVALID_QUANTITY");
+  const items = readCart(storage);
+  const line = items.find((item) => item.productId === productId);
+  if (!line && items.length >= maxCartLines) throw new Error("CART_FULL");
+  const wanted = (line?.quantity ?? 0) + quantity;
+  const next = Math.min(wanted, maxLineQuantity);
+  const updated = line ? items.map((item) => item === line ? { ...item, quantity: next } : item) : [...items, { productId, quantity: next }];
+  parseCart(updated);
+  storage.setItem(cartKey, JSON.stringify(updated));
+  return { items: updated, quantity: next, capped: next < wanted };
 }
