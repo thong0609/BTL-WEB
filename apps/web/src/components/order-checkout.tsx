@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ApiError } from "@/lib/api-client";
 import { cartKey, mutate, readPending, saveCart, type PendingRequest } from "@/lib/order-intent";
-import { createPayload, formatMoney, object, orderPost, parseAccepted, parseCart, parseQuote, userError, type CartItem, type CreateOrder, type Quote } from "@/lib/orders";
+import { createPayload, formatMoney, normalizeRecipient, object, orderPost, parseAccepted, parseCart, parseQuote, recipientErrors, serverRecipientErrors, userError, type CartItem, type CreateOrder, type Quote, type RecipientErrors, type RecipientField } from "@/lib/orders";
 import { SessionGate, type Session } from "./order-session";
 
 function subscribe(listener: () => void) { window.addEventListener("commerce:cart-changed", listener); return () => window.removeEventListener("commerce:cart-changed", listener); }
@@ -19,7 +19,14 @@ function Checkout({ session }: { session: Session }) {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const [pending, setPending] = useState<PendingRequest | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<RecipientErrors>({});
   const active = useRef(false);
+  const form = useRef<HTMLFormElement>(null);
+  function showFieldErrors(errors: RecipientErrors) {
+    setFieldErrors(errors);
+    const first = (["name", "phone", "address"] as RecipientField[]).find((f) => errors[f]);
+    if (first) form.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+  }
   useEffect(() => {
     // Read after hydration; a reload can retry the exact saved body without retyping PII.
     Promise.resolve().then(() => {
@@ -50,7 +57,9 @@ function Checkout({ session }: { session: Session }) {
         try { const fresh = parseQuote(object(e.details).quote); setQuote(fresh); setNotice("Giá đã thay đổi. Kiểm tra bảng giá mới và bấm đặt hàng lần nữa nếu đồng ý."); }
         catch { setQuote(null); }
       }
-      setError(userError(e));
+      const named = serverRecipientErrors(e);
+      if (Object.keys(named).length) { showFieldErrors(named); setError("Thông tin giao hàng chưa hợp lệ. Sửa các ô được đánh dấu rồi đặt hàng lại."); }
+      else setError(userError(e));
     } finally {
       if (!accepted) { active.current = false; setBusy(false); }
     }
@@ -59,8 +68,19 @@ function Checkout({ session }: { session: Session }) {
     event.preventDefault();
     if (!quote || pending) return;
     const data = new FormData(event.currentTarget);
-    const body: CreateOrder = createPayload(quote, { name: String(data.get("name")).trim(), phone: String(data.get("phone")).trim(), address: String(data.get("address")).trim() }, data.get("paymentMethod") === "SIMULATED" ? "SIMULATED" : "COD", String(data.get("note")).trim());
+    // Checked here as well as by the browser: autofilled values skip minlength/pattern checks.
+    const recipient = normalizeRecipient({ name: String(data.get("name") ?? ""), phone: String(data.get("phone") ?? ""), address: String(data.get("address") ?? "") });
+    const invalid = recipientErrors(recipient);
+    showFieldErrors(invalid);
+    if (Object.keys(invalid).length) { setError(""); return; }
+    const body: CreateOrder = createPayload(quote, recipient, data.get("paymentMethod") === "SIMULATED" ? "SIMULATED" : "COD", String(data.get("note")).trim());
     await send(body);
+  }
+  function clearField(field: RecipientField) {
+    if (fieldErrors[field]) setFieldErrors((current) => ({ ...current, [field]: undefined }));
+  }
+  function fieldClass(field: RecipientField) {
+    return fieldErrors[field] ? "order-input border-red-400 focus:border-red-600 focus:outline-red-600" : "order-input";
   }
   function changeQuantity(item: CartItem, value: number) {
     if (!Number.isInteger(value) || value < 1 || value > 999) return;
@@ -72,11 +92,11 @@ function Checkout({ session }: { session: Session }) {
       <h2 className="text-xl font-semibold">Thông tin giao hàng</h2>
       <p className="mt-2 text-sm text-slate-600">Đơn được kiểm tra giá và tồn kho trước khi xác nhận.</p>
       {pending && <div className="mt-5 rounded-lg border border-amber-300 bg-amber-50 p-4" role="status"><p>Yêu cầu đặt hàng trước chưa rõ kết quả. Gửi lại để kiểm tra; hệ thống giữ nguyên yêu cầu cũ.</p><button className="order-button mt-3" disabled={busy} onClick={() => void send(pending.body)}>Gửi lại yêu cầu đặt hàng</button></div>}
-      <form onSubmit={submit} className="mt-6 space-y-4">
+      <form ref={form} onSubmit={submit} noValidate className="mt-6 space-y-4">
         <fieldset disabled={busy || !!pending} className="space-y-4">
-          <label className="order-label">Họ tên người nhận<input name="name" className="order-input" autoComplete="shipping name" required maxLength={150} /></label>
-          <label className="order-label">Số điện thoại<input name="phone" className="order-input" type="tel" autoComplete="shipping tel" required pattern="\+?[0-9]{8,15}" /></label>
-          <label className="order-label">Địa chỉ giao hàng<textarea name="address" className="order-input" autoComplete="shipping street-address" required minLength={10} maxLength={1000} rows={3} /></label>
+          <div><label className="order-label">Họ tên người nhận<input name="name" className={fieldClass("name")} autoComplete="shipping name" required maxLength={150} aria-invalid={!!fieldErrors.name} aria-describedby={fieldErrors.name ? "name-error" : undefined} onInput={() => clearField("name")} /></label><FieldError id="name-error" text={fieldErrors.name} /></div>
+          <div><label className="order-label">Số điện thoại<input name="phone" className={fieldClass("phone")} type="tel" inputMode="tel" autoComplete="shipping tel" required placeholder="0912 345 678" aria-invalid={!!fieldErrors.phone} aria-describedby={fieldErrors.phone ? "phone-error" : undefined} onInput={() => clearField("phone")} /></label><FieldError id="phone-error" text={fieldErrors.phone} /></div>
+          <div><label className="order-label">Địa chỉ giao hàng<textarea name="address" className={fieldClass("address")} autoComplete="shipping street-address" required minLength={10} maxLength={1000} rows={3} placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành" aria-invalid={!!fieldErrors.address} aria-describedby={fieldErrors.address ? "address-error" : "address-hint"} onInput={() => clearField("address")} /></label>{fieldErrors.address ? <FieldError id="address-error" text={fieldErrors.address} /> : <p id="address-hint" className="mt-1 text-xs text-slate-500">Tối thiểu 10 ký tự.</p>}</div>
           <label className="order-label">Thanh toán<select name="paymentMethod" className="order-input"><option value="COD">Trả tiền khi nhận hàng (COD)</option><option value="SIMULATED">Thanh toán mô phỏng</option></select></label>
           <label className="order-label">Ghi chú (không bắt buộc)<textarea name="note" className="order-input" rows={2} maxLength={1000} /></label>
         </fieldset>
@@ -93,6 +113,9 @@ function Checkout({ session }: { session: Session }) {
       <p className="mt-5 text-sm leading-6 text-slate-500">Gửi yêu cầu chưa có nghĩa là đơn đã được xác nhận. Bạn có thể theo dõi kết quả ở trang chi tiết.</p>
     </section>
   </div>;
+}
+function FieldError({ id, text }: { id: string; text?: string }) {
+  return text ? <p id={id} className="mt-1 text-sm text-red-700">{text}</p> : null;
 }
 export function QuoteSummary({ quote }: { quote: Pick<Quote, "items" | "subtotalAmount" | "shippingFeeAmount" | "totalAmount"> }) {
   return <div className="mt-5">

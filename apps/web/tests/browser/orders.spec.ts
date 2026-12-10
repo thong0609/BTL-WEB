@@ -51,6 +51,30 @@ async function checkout(page: Page) {
   await page.getByLabel("Địa chỉ giao hàng").fill(input.recipient.address);
 }
 
+test("checkout shows which delivery field is wrong and sends nothing, even for autofilled values", async ({ page }) => {
+  const posts: unknown[] = [];
+  await harness(page, false, async (route) => {
+    if (new URL(route.request().url()).pathname !== "/api/v1/orders") return false;
+    posts.push(route.request().postDataJSON());
+    await ok(route, accepted, 202);
+    return true;
+  });
+  await checkout(page);
+  // Autofill sets the value without a user edit, which the browser's minlength check ignores.
+  await page.getByLabel("Địa chỉ giao hàng").evaluate((el) => { if (el instanceof HTMLTextAreaElement) el.value = "Hanoi"; });
+  await page.getByLabel("Số điện thoại").fill("+84 374 680 461");
+  await page.getByRole("button", { name: /Đặt hàng ·/ }).click();
+  await expect(page.getByText(/Địa chỉ cần ít nhất 10 ký tự/)).toBeVisible();
+  await expect(page.getByLabel("Địa chỉ giao hàng")).toBeFocused();
+  await expect(page.getByLabel("Địa chỉ giao hàng")).toHaveAttribute("aria-invalid", "true");
+  expect(posts).toHaveLength(0);
+  await page.getByLabel("Địa chỉ giao hàng").fill(input.recipient.address);
+  await page.getByRole("button", { name: /Đặt hàng ·/ }).click();
+  await expect(page).toHaveURL(`/orders/${accepted.orderId}`);
+  expect(posts).toHaveLength(1);
+  expect((posts[0] as { recipient: { phone: string } }).recipient.phone).toBe("+84374680461");
+});
+
 test("checkout renders quote; timeout and reload retry original body/key without another order", async ({ page }, testInfo) => {
   const attempts: { key: string | undefined; body: unknown }[] = [];
   await harness(page, false, async (route) => {
