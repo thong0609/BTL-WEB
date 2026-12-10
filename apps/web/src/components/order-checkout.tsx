@@ -30,7 +30,7 @@ function Checkout({ session }: { session: Session }) {
   async function getQuote() {
     if (active.current || !cart.length) return;
     active.current = true; setBusy(true); setError(""); setNotice("");
-    try { setQuote(await orderPost("/orders/quote", session.accessToken, { items: cart }, parseQuote)); }
+    try { setQuote(await orderPost("/orders/quote", session.request, { items: cart }, parseQuote)); }
     catch (e) { setError(userError(e)); }
     finally { active.current = false; setBusy(false); }
   }
@@ -39,7 +39,7 @@ function Checkout({ session }: { session: Session }) {
     active.current = true; setBusy(true); setError(""); setNotice("");
     let accepted = false;
     try {
-      const result = await mutate(sessionStorage, session.user.id, "/orders", body, (intent) => orderPost(intent.path, session.accessToken, intent.body, parseAccepted, intent.key));
+      const result = await mutate(sessionStorage, session.user.id, "/orders", body, (intent) => orderPost(intent.path, session.request, intent.body, parseAccepted, intent.key));
       accepted = true;
       setPending(null);
       try { saveCart([]); } catch { /* Accepted order remains navigable if storage becomes full. */ }

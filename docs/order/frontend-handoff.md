@@ -34,9 +34,11 @@ router.push("/checkout");
 
 ## 3. Phiên đăng nhập
 
-Provider dùng response `Token` trong [OpenAPI](../contracts/openapi.yaml): `{accessToken, expiresIn, user:{id,fullName,role,status,...}}`. Access token chỉ giữ trong RAM; không lưu mật khẩu/token vào localStorage/sessionStorage. Mở lại trang có thể bấm **Khôi phục phiên đã đăng nhập** để gọi refresh bằng cookie cùng origin. Khi hết hạn, màn hình yêu cầu đăng nhập/khôi phục, không tự phát lại thao tác ghi.
+Trang Order dùng chung một phiên với cả site: `AuthProvider` ([lib/auth/provider.tsx](../../apps/web/src/lib/auth/provider.tsx)), không có form đăng nhập hay refresh riêng. Access token chỉ giữ trong RAM của session manager; không lưu mật khẩu/token vào localStorage/sessionStorage. Khi tải trang, provider gọi refresh một lần bằng cookie `refreshToken` cùng origin để khôi phục phiên. Request Order đi qua `authorizedRequest`: tự gắn Bearer, refresh trước khi token hết hạn và thử lại đúng một lần khi gặp 401.
 
-Logout khóa UI và xóa các yêu cầu Order đang lưu trong tab; nếu server logout lỗi, UI nói rõ chưa xác nhận thu hồi phiên. Frontend/Identity cần ghép chính sách CSRF/refresh thực tế trước khi bật cho người dùng.
+Chưa đăng nhập thì `SessionGate` chuyển sang `/login?next=<trang hiện tại>`; đăng nhập xong quay lại đúng trang. Thao tác ghi đang dở không tự phát lại.
+
+Đăng xuất ở bất kỳ đâu (thanh điều hướng hay trang tài khoản) đều kết thúc phiên chung và xóa các yêu cầu Order đang lưu trong tab; nếu server logout lỗi, UI nói rõ chưa xác nhận thu hồi phiên.
 
 ## 4. API và ví dụ
 

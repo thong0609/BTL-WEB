@@ -37,7 +37,7 @@ function Detail({ session, id, admin }: { session: Session; id: string; admin: b
     async function load() {
       let poll = true;
       try {
-        const result = await orderGet(`${orderBase(admin)}/${id}`, session.accessToken, parseOrder, controller.signal);
+        const result = await orderGet(`${orderBase(admin)}/${id}`, session.request, parseOrder, controller.signal);
         if (result.id !== id || (!admin && result.customerId !== session.user.id)) throw new ApiError("Invalid order reference", "INVALID_RESPONSE", 502);
         if (!controller.signal.aborted) { setOrder(result); setError(""); setNeedsRead(false); poll = shouldPoll(result); }
       } catch (e) {
@@ -48,12 +48,12 @@ function Detail({ session, id, admin }: { session: Session; id: string; admin: b
     }
     void load();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [id, admin, revision, session.accessToken, session.user.id]);
+  }, [id, admin, revision, session.request, session.user.id]);
   async function send(path: string, body: unknown) {
     if (active.current) return;
     active.current = true; setBusy(true); setError(""); setNotice("");
     try {
-      const result = await mutate(sessionStorage, session.user.id, path, body, (intent) => orderPost(intent.path, session.accessToken, intent.body, (value) => {
+      const result = await mutate(sessionStorage, session.user.id, path, body, (intent) => orderPost(intent.path, session.request, intent.body, (value) => {
         const parsed = parseAction(value);
         if (parsed.orderId !== id) throw new ApiError("Invalid action reference", "INVALID_RESPONSE", 502);
         return parsed;

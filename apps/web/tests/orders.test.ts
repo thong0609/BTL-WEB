@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { afterEach, test } from "node:test";
 import { ApiError } from "../src/lib/api-client";
+import { createSessionManager } from "../src/lib/auth/session";
 import { clearOrderSession, mutate, readPending } from "../src/lib/order-intent";
 import { actionPath, createPayload, formatMoney, orderPost, parseAccepted, parseCart, parseOrder, parseQuote, shouldPoll } from "../src/lib/orders";
 
@@ -51,13 +52,26 @@ test("customer action path cannot invoke admin actions; POST carries bearer and 
   assert.throws(() => actionPath(accepted.orderId, "DISPATCH", false));
   assert.equal(actionPath(accepted.orderId, "RECORD_EXCEPTION", true), `/admin/orders/${accepted.orderId}/exceptions`);
   globalThis.fetch = async (path, init) => {
+    const headers = new Headers(init?.headers);
+    if (path === "/api/v1/auth/login") {
+      assert.equal(headers.get("Authorization"), null);
+      return Response.json({ accessToken: "only-test", expiresIn: 900, user: { id: accepted.orderId, email: "a@example.test", fullName: "A", role: "CUSTOMER", status: "ACTIVE" } });
+    }
     assert.equal(path, "/api/v1/orders");
-    assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer only-test");
-    assert.equal(new Headers(init?.headers).get("Idempotency-Key"), "same-request");
+    assert.equal(headers.get("Authorization"), "Bearer only-test");
+    assert.equal(headers.get("Idempotency-Key"), "same-request");
     assert.deepEqual(JSON.parse(String(init?.body)), create);
     return Response.json(accepted, { status: 202 });
   };
-  assert.deepEqual(await orderPost("/orders", "only-test", create, parseAccepted, "same-request"), accepted);
+  // Order pages send through the one shared session, which adds the Bearer token itself.
+  const session = createSessionManager({ lock: (task) => task() });
+  await session.login("a@example.test", "secret-password");
+  assert.deepEqual(await orderPost("/orders", session.authorizedRequest, create, parseAccepted, "same-request"), accepted);
+});
+test("without a session an order request is refused before anything is sent", async () => {
+  globalThis.fetch = async () => assert.fail("must not send");
+  const session = createSessionManager({ lock: (task) => task() });
+  await assert.rejects(orderPost("/orders", session.authorizedRequest, create, parseAccepted, "k"), (error: unknown) => error instanceof ApiError && error.status === 401);
 });
 test("timeout/reload retries exact key and body; editing an unresolved request is blocked", async () => {
   const storage = new MemoryStorage();
