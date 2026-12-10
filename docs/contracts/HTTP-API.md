@@ -211,7 +211,7 @@ Các endpoint này chạy trong Identity và trình duyệt gọi qua Next rewri
 Chỉ mạng nội bộ + xác thực service, không đưa qua routing public:
 
 - Catalog `POST /internal/products/batch`: lấy id/SKU/tên/status/price/currency/version cho tối đa 50 sản phẩm, xác thực bằng Bearer service credential. Contract trong [Catalog internal OpenAPI](catalog-internal.openapi.yaml); caller là Inventory (INV-01) và Order (báo giá, snapshot).
-- Inventory `POST /internal/availability/batch`: trạng thái có thể bán theo danh sách ID; không giữ hàng.
+- Inventory `POST /internal/availability/batch`: trạng thái có thể bán theo danh sách ID (tối đa 50); không giữ hàng. Caller là Catalog, gửi `INVENTORY_SERVICE_TOKEN` (bằng `INVENTORY_CATALOG_TOKEN` của Inventory). Catalog điền `availability` của sản phẩm: có bản ghi kho và còn > 0 → `IN_STOCK`; có bản ghi nhưng = 0 → `OUT_OF_STOCK`; chưa khởi tạo kho, chưa cấu hình token hoặc Inventory lỗi/chậm quá `AVAILABILITY_TIMEOUT_SECONDS` → `UNKNOWN`. Trang sản phẩm không bao giờ lỗi vì Inventory; Order vẫn kiểm tra tồn kho khi đặt.
 - Inventory `GET /internal/reservations/by-order/{orderId}`: đối chiếu reservation khi tiến trình treo.
 - Payment `GET /internal/payments/by-order/{orderId}`: đối chiếu trạng thái/version và refund nếu có.
 

@@ -76,6 +76,7 @@ services:
       HTTP_HOST: 0.0.0.0
       HTTP_PORT: 3002
       IDENTITY_BASE_URL: http://identity-service:3001
+      INVENTORY_BASE_URL: http://inventory-service:3003
     ports: [127.0.0.1:3002:3002]
 
   inventory-service:
