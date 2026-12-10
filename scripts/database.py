@@ -27,15 +27,30 @@ from commerce_backend_common.database import (
 from commerce_backend_common.database_bootstrap import BootstrapBusyError, bootstrap
 
 ROOT = Path(__file__).resolve().parents[1]
+# The Docker Desktop stack (infra/compose.local.yaml): its own PostgreSQL container and database.
+LOCAL_HOSTS = {"postgres", "127.0.0.1", "localhost", "::1"}
+LOCAL_DATABASE = "commerce_local"
 
 
 def bootstrap_target(target: str):
     if os.getenv("APP_ENV") == "test" and target != "test":
         raise ValueError("Dev bootstrap is forbidden in the test environment")
-    name = "TEST_ADMIN_DATABASE_URL" if target == "test" else "BOOTSTRAP_DATABASE_URL"
+    name = {
+        "test": "TEST_ADMIN_DATABASE_URL",
+        "local": "LOCAL_ADMIN_DATABASE_URL",
+    }.get(target, "BOOTSTRAP_DATABASE_URL")
     secret = SecretStr(os.environ[name])
     url = postgres_url(secret)
-    if target == "test":
+    if target == "local":
+        if url.host not in LOCAL_HOSTS or url.database != LOCAL_DATABASE:
+            raise ValueError(
+                f"Local bootstrap only accepts database {LOCAL_DATABASE} on the local container"
+            )
+        # The container serves TLS with its own self-signed certificate.
+        mode = os.getenv("BOOTSTRAP_SSL_MODE", "require")
+        if mode not in {"require", "verify-full"}:
+            raise ValueError("Local bootstrap requires SSL")
+    elif target == "test":
         if url.host not in {"127.0.0.1", "localhost", "::1"} or url.database != "commerce_test":
             raise ValueError("Test bootstrap only accepts loopback database commerce_test")
         mode = "disable"
@@ -128,7 +143,7 @@ def main() -> int:
         "action", choices=["bootstrap", "upgrade", "current", "check", "revision", "inspect"]
     )
     parser.add_argument("--service", choices=[spec.service for spec in DATABASE_SPECS])
-    parser.add_argument("--target", choices=["dev", "test"], default="dev")
+    parser.add_argument("--target", choices=["dev", "test", "local"], default="dev")
     parser.add_argument(
         "--apply", action="store_true", help="Explicitly allow bootstrap/migration writes"
     )
