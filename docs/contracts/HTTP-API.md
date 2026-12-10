@@ -116,6 +116,7 @@ Xác thực của Order: mỗi request có Bearer được Order kiểm bằng I
 | INSUFFICIENT_STOCK | Kết quả workflow/inventory | Không tự retry thành đơn mới |
 | PAYMENT_FAILED | Kết quả workflow | Chờ hủy xong rồi đặt lại nếu muốn |
 | DEPENDENCY_UNAVAILABLE | 503 trước tiếp nhận | Retry có kiểm soát; nếu mất phản hồi vẫn replay cùng key |
+| UPSTREAM_TIMEOUT | 504 do Gateway trả khi Order không trả lời trong `ORDER_TIMEOUT_SECONDS` (mặc định 25 giây) | Kết quả chưa rõ, yêu cầu có thể đã được ghi: gửi lại đúng body với cùng Idempotency-Key, không tạo key mới |
 
 ## 5A. Đăng nhập Google và liên kết tài khoản
 

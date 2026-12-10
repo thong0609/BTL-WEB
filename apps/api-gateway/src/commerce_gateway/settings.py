@@ -18,6 +18,10 @@ class Settings(ServiceSettings):
     catalog_base_url: HttpUrl = HttpUrl("http://127.0.0.1:3002")
     inventory_base_url: HttpUrl = HttpUrl("http://127.0.0.1:3003")
     order_base_url: HttpUrl = HttpUrl("http://127.0.0.1:3004")
+    # Placing an order waits on Identity, Catalog and the Order database, each with its own
+    # HTTP_TIMEOUT_SECONDS, so the gateway must wait longer than any one of them. Keep it
+    # below the web proxy (30 s) and the browser's order timeout (28 s).
+    order_timeout_seconds: float = Field(default=25, gt=0, le=60)
 
     @field_validator(
         "identity_base_url", "catalog_base_url", "inventory_base_url", "order_base_url"

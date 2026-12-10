@@ -4,7 +4,7 @@ import { afterEach, test } from "node:test";
 import { ApiError } from "../src/lib/api-client";
 import { createSessionManager } from "../src/lib/auth/session";
 import { addToCart, cartKey, clearOrderSession, mutate, readCart, readPending } from "../src/lib/order-intent";
-import { actionPath, createPayload, formatMoney, orderPost, parseAccepted, parseCart, parseOrder, parseQuote, shouldPoll } from "../src/lib/orders";
+import { actionPath, createPayload, formatMoney, orderPost, orderWriteTimeoutMs, parseAccepted, parseCart, parseOrder, parseQuote, shouldPoll, userError } from "../src/lib/orders";
 
 const fixture = JSON.parse(readFileSync(new URL("../../../docs/order/fixtures/http.json", import.meta.url), "utf-8"));
 const quote = fixture.examples.find((e: { name: string }) => e.name === "quote").responseBody;
@@ -127,4 +127,16 @@ test("addToCart refuses a 51st distinct product but still tops up an existing li
   storage.setItem(cartKey, JSON.stringify(Array.from({ length: 50 }, (_, n) => ({ productId: id(n), quantity: 1 }))));
   assert.throws(() => addToCart(storage, id(50), 1), /CART_FULL/);
   assert.equal(addToCart(storage, id(0), 1).quantity, 2);
+});
+test("order writes wait longer than the default; a gateway timeout keeps the intent for a same-key retry", async () => {
+  const seen: { timeoutMs?: number }[] = [];
+  const send = (async (_path: string, init?: { timeoutMs?: number }) => { seen.push(init ?? {}); return accepted; }) as Parameters<typeof orderPost>[1];
+  await orderPost("/orders", send, create, parseAccepted, "k");
+  assert.equal(seen[0].timeoutMs, orderWriteTimeoutMs);
+  assert.ok(orderWriteTimeoutMs > 25_000 && orderWriteTimeoutMs < 30_000);
+  const storage = new MemoryStorage();
+  const timeout = new ApiError("Order did not answer in time", "UPSTREAM_TIMEOUT", 504);
+  await assert.rejects(mutate(storage, "u1", "/orders", create, async () => { throw timeout; }));
+  assert.ok(readPending(storage, "u1", "/orders"));
+  assert.match(userError(timeout), /có thể vẫn đang được xử lý/);
 });

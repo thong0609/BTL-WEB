@@ -25,11 +25,13 @@ def create_app(
     config = settings if settings is not None else Settings()
 
     def upstream(
-        base_url: object, upstream_transport: httpx.AsyncBaseTransport | None
+        base_url: object,
+        upstream_transport: httpx.AsyncBaseTransport | None,
+        timeout: float | None = None,
     ) -> httpx.AsyncClient:
         return httpx.AsyncClient(
             base_url=str(base_url),
-            timeout=httpx.Timeout(config.http_timeout_seconds),
+            timeout=httpx.Timeout(timeout or config.http_timeout_seconds),
             limits=httpx.Limits(max_connections=config.http_max_connections),
             follow_redirects=False,
             trust_env=False,
@@ -41,7 +43,9 @@ def create_app(
         async with (
             upstream(config.catalog_base_url, transport) as client,
             upstream(config.inventory_base_url, transport) as inventory,
-            upstream(config.order_base_url, order_transport) as order_client,
+            upstream(
+                config.order_base_url, order_transport, config.order_timeout_seconds
+            ) as order_client,
             upstream(config.identity_base_url, identity_transport) as identity_client,
         ):
             app.state.catalog_client = client

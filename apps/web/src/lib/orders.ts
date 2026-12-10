@@ -95,14 +95,16 @@ export function shouldPoll(order: Order) { return order.workflow.phase !== "IDLE
 export function userError(error: unknown, context: "order" | "auth" = "order"): string {
   if (!(error instanceof ApiError)) return error instanceof Error && error.message === "PENDING_REQUEST_CHANGED" ? "Yêu cầu trước chưa rõ kết quả. Hãy gửi lại đúng nội dung cũ trước khi thay đổi." : "Không thể xử lý yêu cầu. Vui lòng thử lại.";
   if (context === "auth" && error.status === 404) return "Đăng nhập chưa sẵn sàng. Chức năng tài khoản của hệ thống chưa được kết nối.";
-  const known: Record<string, string> = { AUTH_UNAVAILABLE: "Đăng nhập chưa sẵn sàng. Vui lòng thử lại sau.", AUTH_INVALID: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.", FORBIDDEN: "Bạn không có quyền thực hiện thao tác này.", NOT_FOUND: "Không tìm thấy đơn hàng hoặc bạn không có quyền xem.", ORDER_STATE_CONFLICT: "Trạng thái đơn vừa thay đổi. Hãy tải lại để xem thao tác được phép.", PRICE_CHANGED: "Giá hoặc phí giao hàng đã thay đổi. Hãy kiểm tra và xác nhận giá mới.", DEPENDENCY_UNAVAILABLE: "Hệ thống đang bận. Vui lòng thử lại sau.", VALIDATION_ERROR: "Vui lòng kiểm tra thông tin đã nhập.", IDEMPOTENCY_CONFLICT: "Nội dung yêu cầu khác lần gửi trước. Hãy tải lại để kiểm tra đơn." };
+  const known: Record<string, string> = { AUTH_UNAVAILABLE: "Đăng nhập chưa sẵn sàng. Vui lòng thử lại sau.", AUTH_INVALID: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.", FORBIDDEN: "Bạn không có quyền thực hiện thao tác này.", NOT_FOUND: "Không tìm thấy đơn hàng hoặc bạn không có quyền xem.", ORDER_STATE_CONFLICT: "Trạng thái đơn vừa thay đổi. Hãy tải lại để xem thao tác được phép.", PRICE_CHANGED: "Giá hoặc phí giao hàng đã thay đổi. Hãy kiểm tra và xác nhận giá mới.", DEPENDENCY_UNAVAILABLE: "Hệ thống đang bận. Vui lòng thử lại sau.", UPSTREAM_TIMEOUT: "Chưa nhận được kết quả, yêu cầu có thể vẫn đang được xử lý. Gửi lại để kiểm tra an toàn.", VALIDATION_ERROR: "Vui lòng kiểm tra thông tin đã nhập.", IDEMPOTENCY_CONFLICT: "Nội dung yêu cầu khác lần gửi trước. Hãy tải lại để kiểm tra đơn." };
   return `${known[error.code] ?? (error.status === 404 ? "Chức năng chưa sẵn sàng hoặc dữ liệu không tồn tại." : error.status === 0 ? "Chưa nhận được kết quả. Gửi lại yêu cầu để kiểm tra an toàn." : "Yêu cầu chưa hoàn tất. Vui lòng thử lại.")}${error.requestId ? ` Mã tra cứu: ${error.requestId}` : ""}`;
 }
 /** Sends with the signed-in user's Bearer token (the shared session's authorizedRequest). */
-export type OrderRequester = <T>(path: string, init?: Omit<RequestInit, "signal"> & { signal?: AbortSignal }) => Promise<T>;
+export type OrderRequester = <T>(path: string, init?: Omit<RequestInit, "signal"> & { signal?: AbortSignal; timeoutMs?: number }) => Promise<T>;
+/** Placing/changing an order waits on several services; stay just under the web proxy's 30 s and above the gateway's 25 s. */
+export const orderWriteTimeoutMs = 28_000;
 export async function orderGet<T>(path: string, send: OrderRequester, parse: (v: unknown) => T, signal?: AbortSignal): Promise<T> {
   return parse(await send<unknown>(path, { signal }));
 }
 export async function orderPost<T>(path: string, send: OrderRequester, body: unknown, parse: (v: unknown) => T, key?: string): Promise<T> {
-  return parse(await send<unknown>(path, { method: "POST", headers: { "Content-Type": "application/json", ...(key ? { "Idempotency-Key": key } : {}) }, body: JSON.stringify(body) }));
+  return parse(await send<unknown>(path, { method: "POST", timeoutMs: orderWriteTimeoutMs, headers: { "Content-Type": "application/json", ...(key ? { "Idempotency-Key": key } : {}) }, body: JSON.stringify(body) }));
 }
