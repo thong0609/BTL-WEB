@@ -117,6 +117,27 @@ def test_request_without_identity_cookies_sends_no_cookie_header():
     assert "cookie" not in seen[0].headers
 
 
+def test_one_users_session_cookie_is_never_replayed_for_another():
+    # The gateway's shared upstream client must not remember Set-Cookie between requests.
+    victim = "refreshToken=victim-session; HttpOnly; Path=/api/v1/auth; SameSite=Lax"
+
+    def handler(request):
+        if request.url.path == "/api/v1/auth/login":
+            return httpx.Response(200, json={"accessToken": "a"}, headers={"Set-Cookie": victim})
+        return httpx.Response(401, json={"code": "AUTH_INVALID", "message": "no session"})
+
+    app, seen = gateway(handler)
+    with TestClient(app) as client:
+        client.post("/api/v1/auth/login", json={}, headers={"Origin": ORIGIN})
+        client.cookies.clear()  # a different browser from here on
+        response = client.post("/api/v1/auth/refresh", headers={"Origin": ORIGIN})
+        assert response.status_code == 401
+        client.get("/api/v1/users/me")
+    assert all("cookie" not in request.headers for request in seen[1:])
+    for name in ("identity_client", "catalog_client", "inventory_client", "order_client"):
+        assert not list(getattr(app.state, name).cookies.jar)
+
+
 def test_json_body_is_forwarded_and_other_bodies_are_refused():
     app, seen = gateway(lambda request: httpx.Response(200, json={"accessToken": "t"}))
     with TestClient(app) as client:
