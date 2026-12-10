@@ -37,7 +37,7 @@ export function AddToCart({ productId, unavailableReason }: Props) {
 
   if (unavailableReason) {
     return (
-      <p className="text-sm font-medium text-neutral-600" role="status">
+      <p className="rounded-lg bg-slate-50 p-3 text-sm font-medium text-slate-600" role="status">
         {unavailableReason}
       </p>
     );
@@ -46,7 +46,7 @@ export function AddToCart({ productId, unavailableReason }: Props) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-3">
-        <label className="text-xs font-bold uppercase tracking-wider text-neutral-900">
+        <label className="text-sm font-medium text-slate-700">
           Số lượng
           <input
             type="number"
@@ -57,13 +57,13 @@ export function AddToCart({ productId, unavailableReason }: Props) {
               const value = Number(e.target.value);
               if (Number.isInteger(value) && value >= 1 && value <= maxLineQuantity) setQuantity(value);
             }}
-            className="mt-1 block w-24 rounded border border-black px-2 py-1.5 text-sm font-normal"
+            className="mt-1 block h-12 w-24 rounded-xl border border-slate-300 px-3 text-base font-normal focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
           />
         </label>
         <button
           type="button"
           onClick={add}
-          className="rounded border border-black px-4 py-2 text-sm font-semibold hover:bg-neutral-100"
+          className="h-12 flex-1 rounded-xl border-2 border-teal-700 px-5 text-sm font-semibold text-teal-800 hover:bg-teal-50"
         >
           Thêm vào giỏ
         </button>
@@ -72,7 +72,7 @@ export function AddToCart({ productId, unavailableReason }: Props) {
           onClick={() => {
             if (add()) router.push("/checkout");
           }}
-          className="rounded bg-black px-4 py-2 text-sm font-semibold text-white hover:bg-neutral-800"
+          className="h-12 flex-1 rounded-xl bg-teal-700 px-5 text-sm font-semibold text-white shadow-sm hover:bg-teal-800"
         >
           Mua ngay
         </button>

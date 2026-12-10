@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Navbar } from "@/components/navbar";
+import { getAdminToken } from "@/lib/auth/admin-token";
 import { ApiError } from "@/lib/api-client";
 import {
   Category,
@@ -14,7 +14,6 @@ import {
   fetchAdminCategories,
   fetchAdminProductDetail,
   formatVND,
-  getSavedAdminToken,
   patchAdminProduct,
   uploadProductImage,
 } from "@/lib/catalog";
@@ -41,11 +40,11 @@ export default function AdminProductDetailPage() {
   useEffect(() => {
     if (!id) return;
     const controller = new AbortController();
-    const token = getSavedAdminToken();
-    Promise.all([
+    getAdminToken()
+      .then((token) => Promise.all([
       fetchAdminProductDetail(id, token, controller.signal),
       fetchAdminCategories(token, 1, 100, controller.signal).catch(() => ({ items: [] })),
-    ])
+    ]))
       .then(([prod, catRes]) => {
         if (!controller.signal.aborted) {
           setProduct(prod);
@@ -108,7 +107,7 @@ export default function AdminProductDetailPage() {
         product.id,
         selectedFile,
         altText.trim() || undefined,
-        getSavedAdminToken()
+        await getAdminToken()
       );
       setSuccessMsg("Tải ảnh lên thành công.");
       setSelectedFile(null);
@@ -131,7 +130,7 @@ export default function AdminProductDetailPage() {
     setError(null);
     setSuccessMsg(null);
     try {
-      await deleteProductImage(product.id, imageId, getSavedAdminToken());
+      await deleteProductImage(product.id, imageId, await getAdminToken());
       setSuccessMsg("Đã xóa ảnh.");
       triggerReload();
     } catch (err: unknown) {
@@ -161,7 +160,7 @@ export default function AdminProductDetailPage() {
           expectedVersion: product.version,
           imageIds: newOrder.map((img) => img.id),
         },
-        getSavedAdminToken()
+        await getAdminToken()
       );
       setSuccessMsg("Đã cập nhật thứ tự hiển thị ảnh.");
       triggerReload();
@@ -193,7 +192,7 @@ export default function AdminProductDetailPage() {
           expectedVersion: product.version,
           status: newStatus,
         },
-        getSavedAdminToken()
+        await getAdminToken()
       );
       setSuccessMsg(`Đã chuyển trạng thái sang ${newStatus}.`);
       triggerReload();
@@ -210,7 +209,6 @@ export default function AdminProductDetailPage() {
 
   return (
     <div className="min-h-screen bg-neutral-50 text-black">
-      <Navbar />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">

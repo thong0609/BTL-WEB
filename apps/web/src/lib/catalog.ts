@@ -126,11 +126,6 @@ export function formatVND(amount: string | number): string {
   return new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(num);
 }
 
-export function getSavedAdminToken(): string {
-  if (typeof window === "undefined") return "";
-  return window.localStorage.getItem("catalog_admin_token") || "";
-}
-
 function buildQueryString(params: Record<string, string | number | undefined>): string {
   const q = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {

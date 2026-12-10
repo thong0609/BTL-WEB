@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
+import { setAccessTokenSource } from "./admin-token";
 import { createSessionManager } from "./session";
 import type { AuthUser, SessionManager, SessionState } from "./session";
 
@@ -43,6 +44,17 @@ export function AuthProvider({ children, manager: injected }: { children: ReactN
       cancelled = true;
     };
   }, [manager]);
+
+  // Code outside React (Catalog admin API helpers) asks for the token through this bridge. Before
+  // the first session check has finished, wait for it instead of answering "signed out".
+  useEffect(
+    () =>
+      setAccessTokenSource(async () => {
+        if (manager.getState().status === "unknown") await manager.restore().catch(() => undefined);
+        return manager.getAccessToken();
+      }),
+    [manager],
+  );
 
   const value = useMemo<AuthContextValue>(
     () => ({

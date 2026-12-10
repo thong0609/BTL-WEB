@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Navbar } from "@/components/navbar";
+import { getAdminToken } from "@/lib/auth/admin-token";
 import { ApiError } from "@/lib/api-client";
 import {
   Category,
@@ -13,7 +13,6 @@ import {
   fetchAdminCategories,
   fetchAdminProducts,
   formatVND,
-  getSavedAdminToken,
   patchAdminProduct,
 } from "@/lib/catalog";
 
@@ -43,8 +42,8 @@ export default function AdminProductsPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const token = getSavedAdminToken();
-    Promise.all([
+    getAdminToken()
+      .then((token) => Promise.all([
       fetchAdminProducts(
         token,
         {
@@ -60,7 +59,7 @@ export default function AdminProductsPage() {
         controller.signal
       ),
       fetchAdminCategories(token, 1, 100, controller.signal).catch(() => ({ items: [] })),
-    ])
+    ]))
       .then(([prodRes, catRes]) => {
         if (!controller.signal.aborted) {
           setProducts(prodRes.items);
@@ -144,7 +143,7 @@ export default function AdminProductsPage() {
           expectedVersion: product.version,
           status: newStatus,
         },
-        getSavedAdminToken()
+        await getAdminToken()
       );
       setSuccessMsg(`Đã chuyển trạng thái "${product.name}" sang ${newStatus}.`);
       triggerReload();
@@ -163,7 +162,6 @@ export default function AdminProductsPage() {
 
   return (
     <div className="min-h-screen bg-neutral-50 text-black">
-      <Navbar />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 gap-4">

@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/auth/provider";
 import type { AuthUser } from "@/lib/auth/session";
 import { clearOrderSession } from "@/lib/order-intent";
 import type { OrderRequester } from "@/lib/orders";
+import { SiteHeader } from "@/components/shop/site-header";
 
 // Order pages use the one session of the site (AuthProvider): there is no second login, no
 // second refresh, and logging out anywhere ends access here too.
@@ -41,17 +42,8 @@ export function OrderSessionProvider({ children }: { children: ReactNode }) {
   }
 
   return <>
-    <header className="border-b border-slate-200 bg-white">
-      <nav aria-label="Điều hướng chính" className="mx-auto flex max-w-6xl flex-wrap items-center gap-5 px-6 py-5 text-sm">
-        <Link href="/" className="mr-auto text-xl font-bold text-teal-800">Commerce</Link>
-        <Link href="/checkout">Đặt hàng</Link><Link href="/orders">Đơn của tôi</Link>
-        {user?.role === "ADMIN" && <Link href="/admin/orders">Quản lý đơn</Link>}
-        {user
-          ? <><Link href="/account">{user.fullName}</Link><button type="button" disabled={busy} onClick={() => void logout()} className="text-teal-800 underline">Đăng xuất</button></>
-          : auth.state.status === "anonymous" && <Link href="/login" className="text-teal-800 underline">Đăng nhập</Link>}
-      </nav>
-      {error && <p role="alert" className="order-error mx-auto max-w-6xl px-6 pb-3">{error}</p>}
-    </header>
+    <SiteHeader user={user} anonymous={auth.state.status === "anonymous"} busy={busy} onLogout={() => void logout()} />
+    {error && <p role="alert" className="order-error mx-auto mt-3 max-w-7xl">{error}</p>}
     {children}
   </>;
 }
