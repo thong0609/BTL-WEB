@@ -13,7 +13,9 @@ COPY pyproject.toml uv.lock ./
 COPY apps ./apps
 COPY packages ./packages
 RUN uv sync --frozen --no-dev --all-packages --no-editable \
-    && useradd --system --uid 10001 appuser
+    && useradd --system --uid 10001 appuser \
+    && mkdir -p /var/lib/commerce/catalog-images \
+    && chown appuser /var/lib/commerce/catalog-images
 COPY scripts ./scripts
 COPY infra/local ./infra/local
 USER appuser

@@ -57,6 +57,8 @@ x-catalog: &catalog-env
   DATABASE_URL: postgresql+asyncpg://catalog_runtime:${CATALOG_RUNTIME_PASSWORD:?}@postgres:5432/commerce_local
   CATALOG_SERVICE_TOKEN: ${CATALOG_SERVICE_TOKEN:?}
   INVENTORY_SERVICE_TOKEN: ${INVENTORY_CATALOG_TOKEN:?}
+  # Uploaded product pictures; a volume, so they survive a rebuilt container.
+  CATALOG_STORAGE_DIR: /var/lib/commerce/catalog-images
 
 x-inventory: &inventory-env
   <<: [*broker, *app-env]
@@ -173,6 +175,8 @@ services:
     <<: *backend
     command: [python, -m, commerce_catalog]
     environment: *catalog-env
+    volumes:
+      - catalog_images:/var/lib/commerce/catalog-images
 
   inventory-service:
     <<: *backend
@@ -278,6 +282,8 @@ services:
       payment-worker: {condition: service_started}
 
 volumes:
+  catalog_images:
+    labels: *labels
   postgres_local:
     labels: *labels
   rabbitmq_local:

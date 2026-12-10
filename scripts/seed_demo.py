@@ -1,6 +1,7 @@
 """Seed demo shop data through the services' own HTTP APIs (never straight into the database).
 
-Creates a computer-accessories shop: categories, products with specifications, initial stock,
+Creates a computer-accessories shop: categories, products with specifications and a picture,
+initial stock,
 demo customers and, with --with-orders, orders in every state. Prices, catalog versions,
 stock movements and order history therefore go through the same rules as real traffic.
 
@@ -31,6 +32,8 @@ import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
 ACCOUNTS_FILE = ROOT / "infra/.local/seed-accounts.json"
+# Original artwork drawn by apps/web/tools/product-art.mjs; one <slug>.jpg per product.
+IMAGES_DIR = ROOT / "scripts/seed_images"
 ORIGIN = "http://localhost:3100"
 STOCK_REASON = "Nhập kho ban đầu (dữ liệu demo)"
 
@@ -492,9 +495,9 @@ def seed_catalog(
         report.add("categories")
     log(f"categories: {len(CATEGORIES)} ready")
 
-    products = {
-        p["sku"]: p["id"] for p in api.all_pages(f"{urls.catalog}/api/v1/admin/products", admin)
-    }
+    listed = api.all_pages(f"{urls.catalog}/api/v1/admin/products", admin)
+    products = {p["sku"]: p["id"] for p in listed}
+    pictured = {p["sku"] for p in listed if p.get("images")}
     for product in PRODUCTS:
         if product.sku in products:
             continue
@@ -516,6 +519,21 @@ def seed_catalog(
         products[product.sku] = body["id"]
         report.add("products")
     log(f"products: {len(PRODUCTS)} ready")
+
+    # A product that already has any picture is left alone: an admin may have replaced ours.
+    for product in PRODUCTS:
+        picture = IMAGES_DIR / f"{product.slug}.jpg"
+        if product.sku in pictured or not picture.is_file():
+            continue
+        api.call(
+            "POST",
+            f"{urls.catalog}/api/v1/admin/products/{products[product.sku]}/images",
+            admin,
+            files={"file": (picture.name, picture.read_bytes(), "image/jpeg")},
+            data={"altText": product.name},
+        )
+        report.add("images")
+    log("images: ready")
 
     # Initializing a tracked product answers 201 with its current stock, so check first:
     # stocking it again would add the initial quantity twice.
