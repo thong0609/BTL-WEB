@@ -9,7 +9,7 @@ Hiện dự án có bộ khung API, database/migration, RabbitMQ và trang kiể
 | Nhu cầu | Cách chạy |
 | --- | --- |
 | Code hằng ngày | API/frontend chạy trên máy; DB Supabase dùng chung; RabbitMQ local bằng Docker. Làm mục 2–6 |
-| Chưa có credential Supabase, muốn xem bộ khung | Dùng container `--offline` tại mục 9 hoặc test DB riêng tại mục 10 |
+| Chưa có credential Supabase, muốn xem/demo cả cửa hàng | `.\scripts\dev.ps1 local up`: Docker Desktop có PostgreSQL riêng và dữ liệu demo, xem [CHAY-BANG-DOCKER.md](CHAY-BANG-DOCKER.md) |
 | Thử migration, reset dữ liệu, chạy test | Dùng PostgreSQL/RabbitMQ test riêng tại mục 10 |
 | Ghép service trên nhiều máy | Các phần liên quan dùng cùng broker/vhost và endpoint HTTP; xem mục 11 |
 
@@ -369,6 +369,8 @@ Khi DB mới, cần thực hiện cho cả `identity-service`, `catalog-service`
 Khi viết model nghiệp vụ mới, người phụ trách tạo/review migration theo [quy trình bước 3](SETUP-STEP-3.md#7-quy-trình-migration), test riêng rồi mới áp dụng lên Supabase. Không dùng reset DB chung để sửa lỗi local. Hiện chưa có lệnh seed tài khoản/sản phẩm.
 
 ## 9. Tùy chọn: chạy cả bộ bằng container
+
+Muốn chạy cả cửa hàng mà không cần Supabase, với PostgreSQL riêng, migration và dữ liệu demo tự động: dùng `.\scripts\dev.ps1 local up`, xem [CHAY-BANG-DOCKER.md](CHAY-BANG-DOCKER.md). Phần dưới đây là các container dùng Supabase dev.
 
 Sau khi cài công cụ/dependency và chạy `infra dev init`, có thể dùng:
 

@@ -87,6 +87,9 @@ def main() -> int:
     )
     cmd.add_argument("--apply", action="store_true")
     cmd.add_argument("--offline", action="store_true")
+    cmd = commands.add_parser("local", help="whole shop on Docker Desktop (own PostgreSQL)")
+    cmd.add_argument("operation", choices=["init", "up", "seed", "status", "down", "reset"])
+    cmd.add_argument("--apply", action="store_true")
     cmd = commands.add_parser("broker")
     cmd.add_argument("operation", choices=["check", "topology", "smoke"])
     cmd.add_argument("service", choices=sorted(MESSAGING))
@@ -99,6 +102,10 @@ def main() -> int:
         python = sys.executable
         if args.action == "infra":
             LocalStack(args.mode).manage(args.operation, apply=args.apply, offline=args.offline)
+        elif args.action == "local":
+            import local_docker
+
+            local_docker.manage(args.operation, apply=args.apply)
         elif args.action in {"run", "worker", "broker"}:
             service = args.service
             if service == "web":

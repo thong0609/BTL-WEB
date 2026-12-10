@@ -1,0 +1,284 @@
+# Whole shop on Docker Desktop with its own PostgreSQL, RabbitMQ and demo data.
+# Use: uv run python scripts/dev.py local init, then local up. Secrets: infra/.local/local.env.
+name: commerce-local
+
+x-labels: &labels
+  io.commerce.environment: local
+
+x-backend: &backend
+  image: commerce-local/backend:dev
+  build:
+    context: ..
+    dockerfile: infra/local/backend.Dockerfile
+  pull_policy: build
+  init: true
+  labels: *labels
+  restart: unless-stopped
+  depends_on:
+    db-setup: {condition: service_completed_successfully}
+  healthcheck:
+    test: [CMD, python, -c, "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:'+os.environ['HTTP_PORT']+'/health/live',timeout=3)"]
+    interval: 5s
+    timeout: 5s
+    start_period: 20s
+    retries: 12
+
+x-app-env: &app-env
+  APP_ENV: dev
+  HTTP_HOST: 0.0.0.0
+  CORS_ORIGINS: '["http://localhost:3100"]'
+  DB_SSL_MODE: require
+  DATABASE_ENABLED: "true"
+  BROKER_ENABLED: "false"
+  IDENTITY_BASE_URL: http://identity-service:3001
+  CATALOG_BASE_URL: http://catalog-service:3002
+  INVENTORY_BASE_URL: http://inventory-service:3003
+  ORDER_BASE_URL: http://order-service:3004
+  PAYMENT_BASE_URL: http://payment-service:3005
+
+x-broker: &broker
+  BROKER_ENABLED: "true"
+  BROKER_URL: amqp://commerce_local:${BROKER_PASSWORD:?Run scripts/dev.py local init}@rabbitmq:5672/commerce_local
+
+x-identity: &identity-env
+  <<: *app-env
+  SERVICE_NAME: identity-service
+  HTTP_PORT: 3001
+  DB_SCHEMA: commerce_identity
+  DATABASE_URL: postgresql+asyncpg://identity_runtime:${IDENTITY_RUNTIME_PASSWORD:?}@postgres:5432/commerce_local
+  JWT_PRIVATE_KEY_PEM: ${JWT_PRIVATE_KEY_PEM:?}
+  AUTH_TRUSTED_ORIGINS: http://localhost:3100
+
+x-catalog: &catalog-env
+  <<: *app-env
+  SERVICE_NAME: catalog-service
+  HTTP_PORT: 3002
+  DB_SCHEMA: commerce_catalog
+  DATABASE_URL: postgresql+asyncpg://catalog_runtime:${CATALOG_RUNTIME_PASSWORD:?}@postgres:5432/commerce_local
+  CATALOG_SERVICE_TOKEN: ${CATALOG_SERVICE_TOKEN:?}
+  INVENTORY_SERVICE_TOKEN: ${INVENTORY_CATALOG_TOKEN:?}
+
+x-inventory: &inventory-env
+  <<: [*broker, *app-env]
+  SERVICE_NAME: inventory-service
+  HTTP_PORT: 3003
+  DB_SCHEMA: commerce_inventory
+  DATABASE_URL: postgresql+asyncpg://inventory_runtime:${INVENTORY_RUNTIME_PASSWORD:?}@postgres:5432/commerce_local
+  CATALOG_SERVICE_TOKEN: ${CATALOG_SERVICE_TOKEN:?}
+  INVENTORY_ORDER_TOKEN: ${INVENTORY_ORDER_TOKEN:?}
+  INVENTORY_CATALOG_TOKEN: ${INVENTORY_CATALOG_TOKEN:?}
+
+x-order: &order-env
+  <<: [*broker, *app-env]
+  SERVICE_NAME: order-service
+  HTTP_PORT: 3004
+  DB_SCHEMA: commerce_orders
+  DATABASE_URL: postgresql+asyncpg://order_runtime:${ORDER_RUNTIME_PASSWORD:?}@postgres:5432/commerce_local
+  CATALOG_SERVICE_TOKEN: ${CATALOG_SERVICE_TOKEN:?}
+  INVENTORY_SERVICE_TOKEN: ${INVENTORY_ORDER_TOKEN:?}
+  PAYMENT_SERVICE_TOKEN: ${PAYMENT_INTERNAL_TOKEN:?}
+  SHIPPING_FEE_AMOUNT: ${SHIPPING_FEE_AMOUNT:-30000}
+
+x-payment: &payment-env
+  <<: [*broker, *app-env]
+  SERVICE_NAME: payment-service
+  HTTP_PORT: 3005
+  DB_SCHEMA: commerce_payments
+  DATABASE_URL: postgresql+asyncpg://payment_runtime:${PAYMENT_RUNTIME_PASSWORD:?}@postgres:5432/commerce_local
+  INTERNAL_SERVICE_TOKEN: ${PAYMENT_INTERNAL_TOKEN:?}
+
+services:
+  postgres:
+    image: postgres:16
+    labels: *labels
+    restart: unless-stopped
+    # TLS with the image's self-signed certificate: the services refuse plain TCP to a
+    # non-loopback host, and DB_SSL_MODE=require encrypts without verifying the name.
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/etc/ssl/certs/ssl-cert-snakeoil.pem
+      - -c
+      - ssl_key_file=/etc/ssl/private/ssl-cert-snakeoil.key
+    environment:
+      POSTGRES_DB: commerce_local
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/dev.py local init}
+    ports:
+      - 127.0.0.1:${LOCAL_POSTGRES_PORT:-55432}:5432
+    volumes:
+      - postgres_local:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U postgres -d commerce_local]
+      interval: 3s
+      timeout: 5s
+      start_period: 10s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    hostname: rabbitmq-local
+    labels: *labels
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: commerce_local
+      RABBITMQ_DEFAULT_PASS: ${BROKER_PASSWORD:?Run scripts/dev.py local init}
+      RABBITMQ_DEFAULT_VHOST: commerce_local
+    ports:
+      - 127.0.0.1:${LOCAL_MANAGEMENT_PORT:-15673}:15672
+    volumes:
+      - rabbitmq_local:/var/lib/rabbitmq
+    healthcheck:
+      test: [CMD, rabbitmq-diagnostics, -q, ping]
+      interval: 5s
+      timeout: 5s
+      start_period: 15s
+      retries: 18
+
+  # One-shot: roles and schemas, migrations, broker queues. Safe to run again.
+  db-setup:
+    <<: *backend
+    restart: "no"
+    healthcheck: {disable: true}
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+    command: [sh, infra/local/setup.sh]
+    environment:
+      APP_ENV: dev
+      DB_SSL_MODE: require
+      BOOTSTRAP_SSL_MODE: require
+      HTTP_PORT: 3999  # settings need one; nothing listens
+      LOCAL_ADMIN_DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:?}@postgres:5432/commerce_local
+      BROKER_URL: amqp://commerce_local:${BROKER_PASSWORD:?}@rabbitmq:5672/commerce_local
+      IDENTITY_RUNTIME_PASSWORD: ${IDENTITY_RUNTIME_PASSWORD:?}
+      IDENTITY_MIGRATOR_PASSWORD: ${IDENTITY_MIGRATOR_PASSWORD:?}
+      CATALOG_RUNTIME_PASSWORD: ${CATALOG_RUNTIME_PASSWORD:?}
+      CATALOG_MIGRATOR_PASSWORD: ${CATALOG_MIGRATOR_PASSWORD:?}
+      INVENTORY_RUNTIME_PASSWORD: ${INVENTORY_RUNTIME_PASSWORD:?}
+      INVENTORY_MIGRATOR_PASSWORD: ${INVENTORY_MIGRATOR_PASSWORD:?}
+      ORDER_RUNTIME_PASSWORD: ${ORDER_RUNTIME_PASSWORD:?}
+      ORDER_MIGRATOR_PASSWORD: ${ORDER_MIGRATOR_PASSWORD:?}
+      PAYMENT_RUNTIME_PASSWORD: ${PAYMENT_RUNTIME_PASSWORD:?}
+      PAYMENT_MIGRATOR_PASSWORD: ${PAYMENT_MIGRATOR_PASSWORD:?}
+
+  identity-service:
+    <<: *backend
+    command: [python, -m, commerce_identity]
+    environment: *identity-env
+
+  catalog-service:
+    <<: *backend
+    command: [python, -m, commerce_catalog]
+    environment: *catalog-env
+
+  inventory-service:
+    <<: *backend
+    command: [python, -m, commerce_inventory]
+    environment: *inventory-env
+
+  order-service:
+    <<: *backend
+    command: [python, -m, commerce_order]
+    environment: *order-env
+
+  payment-service:
+    <<: *backend
+    command: [python, -m, commerce_payment]
+    environment: *payment-env
+
+  api-gateway:
+    <<: *backend
+    command: [python, -m, commerce_gateway]
+    environment:
+      APP_ENV: dev
+      SERVICE_NAME: api-gateway
+      HTTP_HOST: 0.0.0.0
+      HTTP_PORT: 3000
+      CORS_ORIGINS: '["http://localhost:3100"]'
+      IDENTITY_BASE_URL: http://identity-service:3001
+      CATALOG_BASE_URL: http://catalog-service:3002
+      INVENTORY_BASE_URL: http://inventory-service:3003
+      ORDER_BASE_URL: http://order-service:3004
+      ORDER_TIMEOUT_SECONDS: 25
+    ports:
+      - 127.0.0.1:${LOCAL_GATEWAY_PORT:-3000}:3000
+    depends_on:
+      identity-service: {condition: service_healthy}
+      catalog-service: {condition: service_healthy}
+      inventory-service: {condition: service_healthy}
+      order-service: {condition: service_healthy}
+
+  # The order flow needs all three: Order (outbox/events), Inventory (stock commands) and
+  # Payment (payment commands).
+  order-worker:
+    <<: *backend
+    command: [python, -m, commerce_order.worker, --run, --mode, all]
+    environment: *order-env
+    healthcheck: {disable: true}
+
+  inventory-worker:
+    <<: *backend
+    command: [python, -m, commerce_inventory.worker, --run]
+    environment: *inventory-env
+    healthcheck: {disable: true}
+
+  payment-worker:
+    <<: *backend
+    command: [python, -m, commerce_payment.worker, --consume]
+    environment: *payment-env
+    healthcheck: {disable: true}
+
+  web:
+    image: commerce-local/web:dev
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args: {GATEWAY_URL: "http://api-gateway:3000"}
+    pull_policy: build
+    init: true
+    labels: *labels
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:${LOCAL_WEB_PORT:-3100}:3100
+    depends_on:
+      api-gateway: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3100').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      start_period: 20s
+      retries: 12
+
+  # One-shot: the ADMIN account and demo data (scripts/seed_demo.py). Safe to run again:
+  # existing data is kept, orders are only placed into an empty shop.
+  seed:
+    <<: *backend
+    restart: "no"
+    healthcheck: {disable: true}
+    profiles: [seed]
+    command: [python, infra/local/seed_local.py]
+    environment:
+      <<: *identity-env
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:?}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?}
+      SEED_ACCOUNTS_FILE: /seed-out/seed-accounts.json
+    volumes:
+      - ./.local/local:/seed-out
+    depends_on:
+      identity-service: {condition: service_healthy}
+      catalog-service: {condition: service_healthy}
+      inventory-service: {condition: service_healthy}
+      order-service: {condition: service_healthy}
+      payment-service: {condition: service_healthy}
+      order-worker: {condition: service_started}
+      inventory-worker: {condition: service_started}
+      payment-worker: {condition: service_started}
+
+volumes:
+  postgres_local:
+    labels: *labels
+  rabbitmq_local:
+    labels: *labels
