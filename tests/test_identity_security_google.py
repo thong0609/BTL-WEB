@@ -462,14 +462,32 @@ PAYLOADS = [
 ]
 
 
+def _header_texts(response):
+    """Header values, with each Set-Cookie value left out (name and attributes stay).
+
+    Cookie values are sealed or random base64, so they can contain any short string by chance
+    (such as "pwn"): checking them made these tests fail at random. An injected cookie or
+    header still shows up as a cookie name, an attribute or another header's value.
+    """
+    for name, value in response.headers.multi_items():
+        if name.lower() == "set-cookie":
+            cookie_name, _, rest = value.partition("=")
+            _, _, attributes = rest.partition(";")
+            yield f"{cookie_name};{attributes}"
+        else:
+            yield value
+
+
 def assert_nothing_echoed(response, payload):
-    haystacks = [response.text, *response.headers.values()]
+    headers = list(_header_texts(response))
+    haystacks = [response.text, *headers]
     for form in {payload, quote(payload), quote(payload, safe=""), payload.lower()}:
         if len(form) < 4:
             continue
         for haystack in haystacks:
             assert form not in haystack, (form[:40], haystack[:120])
-    assert not any("pwn" in value for value in response.headers.values())
+    assert not any("pwn" in value.lower() for value in headers)
+    assert all(name.lower() != "pwn" for name in response.headers)
 
 
 @pytest.mark.integration
