@@ -140,7 +140,11 @@ def main() -> None:
             assert status == 200 and "Kiểm tra kết nối hệ thống" in page.decode()
             for path in ("/checkout", "/orders", "/admin/orders"):
                 status, _, body = request(base + path)
-                assert status == 200 and "Đăng nhập để tiếp tục" in body.decode()
+                # The server cannot know the visitor: order pages render the session check of
+                # the shared AuthProvider, never order data or a login form of their own.
+                html = body.decode()
+                assert status == 200 and "Đang kiểm tra phiên đăng nhập" in html
+                assert 'name="password"' not in html
             status, _, body = request(base + "/api/v1/orders")
             assert status == 401 and json.loads(body)["code"] == "AUTH_INVALID"
             status, _, body = request(
