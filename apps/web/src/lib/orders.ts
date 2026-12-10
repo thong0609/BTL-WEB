@@ -1,4 +1,4 @@
-import { ApiError, apiRequest } from "./api-client";
+import { ApiError } from "./api-client";
 
 export const statusLabels = {
   PROCESSING: "Đang xử lý", AWAITING_CONFIRMATION: "Chờ xác nhận", PREPARING: "Chuẩn bị hàng",
@@ -98,9 +98,11 @@ export function userError(error: unknown, context: "order" | "auth" = "order"): 
   const known: Record<string, string> = { AUTH_UNAVAILABLE: "Đăng nhập chưa sẵn sàng. Vui lòng thử lại sau.", AUTH_INVALID: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.", FORBIDDEN: "Bạn không có quyền thực hiện thao tác này.", NOT_FOUND: "Không tìm thấy đơn hàng hoặc bạn không có quyền xem.", ORDER_STATE_CONFLICT: "Trạng thái đơn vừa thay đổi. Hãy tải lại để xem thao tác được phép.", PRICE_CHANGED: "Giá hoặc phí giao hàng đã thay đổi. Hãy kiểm tra và xác nhận giá mới.", DEPENDENCY_UNAVAILABLE: "Hệ thống đang bận. Vui lòng thử lại sau.", VALIDATION_ERROR: "Vui lòng kiểm tra thông tin đã nhập.", IDEMPOTENCY_CONFLICT: "Nội dung yêu cầu khác lần gửi trước. Hãy tải lại để kiểm tra đơn." };
   return `${known[error.code] ?? (error.status === 404 ? "Chức năng chưa sẵn sàng hoặc dữ liệu không tồn tại." : error.status === 0 ? "Chưa nhận được kết quả. Gửi lại yêu cầu để kiểm tra an toàn." : "Yêu cầu chưa hoàn tất. Vui lòng thử lại.")}${error.requestId ? ` Mã tra cứu: ${error.requestId}` : ""}`;
 }
-export async function orderGet<T>(path: string, token: string, parse: (v: unknown) => T, signal?: AbortSignal): Promise<T> {
-  return parse(await apiRequest<unknown>(path, { headers: { Authorization: `Bearer ${token}` }, signal }));
+/** Sends with the signed-in user's Bearer token (the shared session's authorizedRequest). */
+export type OrderRequester = <T>(path: string, init?: Omit<RequestInit, "signal"> & { signal?: AbortSignal }) => Promise<T>;
+export async function orderGet<T>(path: string, send: OrderRequester, parse: (v: unknown) => T, signal?: AbortSignal): Promise<T> {
+  return parse(await send<unknown>(path, { signal }));
 }
-export async function orderPost<T>(path: string, token: string, body: unknown, parse: (v: unknown) => T, key?: string): Promise<T> {
-  return parse(await apiRequest<unknown>(path, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...(key ? { "Idempotency-Key": key } : {}) }, body: JSON.stringify(body) }));
+export async function orderPost<T>(path: string, send: OrderRequester, body: unknown, parse: (v: unknown) => T, key?: string): Promise<T> {
+  return parse(await send<unknown>(path, { method: "POST", headers: { "Content-Type": "application/json", ...(key ? { "Idempotency-Key": key } : {}) }, body: JSON.stringify(body) }));
 }

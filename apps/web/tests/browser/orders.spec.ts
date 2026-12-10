@@ -13,24 +13,31 @@ function detail(patch: Record<string, unknown> = {}) {
 }
 function ok(route: Route, json: unknown, status = 200) { return route.fulfill({ status, json, headers: { "Cache-Control": "no-store" } }); }
 function failure(route: Route, code: string, status: number, details?: unknown) { return ok(route, { code, message: "test response", requestId: "ui-test-request", ...(details ? { details } : {}) }, status); }
-async function harness(page: Page, admin = false, handle?: (route: Route) => Promise<boolean>) {
+// Mimics the refresh cookie: refresh succeeds only after a login in this test (or when signedIn).
+async function harness(page: Page, admin = false, handle?: (route: Route) => Promise<boolean>, signedIn = false) {
+  let session = signedIn;
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path === "/api/v1/auth/login" || path === "/api/v1/auth/refresh") {
+    if (path === "/api/v1/auth/login" || (path === "/api/v1/auth/refresh" && session)) {
+      session = true;
       await ok(route, { accessToken: "only-ui-test", expiresIn: 600, user: { id: customerId, email: "ui@example.test", fullName: "Khách kiểm thử", role: admin ? "ADMIN" : "CUSTOMER", status: "ACTIVE" } }); return;
     }
-    if (path === "/api/v1/auth/logout") { await route.fulfill({ status: 204 }); return; }
+    if (path === "/api/v1/auth/refresh") { await failure(route, "AUTH_INVALID", 401); return; }
+    if (path === "/api/v1/auth/logout") { session = false; await route.fulfill({ status: 204 }); return; }
     if (handle && await handle(route)) return;
     if (path === "/api/v1/orders/quote") { await ok(route, quoted); return; }
     if (path.endsWith(`/${accepted.orderId}`)) { await ok(route, detail()); return; }
     await failure(route, "NOT_FOUND", 404);
   });
 }
+// Order pages have no login form of their own: they send the visitor to /login?next=<page>.
 async function login(page: Page, path: string) {
   await page.goto(path);
+  await expect(page).toHaveURL(/\/login\?next=/);
   await page.getByLabel("Email", { exact: true }).fill("ui@example.test");
   await page.getByLabel("Mật khẩu", { exact: true }).fill("test-only-password");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await expect(page).toHaveURL(path);
 }
 async function cart(page: Page) {
   await page.addInitScript((items) => sessionStorage.setItem("commerce.cart.v1", JSON.stringify(items)), quoted.items.map((i: { productId: string; quantity: number }) => ({ productId: i.productId, quantity: i.quantity })));
@@ -57,8 +64,8 @@ test("checkout renders quote; timeout and reload retry original body/key without
   await page.getByRole("button", { name: /Đặt hàng ·/ }).click();
   await expect(page.getByRole("button", { name: "Gửi lại yêu cầu đặt hàng" })).toBeVisible();
   await expect(page.getByLabel("Họ tên người nhận")).toBeDisabled();
+  // The refresh cookie restores the shared session on reload; nothing to click.
   await page.reload();
-  await page.getByRole("button", { name: "Khôi phục phiên đã đăng nhập" }).click();
   await page.getByRole("button", { name: "Gửi lại yêu cầu đặt hàng" }).click();
   await expect(page).toHaveURL(`/orders/${accepted.orderId}`);
   expect(attempts).toHaveLength(2); expect(attempts[0].key).toBeTruthy(); expect(attempts[1]).toEqual(attempts[0]);
@@ -185,17 +192,31 @@ test("foreign order is not displayed; customer cannot open admin UI or forge adm
   await login(page, `/orders/${accepted.orderId}`);
   await expect(page.locator("main").getByRole("alert")).toBeVisible();
   await expect(page.getByText(input.recipient.address)).toHaveCount(0);
-  await page.goto("/admin/orders"); await page.getByRole("button", { name: "Khôi phục phiên đã đăng nhập" }).click();
+  await page.goto("/admin/orders");
   await expect(page.getByText("Trang này chỉ dành cho quản trị viên.", { exact: false })).toBeVisible();
 });
 
 test("empty cart has no create button; unavailable login never fabricates a session", async ({ page }) => {
   await page.route("**/api/v1/auth/**", (route) => failure(route, "AUTH_UNAVAILABLE", 503));
-  await login(page, "/checkout");
-  await expect(page.locator("main").getByRole("alert")).toContainText("Đăng nhập chưa sẵn sàng");
+  await page.goto("/checkout");
+  await expect(page.locator("main").getByRole("alert")).toContainText("Không kiểm tra được phiên đăng nhập");
   await expect(page.getByRole("button", { name: /Đặt hàng ·/ })).toHaveCount(0);
-  await page.unrouteAll(); await harness(page);
-  await page.getByRole("button", { name: "Khôi phục phiên đã đăng nhập" }).click();
+  await page.unrouteAll(); await harness(page, false, undefined, true);
+  await page.getByRole("button", { name: "Thử lại" }).click();
   await expect(page.getByText("Giỏ hàng đang trống.", { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: /Đặt hàng ·/ })).toHaveCount(0);
+});
+
+test("one session for the site: signing in at /login opens order pages, logout ends both", async ({ page }) => {
+  await harness(page);
+  await page.goto("/login?next=/orders");
+  await page.getByLabel("Email", { exact: true }).fill("ui@example.test");
+  await page.getByLabel("Mật khẩu", { exact: true }).fill("test-only-password");
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await expect(page).toHaveURL("/orders");
+  await expect(page.getByRole("link", { name: "Khách kiểm thử" })).toBeVisible();
+  await page.getByRole("button", { name: "Đăng xuất" }).click();
+  await expect(page).toHaveURL(/\/login\?next=%2Forders/);
+  await page.goto("/checkout");
+  await expect(page).toHaveURL(/\/login\?next=%2Fcheckout/);
 });

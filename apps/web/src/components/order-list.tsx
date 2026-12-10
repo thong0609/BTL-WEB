@@ -15,11 +15,11 @@ function List({ session, admin }: { session: Session; admin: boolean }) {
   const loading = state.key !== key;
   useEffect(() => {
     const controller = new AbortController();
-    orderGet(path, session.accessToken, parsePage, controller.signal).then((data) => {
+    orderGet(path, session.request, parsePage, controller.signal).then((data) => {
       if (!controller.signal.aborted) setState({ data, key });
     }).catch((e) => { if (!controller.signal.aborted) setState({ error: userError(e), key }); });
     return () => controller.abort();
-  }, [path, key, session.accessToken]);
+  }, [path, key, session.request]);
   return <section className="order-card" aria-busy={loading}>
     <div className="flex flex-wrap items-end gap-4">
       <label className="order-label">Trạng thái<select className="order-input" value={filter} onChange={(e) => { setFilter(e.target.value); setPage(1); }}><option value="">Tất cả</option>{Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>

@@ -371,5 +371,5 @@ test("G5d wrong password: 'Mật khẩu không đúng.', the Google popup is clo
   await expect(page.getByText(TEXT.wrongPassword)).toBeVisible();
   if (!popup.isClosed()) await popup.waitForEvent("close");
   expect(api.count("GET", "/auth/google/start")).toBe(0);
-  await expect(page.getByText(USER.fullName)).toBeVisible();
+  await expect(page.getByRole("main").getByText(USER.fullName)).toBeVisible();
 });

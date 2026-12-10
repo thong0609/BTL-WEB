@@ -122,7 +122,7 @@ test("A2d the 'could not check the session' notice is gone once a login has succ
   // Client-side only: go to the account page, sign out there, and arrive back on /login.
   await page.evaluate(() => (window as unknown as { next: { router: { push(url: string): void } } }).next.router.push("/account"));
   await expect(page.getByRole("heading", { name: "Tài khoản của tôi" })).toBeVisible();
-  await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+  await page.getByRole("main").getByRole("button", { name: "Đăng xuất", exact: true }).click();
   await expect(page).toHaveURL(/\/login\?next=%2Faccount$/);
   await expect(page.getByRole("heading", { name: "Đăng nhập" })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __noReload?: number }).__noReload)).toBe(1);
@@ -287,25 +287,26 @@ test("R1 number of POST /auth/refresh on a first load of / and of /checkout (rec
   expect(counts["/"]).toBe(1);
 });
 
-test("R2 'Khôi phục phiên đã đăng nhập' pressed while the page-load session check is still running (recorded; frontend-only simulation)", async ({ page, context }) => {
+test("R2 an order page shares the one session: a single refresh on load, no second login or restore button", async ({ page, context }) => {
+  // Order pages used to keep their own session next to AuthProvider; two refreshes with the same
+  // cookie at once look like token reuse to Identity and end the whole session.
   let inFlight = 0;
   let maxInFlight = 0;
   const api = await installApi(context, {
-    refresh: async (n) => {
+    refresh: async () => {
       inFlight++;
       maxInFlight = Math.max(maxInFlight, inFlight);
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await new Promise((resolve) => setTimeout(resolve, 500));
       inFlight--;
-      return n === 1 ? apiError(401, "AUTH_INVALID") : { status: 200, json: token() };
+      return { status: 200, json: token() };
     },
   });
   await page.goto("/checkout");
-  await waitForHydration(page, api); // the page-load check is now waiting for its 1.5 s answer
-  await page.getByRole("button", { name: "Khôi phục phiên đã đăng nhập", exact: true }).click();
-  await expect(page.getByText(USER.fullName)).toBeVisible({ timeout: 8000 });
+  await waitForHydration(page, api);
+  await expect(page.getByRole("link", { name: USER.fullName })).toBeVisible({ timeout: 8000 });
   await page.waitForTimeout(300);
-  const total = api.count("POST", "/auth/refresh");
-  test.info().annotations.push({ type: "refresh-race", description: JSON.stringify({ total, maxConcurrent: maxInFlight }) });
-  console.log(`R2 POST /auth/refresh total=${total} maxConcurrent=${maxInFlight} (stub backend: this is NOT reuse detection)`);
-  expect(total).toBeGreaterThanOrEqual(2);
+  expect(api.count("POST", "/auth/refresh")).toBe(1);
+  expect(maxInFlight).toBe(1);
+  await expect(page.getByRole("button", { name: "Khôi phục phiên đã đăng nhập" })).toHaveCount(0);
+  await expect(page.getByLabel("Mật khẩu", { exact: true })).toHaveCount(0);
 });
