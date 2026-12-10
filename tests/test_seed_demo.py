@@ -40,7 +40,8 @@ class FakeShop:
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path, method = request.url.path, request.method
-        body = json.loads(request.content) if request.content else {}
+        json_body = request.headers.get("content-type", "").startswith("application/json")
+        body = json.loads(request.content) if request.content and json_body else {}
         if method != "GET":
             self.writes.append(path)
             assert request.headers["origin"] == seed.ORIGIN
@@ -67,6 +68,14 @@ class FakeShop:
             item = {"id": str(uuid.uuid4()), "version": 0, **body}
             self.products.append(item)
             return httpx.Response(201, json=item)
+        if path.startswith("/api/v1/admin/products/") and path.endswith("/images"):
+            assert request.headers["content-type"].startswith("multipart/form-data")
+            product = next(p for p in self.products if p["id"] == path.split("/")[-2])
+            assert len(product.setdefault("images", [])) < 5
+            assert b"\xff\xd8\xff" in request.content  # a JPEG
+            image = {"id": str(uuid.uuid4()), "url": "/x.jpg", "altText": None, "sortOrder": 0}
+            product["images"].append(image)
+            return httpx.Response(201, json=image)
         if path == "/api/v1/admin/inventory":
             return self.page(request, list(self.stock.values()))
         if path == "/api/v1/admin/inventory/items":
@@ -139,6 +148,11 @@ def test_seed_data_passes_the_services_own_validation():
             assert by_sku[sku].status == "ACTIVE"
             wanted[sku] = wanted.get(sku, 0) + quantity
     assert all(by_sku[sku].stock >= n for sku, n in wanted.items())
+    for product in seed.PRODUCTS:  # every product has its picture, small enough to upload
+        picture = seed.IMAGES_DIR / f"{product.slug}.jpg"
+        assert picture.is_file(), picture.name
+        assert picture.read_bytes()[:3] == b"\xff\xd8\xff"
+        assert picture.stat().st_size < 1024 * 1024
 
 
 def test_apply_twice_creates_everything_once_and_never_restocks(tmp_path):
@@ -152,6 +166,7 @@ def test_apply_twice_creates_everything_once_and_never_restocks(tmp_path):
     assert first.created == {
         "categories": len(seed.CATEGORIES),
         "products": len(seed.PRODUCTS),
+        "images": len(seed.PRODUCTS),
         "stock items": len(stocked),
         "customers": len(seed.CUSTOMERS),
     }
@@ -230,3 +245,16 @@ def test_dry_run_writes_nothing_and_asks_for_no_password(monkeypatch, capsys):
     assert seed.main(["--admin-email", ADMIN[0], "--with-orders"]) == 0
     out = capsys.readouterr().out
     assert "Dry run" in out and f"{len(seed.ORDER_PLANS)} orders" in out
+
+
+def test_a_product_that_already_has_a_picture_keeps_it(tmp_path):
+    shop = FakeShop()
+    seed.run(api_for(shop), *ADMIN, with_orders=False, accounts_file=tmp_path / "a.json", log=print)
+    shop.products[0]["images"] = [{"id": "admin-photo"}]
+    shop.products[1]["images"] = []
+    shop.writes.clear()
+    report = seed.run(
+        api_for(shop), *ADMIN, with_orders=False, accounts_file=tmp_path / "a.json", log=print
+    )
+    assert report.created == {"images": 1}
+    assert shop.products[0]["images"] == [{"id": "admin-photo"}]

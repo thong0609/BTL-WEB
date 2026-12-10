@@ -31,7 +31,7 @@ Lần đầu mất vài phút để build image. Lệnh làm lần lượt:
 4. Khởi động các service, gateway, web và 3 worker, rồi đợi tất cả healthy.
 5. Container `seed` tạo tài khoản ADMIN và nạp dữ liệu demo qua API của các service, giống `scripts/seed_demo.py`:
    - 6 danh mục;
-   - 24 sản phẩm có tồn kho;
+   - 24 sản phẩm có tồn kho, mỗi sản phẩm một ảnh minh họa (`scripts/seed_images/`);
    - 4 khách hàng;
    - 8 đơn hàng ở đủ các trạng thái. Đơn chỉ được tạo khi cửa hàng chưa có đơn nào.
 
@@ -56,6 +56,7 @@ Cuối cùng lệnh in địa chỉ và nơi lấy mật khẩu:
 ```
 
 - **Xem log:** dùng Docker Desktop, hoặc `docker compose -p commerce-local logs -f order-worker`.
+- **Ảnh sản phẩm** nằm trong volume `catalog_images`, nên tạo lại container không mất ảnh. `local reset --apply` xóa cả ảnh.
 - **Sau khi sửa code:** chạy lại `local up`. Container không mount source nên không hot reload.
 - **Về mật khẩu:** đừng xóa hay sửa `local.env` khi volume còn dữ liệu. PostgreSQL giữ mật khẩu cũ. Muốn đổi thì chạy `local reset --apply`, xóa file rồi `local up`.
 
