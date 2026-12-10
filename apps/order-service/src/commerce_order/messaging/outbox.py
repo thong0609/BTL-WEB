@@ -66,6 +66,19 @@ class OutboxPublisher:
         return sent
 
     async def run(self) -> None:
+        # A database or broker blip must not end the worker: claims are leased and replayed,
+        # so retrying the whole iteration after a backoff is safe.
+        failures = 0
         while True:
-            await self.once()
+            try:
+                await self.once()
+            except Exception:
+                failures += 1
+                structlog.get_logger().warning(
+                    "order_outbox_retry", reason="iteration_failed", failures=failures
+                )
+                poll = self.settings.order_worker_poll_seconds
+                await asyncio.sleep(min(30.0, poll * 2 ** min(failures, 6)))
+                continue
+            failures = 0
             await asyncio.sleep(self.settings.order_worker_poll_seconds)
