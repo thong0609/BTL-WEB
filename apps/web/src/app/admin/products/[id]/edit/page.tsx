@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Navbar } from "@/components/navbar";
+import { getAdminToken } from "@/lib/auth/admin-token";
 import { ApiError } from "@/lib/api-client";
 import {
   Category,
@@ -11,7 +11,6 @@ import {
   ProductStatus,
   fetchAdminCategories,
   fetchAdminProductDetail,
-  getSavedAdminToken,
   isValidPriceString,
   isValidSlug,
   patchAdminProduct,
@@ -42,11 +41,11 @@ export default function EditProductPage() {
   useEffect(() => {
     if (!id) return;
     const controller = new AbortController();
-    const token = getSavedAdminToken();
-    Promise.all([
+    getAdminToken()
+      .then((token) => Promise.all([
       fetchAdminProductDetail(id, token, controller.signal),
       fetchAdminCategories(token, 1, 100, controller.signal).catch(() => ({ items: [] })),
-    ])
+    ]))
       .then(([prod, catRes]) => {
         if (!controller.signal.aborted) {
           setCategories(catRes.items);
@@ -141,7 +140,7 @@ export default function EditProductPage() {
         specifications: specificationsObj,
       };
 
-      await patchAdminProduct(id, patch, getSavedAdminToken());
+      await patchAdminProduct(id, patch, await getAdminToken());
       router.push(`/admin/products/${id}`);
     } catch (err: unknown) {
       if (err instanceof ApiError) {
@@ -164,7 +163,6 @@ export default function EditProductPage() {
 
   return (
     <div className="min-h-screen bg-neutral-50 text-black">
-      <Navbar />
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
         <div className="mb-6">

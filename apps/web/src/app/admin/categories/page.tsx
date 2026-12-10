@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Navbar } from "@/components/navbar";
+import { getAdminToken } from "@/lib/auth/admin-token";
 import { ApiError } from "@/lib/api-client";
 import {
   Category,
@@ -10,7 +10,6 @@ import {
   createAdminCategory,
   fetchAdminCategories,
   generateSlug,
-  getSavedAdminToken,
   isValidSlug,
   patchAdminCategory,
 } from "@/lib/catalog";
@@ -41,7 +40,8 @@ export default function AdminCategoriesPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchAdminCategories(getSavedAdminToken(), page, pageSize, controller.signal)
+    getAdminToken()
+      .then((token) => fetchAdminCategories(token, page, pageSize, controller.signal))
       .then((res) => {
         if (!controller.signal.aborted) {
           setCategories(res.items);
@@ -94,7 +94,7 @@ export default function AdminCategoriesPage() {
       if (description.trim()) {
         payload.description = description.trim();
       }
-      await createAdminCategory(payload, getSavedAdminToken());
+      await createAdminCategory(payload, await getAdminToken());
       setSuccessMsg("Tạo danh mục thành công.");
       setName("");
       setSlug("");
@@ -138,7 +138,7 @@ export default function AdminCategoriesPage() {
         description: editDesc.trim(),
         isVisible: editVisible,
       };
-      await patchAdminCategory(id, patch, getSavedAdminToken());
+      await patchAdminCategory(id, patch, await getAdminToken());
       setSuccessMsg("Cập nhật danh mục thành công.");
       setEditingId(null);
       triggerReload();
@@ -154,7 +154,7 @@ export default function AdminCategoriesPage() {
     setError(null);
     setSuccessMsg(null);
     try {
-      await patchAdminCategory(cat.id, { isVisible: !cat.isVisible }, getSavedAdminToken());
+      await patchAdminCategory(cat.id, { isVisible: !cat.isVisible }, await getAdminToken());
       setSuccessMsg(
         `Đã ${!cat.isVisible ? "hiển thị" : "ẩn"} danh mục "${cat.name}". Lưu ý: ẩn danh mục không tự ngừng kinh doanh sản phẩm thuộc danh mục này.`
       );
@@ -170,7 +170,6 @@ export default function AdminCategoriesPage() {
 
   return (
     <div className="min-h-screen bg-neutral-50 text-black">
-      <Navbar />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 gap-4">

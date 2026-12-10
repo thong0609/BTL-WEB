@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AddToCart } from "@/components/add-to-cart";
-import { Navbar } from "@/components/navbar";
+import { AvailabilityBadge } from "@/components/shop/product-card";
+import { ProductVisual } from "@/components/shop/product-visual";
 import { ApiError } from "@/lib/api-client";
 import {
   Category,
@@ -52,169 +53,113 @@ export default function ProductDetailPage() {
 
   const category = categories.find((c) => c.id === product?.categoryId);
 
+  const image = product?.images?.[activeImageIdx] ?? product?.images?.[0];
+  const specs = product ? Object.entries(product.specifications ?? {}) : [];
+
   return (
-    <div className="min-h-screen bg-neutral-50 text-black">
-      <Navbar />
+    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <nav aria-label="Đường dẫn" className="text-sm text-slate-500">
+        <Link href="/" className="hover:text-teal-700">Trang chủ</Link>
+        <span className="mx-2">/</span>
+        <Link href="/products" className="hover:text-teal-700">Sản phẩm</Link>
+        {category && (
+          <>
+            <span className="mx-2">/</span>
+            <Link href={`/products?category=${category.id}`} className="hover:text-teal-700">{category.name}</Link>
+          </>
+        )}
+      </nav>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-6">
-          <Link
-            href="/products"
-            className="text-xs font-semibold text-neutral-600 hover:text-black underline"
-          >
-            ← Quay lại danh sách sản phẩm
-          </Link>
+      {loading ? (
+        <div className="mt-6 grid gap-10 md:grid-cols-2" aria-hidden="true">
+          <div className="aspect-square animate-pulse rounded-3xl bg-slate-100" />
+          <div className="space-y-4">
+            <div className="h-8 w-3/4 animate-pulse rounded bg-slate-100" />
+            <div className="h-10 w-1/3 animate-pulse rounded bg-slate-100" />
+            <div className="h-24 animate-pulse rounded bg-slate-100" />
+          </div>
         </div>
-
-        {loading ? (
-          <div className="py-20 text-center text-neutral-600 text-sm font-medium">
-            Đang tải chi tiết sản phẩm...
-          </div>
-        ) : error || !product ? (
-          <div className="bg-white p-8 rounded border border-neutral-300 text-center max-w-lg mx-auto my-8">
-            <h1 className="text-base font-bold mb-2">Không tìm thấy sản phẩm</h1>
-            <p className="text-sm text-neutral-600 mb-6">
-              {error || "Sản phẩm không tồn tại hoặc đã ngừng kinh doanh."}
-            </p>
-            <Link
-              href="/products"
-              className="inline-block px-4 py-2 text-sm font-semibold bg-black text-white rounded hover:bg-neutral-800"
-            >
-              Về danh sách sản phẩm
-            </Link>
-          </div>
-        ) : (
-          <div className="bg-white rounded border border-neutral-300 p-6 lg:p-8">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              <div>
-                <div className="aspect-square bg-neutral-100 rounded border border-neutral-200 flex items-center justify-center overflow-hidden">
-                  {product.images && product.images.length > 0 ? (
-                    <Image
-                      src={product.images[activeImageIdx]?.url || product.images[0].url}
-                      alt={
-                        product.images[activeImageIdx]?.altText ||
-                        product.name
-                      }
-                      width={520}
-                      height={520}
-                      unoptimized
-                      className="w-full h-full object-contain"
-                    />
-                  ) : (
-                    <span className="text-sm text-neutral-500">Sản phẩm chưa có ảnh</span>
-                  )}
+      ) : error || !product ? (
+        <div className="mx-auto mt-10 max-w-lg rounded-2xl border border-slate-200 bg-white p-10 text-center">
+          <h1 className="text-lg font-semibold text-slate-900">Không tìm thấy sản phẩm</h1>
+          <p className="mt-2 text-sm text-slate-500">{error || "Sản phẩm không tồn tại hoặc đã ngừng kinh doanh."}</p>
+          <Link href="/products" className="mt-6 inline-block rounded-full bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800">Xem sản phẩm khác</Link>
+        </div>
+      ) : (
+        <>
+          <div className="mt-6 grid gap-10 md:grid-cols-2">
+            <div>
+              <div className="aspect-square overflow-hidden rounded-3xl border border-slate-200 bg-white">
+                <ProductVisual image={image} name={product.name} category={category?.slug} size={640} priority />
+              </div>
+              {product.images.length > 1 && (
+                <div className="mt-4 flex gap-3 overflow-x-auto pb-1">
+                  {product.images.map((img, idx) => (
+                    <button
+                      key={img.id}
+                      type="button"
+                      aria-label={`Xem ảnh ${idx + 1}`}
+                      onClick={() => setActiveImageIdx(idx)}
+                      className={`h-20 w-20 shrink-0 overflow-hidden rounded-xl border-2 ${idx === activeImageIdx ? "border-teal-600" : "border-transparent opacity-70 hover:opacity-100"}`}
+                    >
+                      <Image src={img.url} alt={img.altText || `Ảnh ${idx + 1}`} width={80} height={80} unoptimized className="h-full w-full object-cover" />
+                    </button>
+                  ))}
                 </div>
+              )}
+            </div>
 
-                {product.images && product.images.length > 1 && (
-                  <div className="mt-4 flex space-x-3 overflow-x-auto pb-2">
-                    {product.images.map((img, idx) => (
-                      <button
-                        key={img.id}
-                        type="button"
-                        onClick={() => setActiveImageIdx(idx)}
-                        className={`w-16 h-16 rounded border overflow-hidden flex-shrink-0 ${
-                          idx === activeImageIdx
-                            ? "border-black ring-2 ring-black"
-                            : "border-neutral-300 hover:border-black"
-                        }`}
-                      >
-                        <Image
-                          src={img.url}
-                          alt={img.altText || `Ảnh ${idx + 1}`}
-                          width={64}
-                          height={64}
-                          unoptimized
-                          className="w-full h-full object-cover"
-                        />
-                      </button>
-                    ))}
-                  </div>
-                )}
+            <div>
+              {category && <p className="text-sm font-medium text-teal-700">{category.name}</p>}
+              <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">{product.name}</h1>
+              <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-slate-500">
+                <AvailabilityBadge value={product.availability} />
+                <span>Mã sản phẩm: {product.sku}</span>
+              </div>
+              <p className="mt-6 text-4xl font-extrabold tracking-tight text-slate-900">{formatVND(product.priceAmount)}</p>
+
+              <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-5">
+                <AddToCart
+                  productId={product.id}
+                  unavailableReason={
+                    product.status !== "ACTIVE"
+                      ? "Sản phẩm này hiện không mở bán."
+                      : product.availability === "OUT_OF_STOCK"
+                        ? "Sản phẩm tạm hết hàng."
+                        : null
+                  }
+                />
               </div>
 
-              <div className="flex flex-col justify-between">
-                <div>
-                  {category && (
-                    <span className="inline-block px-2.5 py-0.5 rounded text-xs font-semibold border border-black uppercase tracking-wider mb-2">
-                      {category.name}
-                    </span>
-                  )}
-                  <h1 className="text-2xl lg:text-3xl font-bold tracking-tight mb-2">
-                    {product.name}
-                  </h1>
-                  <p className="text-xs text-neutral-600 mb-4 font-mono">
-                    SKU: {product.sku} · Slug: {product.slug}
-                  </p>
-
-                  <div className="p-4 bg-neutral-50 rounded border border-neutral-300 mb-6">
-                    <span className="text-xs text-neutral-600 block mb-0.5">Giá bán niêm yết</span>
-                    <span className="text-3xl font-extrabold">
-                      {formatVND(product.priceAmount)}
-                    </span>
-                  </div>
-
-                  <div className="mb-6">
-                    <AddToCart
-                      productId={product.id}
-                      unavailableReason={
-                        product.status !== "ACTIVE"
-                          ? "Sản phẩm này hiện không mở bán."
-                          : product.availability === "OUT_OF_STOCK"
-                            ? "Sản phẩm tạm hết hàng."
-                            : null
-                      }
-                    />
-                  </div>
-
-                  <div className="space-y-4">
-                    <div>
-                      <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-900 mb-1">
-                        Mô tả sản phẩm
-                      </h2>
-                      <div className="text-sm text-neutral-800 whitespace-pre-line leading-relaxed">
-                        {product.description || "Chưa có mô tả chi tiết."}
-                      </div>
-                    </div>
-
-                    {product.specifications &&
-                      Object.keys(product.specifications).length > 0 && (
-                        <div className="pt-4 border-t border-neutral-200">
-                          <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-900 mb-2">
-                            Thông số kỹ thuật
-                          </h2>
-                          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-xs">
-                            {Object.entries(product.specifications).map(([k, v]) => (
-                              <div key={k} className="border-b border-neutral-200 pb-1">
-                                <dt className="text-neutral-500 font-medium">{k}</dt>
-                                <dd className="text-black font-semibold">{v}</dd>
-                              </div>
-                            ))}
-                          </dl>
-                        </div>
-                      )}
-                  </div>
-                </div>
-
-                <div className="mt-8 pt-4 border-t border-neutral-200 flex items-center justify-between text-xs text-neutral-600">
-                  <span>
-                    Trạng thái: <strong className="text-black">{product.status}</strong>
-                  </span>
-                  <span>
-                    Tồn kho:{" "}
-                    <strong className="text-black">
-                      {product.availability === "IN_STOCK"
-                        ? "Còn hàng"
-                        : product.availability === "OUT_OF_STOCK"
-                          ? "Hết hàng"
-                          : "Chưa xác định (UNKNOWN)"}
-                    </strong>
-                  </span>
-                </div>
-              </div>
+              <ul className="mt-6 space-y-2 text-sm text-slate-600">
+                <li>✓ Thanh toán khi nhận hàng (COD)</li>
+                <li>✓ Phí giao hàng đồng giá, hiển thị trước khi đặt</li>
+                <li>✓ Theo dõi trạng thái đơn trong mục “Đơn của tôi”</li>
+              </ul>
             </div>
           </div>
-        )}
-      </main>
-    </div>
+
+          <div className="mt-12 grid gap-8 lg:grid-cols-[1fr_380px]">
+            <section className="rounded-2xl border border-slate-200 bg-white p-6">
+              <h2 className="text-lg font-semibold text-slate-900">Mô tả sản phẩm</h2>
+              <p className="mt-3 whitespace-pre-line text-sm leading-7 text-slate-700">{product.description || "Chưa có mô tả chi tiết."}</p>
+            </section>
+            {specs.length > 0 && (
+              <section className="rounded-2xl border border-slate-200 bg-white p-6">
+                <h2 className="text-lg font-semibold text-slate-900">Thông số kỹ thuật</h2>
+                <dl className="mt-3 divide-y divide-slate-100 text-sm">
+                  {specs.map(([k, v]) => (
+                    <div key={k} className="flex justify-between gap-4 py-2.5">
+                      <dt className="text-slate-500">{k}</dt>
+                      <dd className="text-right font-medium text-slate-900">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
+          </div>
+        </>
+      )}
+    </main>
   );
 }

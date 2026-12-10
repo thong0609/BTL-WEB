@@ -132,7 +132,7 @@ test("A2d the 'could not check the session' notice is gone once a login has succ
 test("A2e every text input on /login and /register has a computed font-size of at least 16px", async ({ page, context }) => {
   const api = await installApi(context, { hasSession: false });
   const sizes: Record<string, number[]> = {};
-  const read = (selector = "input") =>
+  const read = (selector = "main input") =>
     page.evaluate((s) => Array.from(document.querySelectorAll(s)).map((el) => parseFloat(getComputedStyle(el).fontSize)), selector);
   await openLogin(page, api);
   sizes.login = await read();
@@ -210,7 +210,7 @@ test("A3b login: submitting over and over right after success still sends one PO
   await openLogin(page, api);
   await fillLogin(page);
   await page.evaluate(async () => {
-    const form = document.querySelector("form");
+    const form = document.querySelector("main form");
     if (!(form instanceof HTMLFormElement)) throw new Error("no form");
     const until = Date.now() + 700;
     while (Date.now() < until && form.isConnected) {

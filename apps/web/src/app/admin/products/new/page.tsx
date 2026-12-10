@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Navbar } from "@/components/navbar";
+import { getAdminToken } from "@/lib/auth/admin-token";
 import { ApiError } from "@/lib/api-client";
 import {
   Category,
@@ -12,7 +12,6 @@ import {
   createAdminProduct,
   fetchAdminCategories,
   generateSlug,
-  getSavedAdminToken,
   isValidPriceString,
   isValidSlug,
 } from "@/lib/catalog";
@@ -37,7 +36,8 @@ export default function CreateProductPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchAdminCategories(getSavedAdminToken(), 1, 100, controller.signal)
+    getAdminToken()
+      .then((token) => fetchAdminCategories(token, 1, 100, controller.signal))
       .then((res) => {
         if (!controller.signal.aborted) {
           setCategories(res.items);
@@ -116,7 +116,7 @@ export default function CreateProductPage() {
         specifications: specificationsObj,
       };
 
-      const created = await createAdminProduct(payload, getSavedAdminToken());
+      const created = await createAdminProduct(payload, await getAdminToken());
       router.push(`/admin/products/${created.id}`);
     } catch (err: unknown) {
       if (err instanceof ApiError) {
@@ -135,7 +135,6 @@ export default function CreateProductPage() {
 
   return (
     <div className="min-h-screen bg-neutral-50 text-black">
-      <Navbar />
 
       <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
         <div className="mb-6">

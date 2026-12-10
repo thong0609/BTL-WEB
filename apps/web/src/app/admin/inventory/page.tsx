@@ -3,7 +3,7 @@ import { InventoryDashboard } from "@/components/inventory/dashboard";
 import "./inventory.css";
 
 export const metadata: Metadata = {
-  title: "Quản lý tồn kho | Commerce",
+  title: "Quản lý tồn kho",
   description: "Quản trị tồn kho, nhập hàng và lịch sử biến động.",
 };
 

@@ -240,7 +240,7 @@ test("product page adds to the cart, merges quantities and buy-now opens checkou
   await page.getByLabel("Số lượng").fill("2");
   await page.getByRole("button", { name: "Thêm vào giỏ" }).click();
   await expect(page.getByRole("status")).toContainText("Trong giỏ: 2");
-  await expect(page.getByRole("link", { name: "Giỏ hàng (2)" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Giỏ hàng, 2 sản phẩm" })).toBeVisible();
   await page.getByLabel("Số lượng").fill("1");
   await page.getByRole("button", { name: "Mua ngay" }).click();
   await expect(page).toHaveURL(/\/login\?next=%2Fcheckout|\/login\?next=\/checkout/);
