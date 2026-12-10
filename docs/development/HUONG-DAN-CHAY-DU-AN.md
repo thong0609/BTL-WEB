@@ -239,7 +239,7 @@ Invoke-RestMethod http://localhost:3002/health/ready
 Invoke-RestMethod http://localhost:3000/api/v1/health/catalog
 ```
 
-Mở frontend và bấm **Kiểm tra kết nối**. Thành công chỉ xác nhận web → gateway → Catalog liveness; muốn biết DB/broker có dùng được phải xem `/health/ready` của service. Giá trị `disabled` nghĩa là dependency đang tắt, không phải đã kiểm tra thành công dependency đó.
+Đăng nhập bằng tài khoản ADMIN, mở `http://localhost:3100/admin` và bấm **Kiểm tra kết nối**. Thành công chỉ xác nhận web → gateway → Catalog liveness; muốn biết DB/broker có dùng được phải xem `/health/ready` của service. Giá trị `disabled` nghĩa là dependency đang tắt, không phải đã kiểm tra thành công dependency đó.
 
 Backend trong wrapper hiện không bật auto-reload: sau khi sửa code cần Ctrl+C và chạy lại service. Frontend chạy Next.js dev để cập nhật khi sửa UI.
 

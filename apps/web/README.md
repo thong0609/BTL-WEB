@@ -24,7 +24,7 @@ Chạy frontend ở terminal thứ ba:
 npm --prefix apps/web run dev
 ```
 
-Mở `http://localhost:3100`, bấm **Kiểm tra kết nối**. Browser gọi `/api/v1/health/catalog` cùng origin; Next.js rewrite sang gateway. Gateway gọi Catalog `/health/live`; thành công chưa có nghĩa DB/broker sẵn sàng.
+Đăng nhập ADMIN, mở `http://localhost:3100/admin`, bấm **Kiểm tra kết nối**. Không có ADMIN thì gọi thẳng `http://localhost:3100/api/v1/health/catalog`. Browser gọi `/api/v1/health/catalog` cùng origin; Next.js rewrite sang gateway. Gateway gọi Catalog `/health/live`; thành công chưa có nghĩa DB/broker sẵn sàng.
 
 ```powershell
 npm --prefix apps/web run lint

@@ -137,7 +137,7 @@ def main() -> None:
             base = f"http://127.0.0.1:{web_port}"
             wait_ready(base, web)
             status, _, page = request(base)
-            assert status == 200 and "Kiểm tra kết nối hệ thống" in page.decode()
+            assert status == 200 and "Nâng cấp góc làm việc" in page.decode()
             for path in ("/checkout", "/orders", "/admin/orders"):
                 status, _, body = request(base + path)
                 # The server cannot know the visitor: order pages render the session check of
