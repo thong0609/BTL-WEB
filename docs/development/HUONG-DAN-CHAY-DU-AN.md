@@ -243,13 +243,26 @@ Mở frontend và bấm **Kiểm tra kết nối**. Thành công chỉ xác nh�
 
 Backend trong wrapper hiện không bật auto-reload: sau khi sửa code cần Ctrl+C và chạy lại service. Frontend chạy Next.js dev để cập nhật khi sửa UI.
 
-**Worker có cần chạy không?** Hiện chưa có consumer nghiệp vụ. Không cần mở worker để dùng trang kiểm tra kết nối. Có thể kiểm tra broker bằng monitor:
+**Worker có cần chạy không?** Trang kiểm tra kết nối và Catalog không cần worker. **Muốn đặt hàng thì cần cả ba worker**, mỗi lệnh ở một terminal riêng; thiếu một worker thì đơn đứng ở `PROCESSING` mãi:
 
 ```powershell
-.\scripts\dev.ps1 worker order-service --once
+.\scripts\dev.ps1 worker inventory-service --mode all   # giữ, trả, trừ tồn kho
+.\scripts\dev.ps1 worker payment-service --mode all     # tạo, thu, hoàn tiền
+.\scripts\dev.ps1 worker order-service --mode all       # outbox và nhận kết quả
 ```
 
-Bỏ `--once` sẽ theo dõi liên tục; Ctrl+C để dừng. Monitor không giữ hàng, xử lý thanh toán hay chuyển trạng thái đơn. Khi có handler/outbox trong các đợt sau, nhóm sẽ bổ sung quy trình chạy worker tương ứng.
+Ctrl+C để dừng. Không truyền `--mode` (mặc định `monitor`) thì Order và Payment chỉ kiểm tra kết nối broker, không xử lý nghiệp vụ; Inventory không có chế độ chỉ kiểm tra, phải dùng `--mode all`. Các chế độ `outbox`, `consumer`, `recovery` chỉ có ở Order (xem [runbook Order](../order/runbook.md)). Kiểm tra nhanh broker: `.\scripts\dev.ps1 worker order-service --once`.
+
+Ngoài `DATABASE_ENABLED=true` cho cả năm service, luồng đặt hàng cần các cặp token service khớp nhau (tự sinh, mỗi cặp một giá trị riêng, chỉ để trong `.env`):
+
+| Bên gọi (biến) | Bên nhận (biến) |
+| --- | --- |
+| Inventory, Order: `CATALOG_SERVICE_TOKEN` | Catalog: `CATALOG_SERVICE_TOKEN` |
+| Order: `INVENTORY_SERVICE_TOKEN` | Inventory: `INVENTORY_ORDER_TOKEN` |
+| Catalog: `INVENTORY_SERVICE_TOKEN` | Inventory: `INVENTORY_CATALOG_TOKEN` |
+| Order: `PAYMENT_SERVICE_TOKEN` | Payment: `INTERNAL_SERVICE_TOKEN` |
+
+Identity cần `JWT_PRIVATE_KEY_PEM` (RSA ≥ 2048 bit, PEM trong dấu nháy kép) và `AUTH_TRUSTED_ORIGINS=http://localhost:3100`; Order cần `SHIPPING_FEE_AMOUNT`.
 
 **Tạo ADMIN đầu tiên (Identity).** Đăng ký công khai chỉ tạo CUSTOMER. Muốn có ADMIN (ví dụ để vào trang quản trị Inventory), chạy một lần trong terminal thật, khi `apps/identity-service/.env` đã có `DATABASE_ENABLED=true` và runtime `DATABASE_URL`:
 

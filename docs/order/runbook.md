@@ -54,6 +54,8 @@ Sau khi Inventory/Payment sẵn sàng, mở terminal worker riêng. `--broker lo
 .\.venv\Scripts\python.exe scripts/dev.py worker order-service --mode all --broker local
 ```
 
+Order chỉ là một trong ba worker của luồng đặt hàng. Inventory (`worker inventory-service --mode all`) và Payment (`worker payment-service --mode all`) cũng phải chạy, nếu không đơn đứng ở `PROCESSING`; xem [hướng dẫn chạy dự án](../development/HUONG-DAN-CHAY-DU-AN.md) mục 6.
+
 Nếu dùng `BROKER_URL` đã cấu hình trong `.env`, chọn `--broker configured`. Không chạy đồng thời worker native và Compose chỉ để thử trên dữ liệu dev chung.
 
 | Mode | Công việc | `--once` |
@@ -79,15 +81,15 @@ Script tạo env runtime trong `infra/.local/apps/`, copy CA sang chỗ mount tr
 
 ```powershell
 # Dùng đúng Compose project/env của script; không tự tạo project thứ hai.
-.\.venv\Scripts\python.exe -c "import sys; sys.path.insert(0, 'scripts'); from local_stack import LocalStack; LocalStack('dev').compose('--profile', 'order-workers', 'up', '--detach', '--build', 'order-worker')"
+.\.venv\Scripts\python.exe -c "import sys; sys.path.insert(0, 'scripts'); from local_stack import LocalStack; LocalStack('dev').compose('--profile', 'order-workers', 'up', '--detach', '--build')"
 ```
 
-Trong container, các service gọi nhau bằng tên `catalog-service`, `inventory-service`, `payment-service`, không dùng localhost. Worker/API dùng chung image Order, chạy entrypoint khác nhau. Cổng trên máy: Gateway 3000, Identity 3001, Catalog 3002, Inventory 3003, Order 3004, Payment 3005, web 3100; RabbitMQ 5672/management 15672 chỉ bind loopback.
+Profile `order-workers` bật cả ba worker: `order-worker`, `inventory-worker`, `payment-worker`. Trong container, các service gọi nhau bằng tên `catalog-service`, `inventory-service`, `payment-service`, không dùng localhost. Mỗi worker dùng chung image với API của service đó, chạy entrypoint khác. Cổng trên máy: Gateway 3000, Identity 3001, Catalog 3002, Inventory 3003, Order 3004, Payment 3005, web 3100; RabbitMQ 5672/management 15672 chỉ bind loopback.
 
 Dừng worker trước khi dừng stack; giữ dữ liệu broker:
 
 ```powershell
-.\.venv\Scripts\python.exe -c "import sys; sys.path.insert(0, 'scripts'); from local_stack import LocalStack; LocalStack('dev').compose('--profile', 'order-workers', 'stop', 'order-worker')"
+.\.venv\Scripts\python.exe -c "import sys; sys.path.insert(0, 'scripts'); from local_stack import LocalStack; LocalStack('dev').compose('--profile', 'order-workers', 'stop', 'order-worker', 'inventory-worker', 'payment-worker')"
 .\.venv\Scripts\python.exe scripts/dev.py infra dev down
 ```
 

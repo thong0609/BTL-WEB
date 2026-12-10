@@ -80,10 +80,13 @@ uv run --locked --all-packages python scripts/broker.py topology --service payme
 # Tạo exchange/queue commerce.smoke.<uuid> riêng rồi cleanup.
 uv run --locked --all-packages python scripts/broker.py smoke --service order-service --apply
 
-# Worker base hiện chỉ monitor; --once kiểm tra một lần rồi thoát.
+# Monitor broker; --once kiểm tra một lần rồi thoát.
 uv run --locked --all-packages python -m commerce_order.worker --run --once
+uv run --locked --all-packages python -m commerce_payment.worker --run --once
+# Worker nghiệp vụ (cần cho luồng đặt hàng); dev.ps1 worker <service> --mode all gọi đúng các lệnh này.
+uv run --locked --all-packages python -m commerce_order.worker --run --mode all
 uv run --locked --all-packages python -m commerce_inventory.worker --run
-uv run --locked --all-packages python -m commerce_payment.worker --run
+uv run --locked --all-packages python -m commerce_payment.worker --consume
 ```
 
 Chạy worker không có --run chỉ hiện help, không nạp connection. API `python -m commerce_order` không khởi động worker. Chưa cần cho mọi member chạy monitor/consumer cùng queue; giữ phân công worker khi có handler ở giai đoạn sau.
