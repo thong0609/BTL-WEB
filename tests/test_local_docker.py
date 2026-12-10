@@ -1,5 +1,6 @@
 """The Docker Desktop stack: generated secrets, the local bootstrap target, the compose file."""
 
+import base64
 import json
 import shutil
 import subprocess
@@ -25,14 +26,38 @@ def test_init_writes_single_line_secrets_once(tmp_path):
     first = path.read_text(encoding="utf-8")
     values = local_docker.read_env(path)
 
-    assert set(values) == set(local_docker.generate_values())
-    assert all("\n" not in v and v for v in values.values())
+    assert set(values) == set(local_docker.generate_values()) | set(local_docker.GOOGLE_KEYS)
+    assert all(values[k] == "" for k in local_docker.GOOGLE_KEYS)  # Google is opt-in
+    generated = {k: v for k, v in values.items() if k not in local_docker.GOOGLE_KEYS}
+    assert all("\n" not in v and v for v in generated.values())
+    assert len(base64.urlsafe_b64decode(values["OAUTH_COOKIE_SECRET"])) == 32
     assert len({values[t] for t in local_docker.TOKENS}) == len(local_docker.TOKENS)
     pem = values["JWT_PRIVATE_KEY_PEM"].replace("\\n", "\n").encode()
     assert load_pem_private_key(pem, password=None).key_size == 2048
 
     assert local_docker.init(path) is False  # the database volume keeps the old passwords
     assert path.read_text(encoding="utf-8") == first
+
+
+def test_init_adds_new_keys_to_an_older_env_file_and_keeps_the_rest(tmp_path):
+    path = tmp_path / "local.env"
+    old = {k: v for k, v in local_docker.generate_values().items() if k != "OAUTH_COOKIE_SECRET"}
+    path.write_text(local_docker.render_env(old), encoding="utf-8")
+    assert local_docker.init(path) is False
+    values = local_docker.read_env(path)
+    assert {k: values[k] for k in old} == old
+    assert len(base64.urlsafe_b64decode(values["OAUTH_COOKIE_SECRET"])) == 32
+    assert values["GOOGLE_CLIENT_ID"] == ""
+    before = path.read_text(encoding="utf-8")
+    local_docker.init(path)
+    assert path.read_text(encoding="utf-8") == before  # nothing appended twice
+
+
+def test_half_a_google_client_is_refused_before_starting():
+    local_docker.check_google({})
+    local_docker.check_google({"GOOGLE_CLIENT_ID": "id", "GOOGLE_CLIENT_SECRET": "secret"})
+    with pytest.raises(SetupError, match="GOOGLE_CLIENT_SECRET"):
+        local_docker.check_google({"GOOGLE_CLIENT_ID": "id", "GOOGLE_CLIENT_SECRET": " "})
 
 
 def test_init_refuses_an_incomplete_env_file(tmp_path):
@@ -109,6 +134,8 @@ def test_compose_wires_matching_service_tokens(tmp_path):
     assert env["order-service"]["PAYMENT_SERVICE_TOKEN"] == values["PAYMENT_INTERNAL_TOKEN"]
     assert env["payment-service"]["INTERNAL_SERVICE_TOKEN"] == values["PAYMENT_INTERNAL_TOKEN"]
     assert env["identity-service"]["JWT_PRIVATE_KEY_PEM"] == values["JWT_PRIVATE_KEY_PEM"]
+    assert env["identity-service"]["OAUTH_COOKIE_SECRET"] == values["OAUTH_COOKIE_SECRET"]
+    assert env["identity-service"]["GOOGLE_REDIRECT_URI"] == local_docker.GOOGLE_REDIRECT_URI
     for service in ("inventory-service", "order-service", "payment-service", "order-worker"):
         assert env[service]["BROKER_ENABLED"] == "true"
     assert env["catalog-service"]["BROKER_ENABLED"] == "false"
