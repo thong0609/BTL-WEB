@@ -272,6 +272,17 @@ uv run --locked --all-packages python -m commerce_identity create-admin --email 
 
 Lệnh hỏi mật khẩu hai lần ở prompt ẩn (10 đến 128 ký tự). Mật khẩu không nhận qua tham số hay biến môi trường và không đọc từ pipe. Email đã có tài khoản (kể cả CUSTOMER) bị từ chối, tài khoản đó không bị đổi quyền. Có thể chạy lại cho ADMIN khác. Lệnh in id và email của tài khoản vừa tạo, không bao giờ in mật khẩu. `python -m commerce_identity` không kèm lệnh vẫn là chạy service.
 
+**Dữ liệu demo.** Sau khi có ADMIN, có thể tạo một cửa hàng phụ kiện máy tính mẫu: 6 danh mục, 24 sản phẩm kèm thông số và tồn kho (có sản phẩm hết hàng, sắp hết, bản nháp, ngừng bán), 4 khách hàng. Cần Identity, Catalog và Inventory đang chạy; thêm `--with-orders` để tạo 8 đơn ở mọi trạng thái, khi đó cần thêm Order, Payment và cả ba worker (`--mode all`):
+
+```powershell
+# Chạy thử: in kế hoạch, không ghi gì
+uv run --locked --all-packages python scripts/seed_demo.py --admin-email admin@example.com
+# Ghi dữ liệu; mật khẩu ADMIN được hỏi ở prompt ẩn
+uv run --locked --all-packages python scripts/seed_demo.py --admin-email admin@example.com --apply --with-orders
+```
+
+Script gọi thẳng API của các service (cổng 3001–3004, đổi bằng `--catalog-url`…), không ghi trực tiếp vào DB. Chạy lại chỉ tạo phần còn thiếu: danh mục theo slug, sản phẩm theo SKU, kho chỉ nhập cho sản phẩm chưa có trong Inventory; riêng đơn hàng thì mỗi lần `--with-orders` tạo thêm 8 đơn. Mật khẩu khách được sinh ngẫu nhiên và lưu ở `infra/.local/seed-accounts.json` (Git bỏ qua). Supabase dev là DB dùng chung: dữ liệu demo hiện cho cả nhóm.
+
 **Dọn phiên đăng nhập hết hạn (Identity).** Bảng `refresh_sessions` chỉ lớn lên: mỗi lần đăng nhập hoặc refresh thêm một dòng. Lệnh sau xóa các phiên đã chết từ lâu, chạy một lần hoặc theo lịch (chưa có người lập lịch):
 
 ```powershell
