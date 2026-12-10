@@ -4,7 +4,7 @@ import { afterEach, test } from "node:test";
 import { ApiError } from "../src/lib/api-client";
 import { createSessionManager } from "../src/lib/auth/session";
 import { addToCart, cartKey, clearOrderSession, mutate, readCart, readPending } from "../src/lib/order-intent";
-import { actionPath, createPayload, formatMoney, orderPost, orderWriteTimeoutMs, parseAccepted, parseCart, parseOrder, parseQuote, shouldPoll, userError } from "../src/lib/orders";
+import { actionPath, createPayload, formatMoney, normalizeRecipient, recipientErrors, serverRecipientErrors, orderPost, orderWriteTimeoutMs, parseAccepted, parseCart, parseOrder, parseQuote, shouldPoll, userError } from "../src/lib/orders";
 
 const fixture = JSON.parse(readFileSync(new URL("../../../docs/order/fixtures/http.json", import.meta.url), "utf-8"));
 const quote = fixture.examples.find((e: { name: string }) => e.name === "quote").responseBody;
@@ -139,4 +139,23 @@ test("order writes wait longer than the default; a gateway timeout keeps the int
   await assert.rejects(mutate(storage, "u1", "/orders", create, async () => { throw timeout; }));
   assert.ok(readPending(storage, "u1", "/orders"));
   assert.match(userError(timeout), /có thể vẫn đang được xử lý/);
+});
+
+test("recipient is checked before sending, with the same limits as Order", () => {
+  const ok = normalizeRecipient({ name: " Tô Huy Thông ", phone: "+84 374-680.461", address: " Số 1 Đại Cồ Việt, Hà Nội " });
+  assert.deepEqual(ok, { name: "Tô Huy Thông", phone: "+84374680461", address: "Số 1 Đại Cồ Việt, Hà Nội" });
+  assert.deepEqual(recipientErrors(ok), {});
+  // The reported case: an autofilled five-letter address passed the browser's minlength check.
+  const short = recipientErrors(normalizeRecipient({ name: "A", phone: "0374680461", address: "Hanoi" }));
+  assert.deepEqual(Object.keys(short), ["address"]);
+  assert.match(short.address ?? "", /10 ký tự/);
+  assert.deepEqual(Object.keys(recipientErrors({ name: "", phone: "12ab", address: "x".repeat(1001) })), ["name", "phone", "address"]);
+  assert.equal(recipientErrors({ name: "A", phone: "1234567", address: "1234567890" }).phone !== undefined, true);
+});
+
+test("server validation errors are mapped back to the recipient fields", () => {
+  const error = new ApiError("bad", "VALIDATION_ERROR", 400, "req", { fields: [{ field: "body.recipient.address", type: "string_too_short" }, { field: "body.note", type: "x" }] });
+  assert.deepEqual(Object.keys(serverRecipientErrors(error)), ["address"]);
+  assert.deepEqual(serverRecipientErrors(new ApiError("bad", "PRICE_CHANGED", 409)), {});
+  assert.deepEqual(serverRecipientErrors(new ApiError("bad", "VALIDATION_ERROR", 400, "req", "not-an-object")), {});
 });

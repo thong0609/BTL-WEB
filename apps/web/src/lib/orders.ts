@@ -98,6 +98,40 @@ export function userError(error: unknown, context: "order" | "auth" = "order"): 
   const known: Record<string, string> = { AUTH_UNAVAILABLE: "Đăng nhập chưa sẵn sàng. Vui lòng thử lại sau.", AUTH_INVALID: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.", FORBIDDEN: "Bạn không có quyền thực hiện thao tác này.", NOT_FOUND: "Không tìm thấy đơn hàng hoặc bạn không có quyền xem.", ORDER_STATE_CONFLICT: "Trạng thái đơn vừa thay đổi. Hãy tải lại để xem thao tác được phép.", PRICE_CHANGED: "Giá hoặc phí giao hàng đã thay đổi. Hãy kiểm tra và xác nhận giá mới.", DEPENDENCY_UNAVAILABLE: "Hệ thống đang bận. Vui lòng thử lại sau.", UPSTREAM_TIMEOUT: "Chưa nhận được kết quả, yêu cầu có thể vẫn đang được xử lý. Gửi lại để kiểm tra an toàn.", VALIDATION_ERROR: "Vui lòng kiểm tra thông tin đã nhập.", IDEMPOTENCY_CONFLICT: "Nội dung yêu cầu khác lần gửi trước. Hãy tải lại để kiểm tra đơn." };
   return `${known[error.code] ?? (error.status === 404 ? "Chức năng chưa sẵn sàng hoặc dữ liệu không tồn tại." : error.status === 0 ? "Chưa nhận được kết quả. Gửi lại yêu cầu để kiểm tra an toàn." : "Yêu cầu chưa hoàn tất. Vui lòng thử lại.")}${error.requestId ? ` Mã tra cứu: ${error.requestId}` : ""}`;
 }
+export type RecipientField = keyof Recipient;
+export type RecipientErrors = Partial<Record<RecipientField, string>>;
+/** Same limits as Order's Recipient schema, checked before sending. */
+export const recipientRules = { nameMax: 150, addressMin: 10, addressMax: 1000, phone: /^\+?[0-9]{8,15}$/ } as const;
+const recipientMessages: Record<RecipientField, string> = {
+  name: "Nhập họ tên người nhận (tối đa 150 ký tự).",
+  phone: "Số điện thoại gồm 8–15 chữ số, có thể bắt đầu bằng dấu +.",
+  address: "Địa chỉ cần ít nhất 10 ký tự: số nhà, đường, phường/xã, quận/huyện, tỉnh/thành.",
+};
+/** Trims every field and removes the spaces, dots, dashes and brackets people type in phone numbers. */
+export function normalizeRecipient(input: Recipient): Recipient {
+  return { name: input.name.trim(), phone: input.phone.replace(/[\s.()-]/g, ""), address: input.address.trim() };
+}
+/** Field errors for a normalized recipient; empty when Order would accept it. */
+export function recipientErrors(r: Recipient): RecipientErrors {
+  const errors: RecipientErrors = {};
+  if (!r.name || r.name.length > recipientRules.nameMax) errors.name = recipientMessages.name;
+  if (!recipientRules.phone.test(r.phone)) errors.phone = recipientMessages.phone;
+  if ([...r.address].length < recipientRules.addressMin || [...r.address].length > recipientRules.addressMax) errors.address = recipientMessages.address;
+  return errors;
+}
+/** Which recipient fields a VALIDATION_ERROR names (details.fields[].field like "body.recipient.phone"). */
+export function serverRecipientErrors(error: unknown): RecipientErrors {
+  if (!(error instanceof ApiError) || error.code !== "VALIDATION_ERROR") return {};
+  const fields = (error.details as { fields?: unknown } | undefined)?.fields;
+  const errors: RecipientErrors = {};
+  if (!Array.isArray(fields)) return errors;
+  for (const item of fields) {
+    const path = typeof item === "object" && item !== null && "field" in item ? String(item.field) : "";
+    const match = /(?:^|\.)recipient\.(name|phone|address)$/.exec(path);
+    if (match) errors[match[1] as RecipientField] = recipientMessages[match[1] as RecipientField];
+  }
+  return errors;
+}
 /** Sends with the signed-in user's Bearer token (the shared session's authorizedRequest). */
 export type OrderRequester = <T>(path: string, init?: Omit<RequestInit, "signal"> & { signal?: AbortSignal; timeoutMs?: number }) => Promise<T>;
 /** Placing/changing an order waits on several services; stay just under the web proxy's 30 s and above the gateway's 25 s. */
