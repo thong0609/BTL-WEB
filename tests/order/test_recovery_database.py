@@ -129,7 +129,14 @@ def test_missing_stock_event_is_replayed_from_original_receipt(
         await due(store)
         await recovery.once()
         async with store["sessions"]() as session:
-            assert await session.scalar(select(func.count()).select_from(OutboxMessage)) == 2
+            assert (
+                await session.scalar(
+                    select(func.count())
+                    .select_from(OutboxMessage)
+                    .where(OutboxMessage.exchange_name == "commerce.commands")
+                )
+                == 2
+            )
             assert await session.scalar(select(func.count()).select_from(ProcessedMessage)) == 1
 
     asyncio.run(exercise())
@@ -201,7 +208,14 @@ def test_pending_payment_stays_processing_without_reissuing_charge(
         async with store["sessions"]() as session:
             row = await session.get(OutboxMessage, source.id)
             assert row.status == OutboxStatus.PUBLISHED
-            assert await session.scalar(select(func.count()).select_from(OutboxMessage)) == 2
+            assert (
+                await session.scalar(
+                    select(func.count())
+                    .select_from(OutboxMessage)
+                    .where(OutboxMessage.exchange_name == "commerce.commands")
+                )
+                == 2
+            )
         await emit(store, initial.aggregate_id, "ProcessPayment", "PaymentSucceeded")
         assert (await state(store, initial.aggregate_id))[
             0
@@ -231,7 +245,14 @@ def test_unknown_result_only_retries_same_command_and_flags_attention(
         async with store["sessions"]() as session:
             row = await session.get(OutboxMessage, source.id)
             assert row.status == OutboxStatus.PENDING and row.payload == source.payload
-            assert await session.scalar(select(func.count()).select_from(OutboxMessage)) == 1
+            assert (
+                await session.scalar(
+                    select(func.count())
+                    .select_from(OutboxMessage)
+                    .where(OutboxMessage.exchange_name == "commerce.commands")
+                )
+                == 1
+            )
         await due(store)
         await recovery.once()
         assert (await state(store, source.aggregate_id))[0].status == OrderStatus.PROCESSING
@@ -334,7 +355,14 @@ def test_event_arriving_during_http_lookup_supersedes_snapshot(
         ).once()
         async with store["sessions"]() as session:
             assert await session.scalar(select(func.count()).select_from(ProcessedMessage)) == 1
-            assert await session.scalar(select(func.count()).select_from(OutboxMessage)) == 2
+            assert (
+                await session.scalar(
+                    select(func.count())
+                    .select_from(OutboxMessage)
+                    .where(OutboxMessage.exchange_name == "commerce.commands")
+                )
+                == 2
+            )
         assert not (await state(store, source.aggregate_id))[0].requires_attention
 
     asyncio.run(exercise())

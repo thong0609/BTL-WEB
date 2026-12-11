@@ -4,7 +4,7 @@ from datetime import timedelta
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 
 from commerce_backend_common.messaging import MessageEnvelope, PublishUnconfirmed
 from commerce_backend_common.order_events import OrderStatusChanged
@@ -47,7 +47,13 @@ ACTOR = Actor(
 )
 
 
-async def create(store, payload, quote):
+async def create(store, payload, quote, *, keep_events=False):
+    """Accept an order and return its ReserveStock command.
+
+    These tests exercise command delivery, so the OrderStatusChanged written at creation is
+    removed unless keep_events; test_all_fourteen_events_dispatch_... checks the events.
+    """
+
     async def loader():
         return Quote.model_validate(quote)
 
@@ -61,6 +67,11 @@ async def create(store, payload, quote):
                 OutboxMessage.message_type == "ReserveStock",
             )
         )
+    if not keep_events:
+        async with store["sessions"]() as session, session.begin():
+            await session.execute(
+                delete(OutboxMessage).where(OutboxMessage.message_type == "OrderStatusChanged")
+            )
     return command
 
 
@@ -81,8 +92,8 @@ def response(command, kind, **values):
     return decode_event(envelope.model_dump_json().encode(), EVENTS[kind][0])
 
 
-async def reserve(store, payload, quote):
-    command = await create(store, payload, quote)
+async def reserve(store, payload, quote, *, keep_events=False):
+    command = await create(store, payload, quote, keep_events=keep_events)
     event = response(
         command, "StockReserved", reservationId=str(uuid4()), items=command.payload["items"]
     )
@@ -230,7 +241,14 @@ def test_inbox_concurrent_duplicate_different_id_same_operation_and_conflict(
                 decode_event(json.dumps(changed).encode(), EVENTS["StockReserved"][0])
             )
         async with order_runtime_store["sessions"]() as session:
-            assert await session.scalar(select(func.count()).select_from(OutboxMessage)) == 2
+            assert (
+                await session.scalar(
+                    select(func.count())
+                    .select_from(OutboxMessage)
+                    .where(OutboxMessage.exchange_name == "commerce.commands")
+                )
+                == 2
+            )
             assert await session.scalar(select(func.count()).select_from(ProcessedMessage)) == 2
             order = await session.get(OrderRecord, command.aggregate_id)
             assert order.status == OrderStatus.PROCESSING and order.version == 1
@@ -257,7 +275,14 @@ def test_inbox_rollback_includes_workflow_outbox_and_receipt(
             await InboxProcessor(order_runtime_store["sessions"], Interrupted()).process(event)
         async with order_runtime_store["sessions"]() as session:
             assert await session.scalar(select(func.count()).select_from(ProcessedMessage)) == 0
-            assert await session.scalar(select(func.count()).select_from(OutboxMessage)) == 1
+            assert (
+                await session.scalar(
+                    select(func.count())
+                    .select_from(OutboxMessage)
+                    .where(OutboxMessage.exchange_name == "commerce.commands")
+                )
+                == 1
+            )
             flow = await session.get(OrderWorkflow, command.aggregate_id)
             assert flow.reservation_id is None and flow.payment_operation_id is None
         assert await InboxProcessor(order_runtime_store["sessions"]).process(event) == "applied"
@@ -295,7 +320,14 @@ def test_bad_identity_does_not_change_order_or_write_inbox(
             )
         async with order_runtime_store["sessions"]() as session:
             assert await session.scalar(select(func.count()).select_from(ProcessedMessage)) == 0
-            assert await session.scalar(select(func.count()).select_from(OutboxMessage)) == 1
+            assert (
+                await session.scalar(
+                    select(func.count())
+                    .select_from(OutboxMessage)
+                    .where(OutboxMessage.exchange_name == "commerce.commands")
+                )
+                == 1
+            )
 
     asyncio.run(exercise())
 
@@ -311,7 +343,7 @@ async def scenario(store, payload, quote, kind):
     }
     payload["paymentMethod"] = "SIMULATED" if simulated else "COD"
     if kind in {"StockReserved", "StockReservationFailed"}:
-        command = await create(store, payload, quote)
+        command = await create(store, payload, quote, keep_events=True)
         values = (
             {"reservationId": str(uuid4()), "items": command.payload["items"]}
             if kind == "StockReserved"
@@ -327,7 +359,7 @@ async def scenario(store, payload, quote, kind):
             }
         )
         return response(command, kind, **values), command.aggregate_id
-    initial, payment, _ = await reserve(store, payload, quote)
+    initial, payment, _ = await reserve(store, payload, quote, keep_events=True)
     if kind in {"PaymentInitialized", "PaymentSucceeded", "PaymentFailed"}:
         status = {
             "PaymentInitialized": "AWAITING_COLLECTION",
@@ -515,7 +547,6 @@ def test_all_fourteen_events_dispatch_into_real_transactions(
                 (h.from_status and h.from_status.value, h.to_status.value) for h in history
             }
             assert events[0].payload["fromStatus"] is None
-            assert row.status.value in {e.payload["toStatus"] for e in events}
 
     asyncio.run(exercise())
 

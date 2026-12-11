@@ -164,7 +164,10 @@ def test_full_order_workflows_over_real_broker(
             assert await publisher.once() == 0
             async with store["sessions"]() as session:
                 rows = list(await session.scalars(select(OutboxMessage)))
-                assert len(rows) == (4 if method == "COD" else 3)
+                commands = [row for row in rows if row.exchange_name == "commerce.commands"]
+                assert len(commands) == (4 if method == "COD" else 3)
+                # Status events are published too (notification.events is bound with order.events).
+                assert any(row.message_type == "OrderStatusChanged" for row in rows)
                 assert all(row.status == "PUBLISHED" for row in rows)
 
     asyncio.run(exercise())

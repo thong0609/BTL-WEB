@@ -191,7 +191,14 @@ def test_cod_full_lifecycle_waits_for_inventory_and_collection(
                 and detail.json()["totalAmount"] == "430000"
             )
         async with store["sessions"]() as session:
-            assert await session.scalar(select(func.count()).select_from(OutboxMessage)) == 4
+            assert (
+                await session.scalar(
+                    select(func.count())
+                    .select_from(OutboxMessage)
+                    .where(OutboxMessage.exchange_name == "commerce.commands")
+                )
+                == 4
+            )
             assert await session.scalar(select(func.count()).select_from(OrderStatusHistory)) == 5
             action = await session.scalar(
                 select(OrderActionRequest).where(
@@ -220,7 +227,14 @@ def test_simulated_full_lifecycle_has_no_cod_collection(
                 await post(client, order_id, "complete", {"delivered": True}, key="sim-complete")
             ).json() == result.json()
         async with store["sessions"]() as session:
-            assert await session.scalar(select(func.count()).select_from(OutboxMessage)) == 3
+            assert (
+                await session.scalar(
+                    select(func.count())
+                    .select_from(OutboxMessage)
+                    .where(OutboxMessage.exchange_name == "commerce.commands")
+                )
+                == 3
+            )
             assert await command(store, order_id, "RecordCodCollection") is None
 
     asyncio.run(exercise())
@@ -291,7 +305,14 @@ def test_cancel_waits_for_both_branches_and_replays_after_completion(
             )
             assert already.status_code == 202 and already.json()["status"] == "CANCELLED"
         async with store["sessions"]() as session:
-            assert await session.scalar(select(func.count()).select_from(OutboxMessage)) == 4
+            assert (
+                await session.scalar(
+                    select(func.count())
+                    .select_from(OutboxMessage)
+                    .where(OutboxMessage.exchange_name == "commerce.commands")
+                )
+                == 4
+            )
             if method == "SIMULATED":
                 refund = await command(store, order_id, "RefundPayment")
                 assert refund.payload["amount"] == "430000"
@@ -565,7 +586,14 @@ def test_invalid_action_does_not_capture_key_or_create_commands(
             assert result.status_code == 400
         async with store["sessions"]() as session:
             assert await session.scalar(select(func.count()).select_from(OrderActionRequest)) == 0
-            assert await session.scalar(select(func.count()).select_from(OutboxMessage)) == 2
+            assert (
+                await session.scalar(
+                    select(func.count())
+                    .select_from(OutboxMessage)
+                    .where(OutboxMessage.exchange_name == "commerce.commands")
+                )
+                == 2
+            )
 
     asyncio.run(exercise())
 
@@ -606,7 +634,14 @@ def test_cancel_database_fault_does_not_capture_key_or_leave_half_action(
                 assert (
                     await session.scalar(select(func.count()).select_from(OrderActionRequest)) == 0
                 )
-                assert await session.scalar(select(func.count()).select_from(OutboxMessage)) == 2
+                assert (
+                    await session.scalar(
+                        select(func.count())
+                        .select_from(OutboxMessage)
+                        .where(OutboxMessage.exchange_name == "commerce.commands")
+                    )
+                    == 2
+                )
             assert (await state(store, order_id))[0].status == OrderStatus.AWAITING_CONFIRMATION
             monkeypatch.setattr(OrderActions, "command", staticmethod(original))
             assert (

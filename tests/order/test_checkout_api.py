@@ -88,9 +88,11 @@ async def assert_counts(store, accepted):
     async with store["sessions"]() as session:
         for model in TABLES:
             expected = 0 if model in (OrderActionRequest, ProcessedMessage) else accepted
-            assert await session.scalar(select(func.count()).select_from(model)) == expected, (
-                model.__name__
-            )
+            query = select(func.count()).select_from(model)
+            if model is OutboxMessage:
+                # Commands only: each status change also writes an OrderStatusChanged event.
+                query = query.where(OutboxMessage.exchange_name == "commerce.commands")
+            assert await session.scalar(query) == expected, model.__name__
 
 
 @pytest.mark.parametrize("payment_method", ["COD", "SIMULATED"])
@@ -133,7 +135,9 @@ def test_quote_create_snapshot_outbox_and_replay_without_catalog(
                 workflow = await session.get(OrderWorkflow, order_id)
                 history = await session.scalar(select(OrderStatusHistory))
                 item = await session.scalar(select(OrderItem))
-                outbox = await session.scalar(select(OutboxMessage))
+                outbox = await session.scalar(
+                    select(OutboxMessage).where(OutboxMessage.exchange_name == "commerce.commands")
+                )
                 assert record.customer_id == CUSTOMER.user_id and record.total_amount == 430000
                 assert record.payment_method == payment_method
                 assert record.recipient_name == create_payload["recipient"]["name"]
