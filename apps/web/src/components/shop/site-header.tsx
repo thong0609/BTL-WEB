@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useSyncExternalStore } from "react";
 import type { AuthUser } from "@/lib/auth/session";
 import { readCart } from "@/lib/order-intent";
 import { ADMIN_LINKS, SITE_NAME } from "@/lib/site";
+import { SearchBox } from "./search-box";
 import { useCategories } from "./use-categories";
 
 function subscribeCart(listener: () => void) {
@@ -22,60 +23,6 @@ function cartCount() {
   } catch {
     return 0;
   }
-}
-
-function SearchBox({ className = "" }: { className?: string }) {
-  const router = useRouter();
-  const params = useSearchParams();
-  const pathname = usePathname();
-  const input = useRef<HTMLInputElement>(null);
-  const current = pathname === "/products" ? params.get("q") ?? "" : "";
-  const [draft, setDraft] = useState<{ base: string; text: string }>({ base: current, text: current });
-  // A new URL (another search, the back button) replaces what was typed.
-  const text = draft.base === current ? draft.text : current;
-
-  // "/" jumps to the search box from anywhere on the page, unless the person is already typing.
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest("input, textarea, select, [contenteditable=true]")) return;
-      event.preventDefault();
-      input.current?.focus();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    const q = text.trim();
-    router.push(q ? `/products?q=${encodeURIComponent(q)}` : "/products");
-  }
-
-  return (
-    <form role="search" onSubmit={submit} className={`group relative ${className}`}>
-      <label htmlFor="site-search" className="sr-only">Tìm sản phẩm</label>
-      <input
-        ref={input}
-        id="site-search"
-        type="search"
-        value={text}
-        onChange={(event) => setDraft({ base: current, text: event.target.value })}
-        placeholder="Tìm chuột, bàn phím, tai nghe…"
-        aria-keyshortcuts="/"
-        className="peer h-11 w-full rounded-lg border border-rule bg-alu pl-10 pr-14 text-base md:pr-24 text-ink placeholder:text-muted focus:border-cobalt focus:bg-white focus:outline-2 focus:outline-cobalt sm:text-sm"
-      />
-      <svg viewBox="0 0 20 20" aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted">
-        <circle cx="9" cy="9" r="6" fill="none" stroke="currentColor" strokeWidth="1.8" />
-        <path d="m14 14 4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      </svg>
-      <span aria-hidden="true" className="kbd pointer-events-none absolute right-[4.25rem] top-1/2 hidden -translate-y-1/2 peer-focus:invisible md:inline-flex">/</span>
-      <button type="submit" className="absolute right-1.5 top-1/2 h-8 -translate-y-1/2 rounded-md px-3 text-sm font-semibold text-cobalt hover:bg-cobalt-wash">
-        Tìm
-      </button>
-    </form>
-  );
 }
 
 function CategoryBar() {
