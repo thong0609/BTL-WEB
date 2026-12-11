@@ -1,6 +1,6 @@
 # Chạy và xử lý lỗi Order
 
-Chạy lệnh từ root repository. Máy Mạnh dùng `.venv\Scripts\python.exe` và `npm.cmd` (PowerShell chặn `npm.ps1`). Máy mới cần Python 3.12.8, uv 0.12.19, Node 22.19.x/npm 10.9.x và Docker Desktop Linux engine theo [setup](../development/SETUP-STEP-1.md).
+Chạy lệnh từ root repository. Máy Mạnh dùng `.venv\Scripts\python.exe` và `npm.cmd` (PowerShell chặn `npm.ps1`). Máy mới cần Python 3.12.8, uv 0.12.19, Node 22.24.x/npm 10.9.x và Docker Desktop Linux engine theo [setup](../development/SETUP-STEP-1.md).
 
 **Hiện trạng:** backend/giao diện Order đã có; auth, Catalog và Inventory/Payment thật chưa ghép. API có thể health được nhưng chưa đặt hàng thật qua UI. Chạy test độc lập theo mục 5 để kiểm tra ngay mà không cần service của đồng đội.
 
