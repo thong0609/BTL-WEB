@@ -22,7 +22,7 @@ export interface ProductImageItem {
 
 export type ProductStatus = "DRAFT" | "ACTIVE" | "DISCONTINUED";
 export type Availability = "IN_STOCK" | "OUT_OF_STOCK" | "UNKNOWN";
-export type SortOption = "NEWEST" | "PRICE_ASC" | "PRICE_DESC";
+export type SortOption = "RELEVANCE" | "NEWEST" | "PRICE_ASC" | "PRICE_DESC";
 
 export interface Product {
   id: string;
@@ -38,6 +38,16 @@ export interface Product {
   version: number;
   images: ProductImageItem[];
   availability: Availability;
+}
+
+/** One row of search-as-you-type; no stock status, to keep each keystroke cheap. */
+export interface ProductSuggestion {
+  id: string;
+  slug: string;
+  name: string;
+  priceAmount: string;
+  currency: "VND";
+  imageUrl: string | null;
 }
 
 export interface PageResponse<T> {
@@ -168,6 +178,11 @@ export async function fetchProducts(
     sort: query.sort,
   });
   return apiRequest<PageResponse<Product>>(`/products${qs}`, { signal });
+}
+
+export async function fetchSuggestions(q: string, signal?: AbortSignal): Promise<ProductSuggestion[]> {
+  const page = await apiRequest<{ items: ProductSuggestion[] }>(`/products/suggest${buildQueryString({ q })}`, { signal });
+  return page.items;
 }
 
 export async function fetchProductDetail(id: string, signal?: AbortSignal): Promise<Product> {

@@ -10,6 +10,7 @@ import { fetchProducts, type PageResponse, type Product, type SortOption } from 
 
 const PAGE_SIZE = 16;
 const SORTS: { value: SortOption; label: string }[] = [
+  { value: "RELEVANCE", label: "Liên quan nhất" },
   { value: "NEWEST", label: "Mới nhất" },
   { value: "PRICE_ASC", label: "Giá thấp đến cao" },
   { value: "PRICE_DESC", label: "Giá cao đến thấp" },
@@ -17,18 +18,23 @@ const SORTS: { value: SortOption; label: string }[] = [
 const DIGITS = /^\d+$/;
 
 function readFilters(params: URLSearchParams) {
+  const q = params.get("q")?.trim() ?? "";
+  // Relevance only means something for a search; it is then the default order.
+  const defaultSort: SortOption = q ? "RELEVANCE" : "NEWEST";
   const sort = params.get("sort");
+  const known = SORTS.some((s) => s.value === sort) && (q || sort !== "RELEVANCE");
   const page = Number(params.get("page"));
   const price = (key: string) => {
     const value = params.get(key)?.trim() ?? "";
     return DIGITS.test(value) ? value : "";
   };
   return {
-    q: params.get("q")?.trim() ?? "",
+    q,
     category: params.get("category") ?? "",
     min: price("min"),
     max: price("max"),
-    sort: (SORTS.some((s) => s.value === sort) ? sort : "NEWEST") as SortOption,
+    sort: (known ? sort : defaultSort) as SortOption,
+    defaultSort,
     page: Number.isInteger(page) && page > 1 ? page : 1,
   };
 }
@@ -137,8 +143,8 @@ function ProductsView() {
           )}
           <label className="ml-auto flex flex-col text-sm font-medium text-ink-soft">
             Sắp xếp
-            <select value={filters.sort} onChange={(e) => update({ sort: e.target.value === "NEWEST" ? "" : e.target.value })} className="field mt-1.5 h-10 w-48 py-0 text-sm">
-              {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+            <select value={filters.sort} onChange={(e) => update({ sort: e.target.value === filters.defaultSort ? "" : e.target.value })} className="field mt-1.5 h-10 w-48 py-0 text-sm">
+              {SORTS.filter((s) => filters.q || s.value !== "RELEVANCE").map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
             </select>
           </label>
           {priceError && <p id="price-error" role="alert" className="w-full text-sm text-bad">{priceError}</p>}
