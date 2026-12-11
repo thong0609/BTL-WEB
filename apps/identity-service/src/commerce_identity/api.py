@@ -17,10 +17,17 @@ from commerce_identity.auth_service import (
     refresh_session,
     register_user,
 )
-from commerce_identity.components import AuthComponents, get_auth
+from commerce_identity.components import AuthComponents, get_auth, get_rate_limits
 from commerce_identity.db import session_dependency
 from commerce_identity.google_service import list_identities
 from commerce_identity.origins import require_trusted_origin
+from commerce_identity.rate_limit import (
+    RateLimits,
+    counts_always,
+    counts_invalid_credentials,
+    email_key,
+    rate_limited,
+)
 from commerce_identity.schemas import (
     IdentitiesResponse,
     IdentityResponse,
@@ -38,6 +45,7 @@ users_router = APIRouter(prefix="/api/v1/users", tags=["users"])
 
 SessionDep = Annotated[AsyncSession, Depends(session_dependency)]
 AuthDep = Annotated[AuthComponents, Depends(get_auth)]
+LimitsDep = Annotated[RateLimits, Depends(get_rate_limits)]
 
 
 def _check_origin(request: Request, auth: AuthDep) -> None:
@@ -85,10 +93,21 @@ def _user_response(user: UserView) -> UserResponse:
 
 
 @router.post("/register", status_code=201, response_model=UserResponse)
-async def register(body: RegisterRequest, response: Response, session: SessionDep) -> UserResponse:
-    user = await register_user(
-        session, email=body.email, full_name=body.full_name, password=body.password
-    )
+async def register(
+    body: RegisterRequest, response: Response, session: SessionDep, limits: LimitsDep
+) -> UserResponse:
+    # Every request that passed validation counts, a 409 included: the answer must not show
+    # whether the email exists. A request that failed validation has no usable email.
+    async with rate_limited(
+        limits.store,
+        limits.register,
+        email_key(body.email),
+        counts=counts_always,
+        reset_on_success=False,
+    ):
+        user = await register_user(
+            session, email=body.email, full_name=body.full_name, password=body.password
+        )
     response.headers["Cache-Control"] = "no-store"
     return _user_response(user)
 
@@ -99,18 +118,28 @@ async def login(
     response: Response,
     session: SessionDep,
     auth: AuthDep,
+    limits: LimitsDep,
     user_agent: Annotated[str | None, Header()] = None,
 ) -> TokenResponse:
     # Checked first, so nothing is hashed or stored when signing is not configured.
     access_tokens = _require_signing(auth)
-    result = await login_user(
-        session,
-        email=body.email,
-        password=body.password,
-        user_agent=user_agent,
-        access_tokens=access_tokens,
-        clock=auth.clock,
-    )
+    # The limit is checked before any password is hashed. Only a wrong email or password
+    # counts (401); a disabled account (403) does not, and a sign-in clears the counter.
+    async with rate_limited(
+        limits.store,
+        limits.login,
+        email_key(body.email),
+        counts=counts_invalid_credentials,
+        reset_on_success=True,
+    ):
+        result = await login_user(
+            session,
+            email=body.email,
+            password=body.password,
+            user_agent=user_agent,
+            access_tokens=access_tokens,
+            clock=auth.clock,
+        )
     _set_refresh_cookie(
         response, auth, token=result.refresh_token, expires_at=result.refresh_expires_at
     )

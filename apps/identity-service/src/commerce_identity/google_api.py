@@ -17,6 +17,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from commerce_backend_common.errors import ServiceError
+from commerce_identity.access_tokens import AccessTokenService, InvalidAccessTokenError
 from commerce_identity.api import (
     AuthDep,
     SessionDep,
@@ -24,7 +25,7 @@ from commerce_identity.api import (
     _require_signing,
     _set_refresh_cookie,
 )
-from commerce_identity.components import AuthComponents
+from commerce_identity.components import AuthComponents, get_rate_limits
 from commerce_identity.google_id_tokens import (
     GoogleEmailUnverifiedError,
     GoogleIdentity,
@@ -51,6 +52,12 @@ from commerce_identity.oauth_cookies import (
     OAUTH_COOKIE_TTL,
     CookieCipher,
     InvalidCookieError,
+)
+from commerce_identity.rate_limit import (
+    RateLimits,
+    counts_reauth_failed,
+    rate_limited,
+    user_key,
 )
 from commerce_identity.schemas import LinkBeginRequest
 
@@ -289,15 +296,38 @@ async def link_begin(
     body: LinkBeginRequest,
     session: SessionDep,
     auth: AuthDep,
+    limits: Annotated[RateLimits, Depends(get_rate_limits)],
     authorization: Annotated[str | None, Header()] = None,
 ) -> Response:
     access_tokens = _require_signing(auth)
     cipher = auth.cookie_cipher
     if cipher is None:
         raise ServiceError(503, "DEPENDENCY_UNAVAILABLE", "Google sign-in is not available")
-    user = await begin_google_link(
-        session, authorization=authorization, password=body.password, access_tokens=access_tokens
-    )
+    subject = _verified_subject(authorization, access_tokens)
+    if subject is None:
+        # No valid token, so no key to count against: the call fails with 401 as before.
+        user = await begin_google_link(
+            session,
+            authorization=authorization,
+            password=body.password,
+            access_tokens=access_tokens,
+        )
+    else:
+        # Only a wrong password (403 REAUTH_FAILED) counts; a disabled account or a user that
+        # no longer exists does not, and a correct password clears the counter.
+        async with rate_limited(
+            limits.store,
+            limits.link_begin,
+            user_key(subject),
+            counts=counts_reauth_failed,
+            reset_on_success=True,
+        ):
+            user = await begin_google_link(
+                session,
+                authorization=authorization,
+                password=body.password,
+                access_tokens=access_tokens,
+            )
     response = Response(status_code=204)
     _set_google_cookie(
         response,
@@ -308,3 +338,14 @@ async def link_begin(
     )
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+def _verified_subject(authorization: str | None, access_tokens: AccessTokenService) -> UUID | None:
+    """The user id inside a valid Bearer token, or None. Same parsing as ``get_current_user``."""
+    scheme, _, credentials = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not credentials:
+        return None
+    try:
+        return access_tokens.verify(credentials).user_id
+    except InvalidAccessTokenError:
+        return None
