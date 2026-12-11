@@ -36,6 +36,17 @@ class Settings(DatabaseSettings):
     # fixed by configuration, never taken from the request, so it cannot be an open redirect.
     google_result_redirect_path: str = DEFAULT_RESULT_PATH
 
+    # Rate limiting of login, register and link/begin (BE-4). Counters live in this process.
+    # Every value must be at least 1; a zero or negative value stops the service at startup.
+    rate_limit_login_attempts: int = Field(default=10, ge=1)
+    rate_limit_login_window_seconds: int = Field(default=900, ge=1)
+    rate_limit_register_attempts: int = Field(default=5, ge=1)
+    rate_limit_register_window_seconds: int = Field(default=3600, ge=1)
+    rate_limit_link_begin_attempts: int = Field(default=5, ge=1)
+    rate_limit_link_begin_window_seconds: int = Field(default=900, ge=1)
+    # Upper bound on counters kept in memory.
+    rate_limit_max_keys: int = Field(default=100_000, ge=1)
+
     @field_validator("auth_trusted_origins", mode="before")
     @classmethod
     def _parse_trusted_origins(cls, value: str | Collection[str]) -> tuple[str, ...]:
