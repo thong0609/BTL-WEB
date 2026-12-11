@@ -40,6 +40,29 @@ def isolated_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("BROKER_ENABLED", "false")
 
 
+def docker_run(container, arguments, env=None, attempts=3):
+    """Start a disposable container, retrying: image pulls on CI fail now and then."""
+    for attempt in range(1, attempts + 1):
+        result = subprocess.run(
+            ["docker", "run", "--detach", "--rm", "--name", container, *arguments],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=180,
+        )
+        if result.returncode == 0 or attempt == attempts:
+            return result
+        subprocess.run(["docker", "rm", "--force", container], capture_output=True, timeout=30)
+        time.sleep(5 * attempt)
+    raise AssertionError("unreachable")
+
+
+def docker_error(result):
+    """Docker's own message (image pull, port, daemon); arguments with secrets are not in it."""
+    lines = [line for line in result.stderr.strip().splitlines() if line.strip()]
+    return lines[-1][:300] if lines else f"exit code {result.returncode}"
+
+
 def pytest_addoption(parser):
     parser.addoption(
         "--run-postgres", action="store_true", help="Run isolated Docker PostgreSQL tests"
@@ -59,14 +82,9 @@ def postgres_test(request):
 
     container = "commerce-db-test-" + uuid4().hex[:12]
     password = secrets.token_urlsafe(24)
-    result = subprocess.run(
+    result = docker_run(
+        container,
         [
-            "docker",
-            "run",
-            "--detach",
-            "--rm",
-            "--name",
-            container,
             "--publish",
             "127.0.0.1::5432",
             "--env",
@@ -77,12 +95,12 @@ def postgres_test(request):
             f"POSTGRES_PASSWORD={password}",
             "postgres:16",
         ],
-        capture_output=True,
-        text=True,
-        timeout=180,
     )
     if result.returncode:
-        pytest.fail("Unable to start PostgreSQL test container; check Docker daemon/image access")
+        pytest.fail(
+            "Unable to start PostgreSQL test container; check Docker daemon/image access: "
+            + docker_error(result)
+        )
     try:
         binding = subprocess.check_output(
             ["docker", "port", container, "5432/tcp"], text=True, timeout=10
@@ -144,14 +162,9 @@ def rabbitmq_test(request):
     password = secrets.token_hex(24)
     env = {**os.environ, "RABBITMQ_DEFAULT_PASS": password}
     try:
-        result = subprocess.run(
+        result = docker_run(
+            container,
             [
-                "docker",
-                "run",
-                "--detach",
-                "--rm",
-                "--name",
-                container,
                 "--publish",
                 f"127.0.0.1:{requested_port}:5672",
                 "--env",
@@ -163,12 +176,12 @@ def rabbitmq_test(request):
                 "rabbitmq:4-alpine",
             ],
             env=env,
-            capture_output=True,
-            text=True,
-            timeout=180,
         )
         if result.returncode:
-            pytest.fail("RabbitMQ test container could not start; check Docker/image access")
+            pytest.fail(
+                "RabbitMQ test container could not start; check Docker/image access: "
+                + docker_error(result)
+            )
         binding = subprocess.check_output(
             ["docker", "port", container, "5672/tcp"], text=True, timeout=10
         ).strip()
