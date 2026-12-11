@@ -49,6 +49,8 @@ class OrderRecord(UUIDPrimaryKey, Timestamps, Base):
 
     order_number: Mapped[str] = mapped_column(String(32))
     customer_id: Mapped[UUID] = mapped_column(Uuid)
+    # Where order notifications go; NULL for orders placed before it was recorded.
+    customer_email: Mapped[str | None] = mapped_column(String(320))
     status: Mapped[OrderStatus] = mapped_column(enum_type(OrderStatus, "status"))
     payment_method: Mapped[PaymentMethod] = mapped_column(
         enum_type(PaymentMethod, "payment_method", 20)

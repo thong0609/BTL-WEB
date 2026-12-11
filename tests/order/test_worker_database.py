@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import func, select, update
 
 from commerce_backend_common.messaging import MessageEnvelope, PublishUnconfirmed
+from commerce_backend_common.order_events import OrderStatusChanged
 from commerce_order.api.schemas import CreateOrder, Quote
 from commerce_order.domain.enums import (
     ActorRole,
@@ -30,6 +31,7 @@ from commerce_order.messaging.schemas import (
 )
 from commerce_order.models import (
     OrderRecord,
+    OrderStatusHistory,
     OrderWorkflow,
     OutboxMessage,
     ProcessedMessage,
@@ -40,7 +42,9 @@ from commerce_order.services.persistence import OrderPersistence
 from commerce_order.settings import Settings
 
 pytestmark = pytest.mark.integration
-ACTOR = Actor(UUID("10000000-0000-4000-8000-000000000001"), ActorRole.CUSTOMER)
+ACTOR = Actor(
+    UUID("10000000-0000-4000-8000-000000000001"), ActorRole.CUSTOMER, "khach@example.test"
+)
 
 
 async def create(store, payload, quote):
@@ -52,7 +56,10 @@ async def create(store, payload, quote):
     )
     async with store["sessions"]() as session:
         command = await session.scalar(
-            select(OutboxMessage).where(OutboxMessage.aggregate_id == UUID(result.body["orderId"]))
+            select(OutboxMessage).where(
+                OutboxMessage.aggregate_id == UUID(result.body["orderId"]),
+                OutboxMessage.message_type == "ReserveStock",
+            )
         )
     return command
 
@@ -478,6 +485,37 @@ def test_all_fourteen_events_dispatch_into_real_transactions(
                     )
                     == 1
                 )
+            # Every status change, and only those, leaves one OrderStatusChanged in the outbox.
+            history = (
+                await session.scalars(
+                    select(OrderStatusHistory)
+                    .where(OrderStatusHistory.order_id == order_id)
+                    .order_by(OrderStatusHistory.created_at, OrderStatusHistory.id)
+                )
+            ).all()
+            events = (
+                await session.scalars(
+                    select(OutboxMessage)
+                    .where(
+                        OutboxMessage.aggregate_id == order_id,
+                        OutboxMessage.message_type == "OrderStatusChanged",
+                    )
+                    .order_by(OutboxMessage.created_at, OutboxMessage.id)
+                )
+            ).all()
+            assert len(events) == len(history)
+            for message in events:
+                assert message.exchange_name == "commerce.events"
+                assert message.routing_key == "order.status-changed"
+                body = OrderStatusChanged.model_validate(message.payload)
+                assert body.order_id == order_id
+                assert body.customer_email == "khach@example.test"
+                assert body.total_amount == str(row.total_amount)
+            assert {(e.payload["fromStatus"], e.payload["toStatus"]) for e in events} == {
+                (h.from_status and h.from_status.value, h.to_status.value) for h in history
+            }
+            assert events[0].payload["fromStatus"] is None
+            assert row.status.value in {e.payload["toStatus"] for e in events}
 
     asyncio.run(exercise())
 

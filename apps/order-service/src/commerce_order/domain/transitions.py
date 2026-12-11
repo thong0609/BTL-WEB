@@ -1,6 +1,6 @@
 """Pure action/transition guards; callers must verify events and lock/version DB state."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from types import MappingProxyType
 from uuid import UUID
@@ -21,6 +21,8 @@ from commerce_order.domain.enums import (
 class Actor:
     user_id: UUID
     role: ActorRole
+    # From Identity at request time; kept on new orders for notifications only.
+    email: str | None = field(default=None, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
