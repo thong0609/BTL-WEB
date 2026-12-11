@@ -23,7 +23,7 @@ MAX_BIGINT = 9_223_372_036_854_775_807
 NonnegativeInt = Annotated[int, Field(strict=True, ge=0, le=MAX_INTEGER)]
 ProductStatus = Literal["DRAFT", "ACTIVE", "DISCONTINUED"]
 AvailabilityStatus = Literal["IN_STOCK", "OUT_OF_STOCK", "UNKNOWN"]
-SortOrder = Literal["NEWEST", "PRICE_ASC", "PRICE_DESC"]
+SortOrder = Literal["RELEVANCE", "NEWEST", "PRICE_ASC", "PRICE_DESC"]
 
 
 def _parse_price_amount(value: Any) -> int:
@@ -157,6 +157,19 @@ class ProductOut(ApiModel):
     version: int
     images: list[ImageOut]
     availability: AvailabilityStatus
+
+
+class ProductSuggestion(ApiModel):
+    id: UUID
+    slug: str
+    name: str
+    price_amount: MoneyAmount
+    currency: Literal["VND"]
+    image_url: str | None
+
+
+class SuggestionList(ApiModel):
+    items: list[ProductSuggestion]
 
 
 class ProductInput(ApiModel):

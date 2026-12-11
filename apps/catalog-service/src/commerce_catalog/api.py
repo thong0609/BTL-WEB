@@ -26,6 +26,7 @@ from commerce_catalog.schemas import (
     ProductPatch,
     ProductStatus,
     SortOrder,
+    SuggestionList,
 )
 from commerce_catalog.settings import Settings
 from commerce_catalog.upstreams import (
@@ -99,6 +100,18 @@ async def list_products_public(
         )
     page_result.items = await with_availability(request, page_result.items)
     return page_result
+
+
+# Declared before /products/{id} so "suggest" is not read as a product id.
+@public_router.get("/products/suggest", response_model=SuggestionList)
+async def suggest_products(
+    request: Request,
+    q: Annotated[str, Query(max_length=200)] = "",
+) -> SuggestionList:
+    if not q.strip():
+        return SuggestionList(items=[])
+    async with open_db_session(request) as session:
+        return SuggestionList(items=await service.suggest_products(session, q))
 
 
 @public_router.get("/products/{id}", response_model=ProductOut)
