@@ -103,22 +103,22 @@ export function LoginForm() {
   return (
     <AuthCard title="Đăng nhập" subtitle="Dùng email và mật khẩu của bạn để tiếp tục.">
       {justRegistered ? (
-        <p role="status" className="mb-4 text-sm border border-black rounded px-3 py-2 bg-neutral-50">
+        <p role="status" className="alert-info mb-4">
           Đăng ký thành công. Hãy đăng nhập.
         </p>
       ) : null}
       {landingNotice ? (
-        <p role="alert" className="mb-4 text-sm text-red-700">
+        <p role="alert" className="mb-4 text-sm text-bad">
           {landingNotice}
         </p>
       ) : null}
       {auth.restoreFailed ? (
-        <div role="alert" className="mb-4 text-sm text-red-700">
+        <div role="alert" className="mb-4 text-sm text-bad">
           <p>Không kiểm tra được phiên đăng nhập hiện tại. Bạn vẫn có thể đăng nhập bên dưới.</p>
           <button
             type="button"
             onClick={auth.retryRestore}
-            className="mt-2 py-1 px-3 border border-black rounded text-sm font-semibold text-black hover:bg-neutral-100"
+            className="btn-secondary mt-2 py-2"
           >
             Thử lại
           </button>
@@ -146,22 +146,22 @@ export function LoginForm() {
           disabled={submitting}
         />
         {formError ? (
-          <p role="alert" className="text-sm text-red-700">
+          <p role="alert" className="text-sm text-bad">
             {formError}
           </p>
         ) : null}
         <button
           type="submit"
           disabled={submitting}
-          className="w-full py-2 px-4 bg-black text-white rounded text-sm font-semibold hover:bg-neutral-800 disabled:bg-neutral-500"
+          className="btn-primary w-full"
         >
           {submitting ? "Đang đăng nhập..." : "Đăng nhập"}
         </button>
       </form>
       <GoogleSignInButton disabled={submitting} onStart={dismissLanding} />
-      <p className="mt-6 text-sm text-neutral-600">
+      <p className="mt-6 text-sm text-ink-soft">
         Chưa có tài khoản?{" "}
-        <Link href={authPageUrl("/register", next)} className="font-semibold text-black underline">
+        <Link href={authPageUrl("/register", next)} className="text-link font-semibold">
           Đăng ký
         </Link>
       </p>

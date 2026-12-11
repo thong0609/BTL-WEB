@@ -6,29 +6,28 @@ import { ProductVisual } from "./product-visual";
 
 export function AvailabilityBadge({ value }: { value: string }) {
   const { text, tone } = availabilityLabel(value);
-  const styles = {
-    ok: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
-    out: "bg-rose-50 text-rose-700 ring-rose-600/20",
-    muted: "bg-slate-100 text-slate-600 ring-slate-500/20",
-  }[tone];
-  return <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${styles}`}>{text}</span>;
+  const dot = { ok: "bg-ok", out: "bg-bad", muted: "bg-key-edge" }[tone];
+  const color = { ok: "text-ok", out: "text-bad", muted: "text-muted" }[tone];
+  return (
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium ${color}`}>
+      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+      {text}
+    </span>
+  );
 }
 
 export function ProductCard({ product, categoryName, categorySlug }: { product: Product; categoryName?: string; categorySlug?: string }) {
   const outOfStock = product.availability === "OUT_OF_STOCK";
   return (
-    <Link
-      href={`/products/${product.id}`}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg hover:shadow-slate-200/60"
-    >
-      <div className={`relative aspect-[4/3] overflow-hidden ${outOfStock ? "opacity-60" : ""}`}>
-        <ProductVisual image={product.images?.[0]} name={product.name} category={categorySlug ?? categoryName} className="transition duration-300 group-hover:scale-[1.03]" />
+    <Link href={`/products/${product.id}`} className="group flex flex-col rounded-xl">
+      <div className={`relative aspect-square overflow-hidden rounded-xl bg-plate ${outOfStock ? "opacity-60" : ""}`}>
+        <ProductVisual image={product.images?.[0]} name={product.name} category={categorySlug ?? categoryName} className="transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none" />
       </div>
-      <div className="flex flex-1 flex-col p-4">
-        {categoryName && <p className="text-xs font-medium text-slate-500">{categoryName}</p>}
-        <h3 className="mt-1 line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-5 text-slate-900 group-hover:text-teal-700">{product.name}</h3>
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4">
-          <span className="text-lg font-bold text-slate-900">{formatVND(product.priceAmount)}</span>
+      <div className="flex flex-1 flex-col pt-3">
+        <h3 className="line-clamp-2 font-sans text-[0.9375rem] font-medium leading-snug tracking-normal text-ink group-hover:text-cobalt">{product.name}</h3>
+        {categoryName && <p className="mt-0.5 text-sm text-muted">{categoryName}</p>}
+        <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 pt-2">
+          <span className="text-base font-semibold tabular-nums text-ink">{formatVND(product.priceAmount)}</span>
           <AvailabilityBadge value={product.availability} />
         </div>
       </div>
@@ -38,12 +37,12 @@ export function ProductCard({ product, categoryName, categorySlug }: { product: 
 
 export function ProductCardSkeleton() {
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-hidden="true">
-      <div className="aspect-[4/3] animate-pulse bg-slate-100" />
-      <div className="space-y-3 p-4">
-        <div className="h-3 w-1/3 animate-pulse rounded bg-slate-100" />
-        <div className="h-4 w-4/5 animate-pulse rounded bg-slate-100" />
-        <div className="h-5 w-1/2 animate-pulse rounded bg-slate-100" />
+    <div aria-hidden="true">
+      <div className="aspect-square animate-pulse rounded-xl bg-plate" />
+      <div className="space-y-2 pt-3">
+        <div className="h-4 w-4/5 animate-pulse rounded bg-plate" />
+        <div className="h-3 w-1/3 animate-pulse rounded bg-plate" />
+        <div className="h-4 w-1/2 animate-pulse rounded bg-plate" />
       </div>
     </div>
   );

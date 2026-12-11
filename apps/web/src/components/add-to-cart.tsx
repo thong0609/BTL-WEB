@@ -37,7 +37,7 @@ export function AddToCart({ productId, unavailableReason }: Props) {
 
   if (unavailableReason) {
     return (
-      <p className="rounded-lg bg-slate-50 p-3 text-sm font-medium text-slate-600" role="status">
+      <p className="rounded-lg bg-plate p-4 text-sm font-medium text-ink-soft" role="status">
         {unavailableReason}
       </p>
     );
@@ -46,7 +46,7 @@ export function AddToCart({ productId, unavailableReason }: Props) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-3">
-        <label className="text-sm font-medium text-slate-700">
+        <label className="text-sm font-medium text-ink-soft">
           Số lượng
           <input
             type="number"
@@ -57,13 +57,13 @@ export function AddToCart({ productId, unavailableReason }: Props) {
               const value = Number(e.target.value);
               if (Number.isInteger(value) && value >= 1 && value <= maxLineQuantity) setQuantity(value);
             }}
-            className="mt-1 block h-12 w-24 rounded-xl border border-slate-300 px-3 text-base font-normal focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+            className="field h-12 w-24 py-0 tabular-nums"
           />
         </label>
         <button
           type="button"
           onClick={add}
-          className="h-12 flex-1 rounded-xl border-2 border-teal-700 px-5 text-sm font-semibold text-teal-800 hover:bg-teal-50"
+          className="btn-secondary h-12 flex-1 whitespace-nowrap py-0"
         >
           Thêm vào giỏ
         </button>
@@ -72,7 +72,7 @@ export function AddToCart({ productId, unavailableReason }: Props) {
           onClick={() => {
             if (add()) router.push("/checkout");
           }}
-          className="h-12 flex-1 rounded-xl bg-teal-700 px-5 text-sm font-semibold text-white shadow-sm hover:bg-teal-800"
+          className="btn-primary h-12 flex-1 whitespace-nowrap py-0"
         >
           Mua ngay
         </button>
@@ -80,11 +80,11 @@ export function AddToCart({ productId, unavailableReason }: Props) {
       {message && (
         <p
           role={message.tone === "ok" ? "status" : "alert"}
-          className={`text-sm ${message.tone === "ok" ? "text-emerald-800" : "text-red-700"}`}
+          className={`text-sm ${message.tone === "ok" ? "text-ok" : "text-bad"}`}
         >
           {message.text}{" "}
           {message.tone === "ok" && (
-            <Link href="/checkout" className="underline">
+            <Link href="/checkout" className="text-link">
               Xem giỏ hàng
             </Link>
           )}

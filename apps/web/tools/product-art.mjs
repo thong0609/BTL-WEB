@@ -16,7 +16,11 @@ const S = 800;
 let uid = 0;
 const id = (name) => `${name}${++uid}`;
 
-function scene(bg1, bg2, body, shadowWidth = 300) {
+// Every product is shot on the same light-grey studio sweep, so a shelf of them reads as one set.
+const STUDIO = ["#f6f7f8", "#dde1e6"];
+
+function scene(body, shadowWidth = 300) {
+  const [bg1, bg2] = STUDIO;
   const g = id("bg");
   const sh = id("sh");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 ${S} ${S}">
@@ -268,30 +272,30 @@ function hdd() {
 
 // ── Catalogue ─────────────────────────────────────────────────────────────────
 const ART = {
-  "mou-001": () => scene("#f0f9ff", "#bae6fd", mouse({ top: "#e2e8f0", bottom: "#94a3b8", wheel: "#475569" }), 200),
-  "mou-002": () => scene("#1e1b4b", "#020617", mouse({ top: "#334155", bottom: "#020617", wheel: "#ef4444", accent: "#a855f7", glow: "#a855f7", side: true }), 200),
-  "mou-003": () => scene("#f8fafc", "#cbd5e1", mouse({ top: "#475569", bottom: "#1e293b", wheel: "#cbd5e1", side: true }), 200),
-  "mou-004": () => scene("#ecfeff", "#a5f3fc", verticalMouse(), 190),
-  "key-001": () => scene("#111827", "#030712", keyboard({ frame: ["#1f2937", "#030712"], key: "#374151", keyTop: "#ef4444", accentKeys: ["0:0", "4:0", "4:14"], glow: "#ec4899" }), 330),
-  "key-002": () => scene("#fdf2f8", "#fbcfe8", keyboard({ cols: 12, rows: 5, w: 520, x: 140, frame: ["#ffffff", "#f1f5f9"], key: "#e2e8f0", keyTop: "#f472b6", accentKeys: ["0:0", "4:0"], round: true }), 300),
-  "key-003": () => scene("#eff6ff", "#bfdbfe", keyboard({ cols: 14, rows: 6, w: 540, h: 250, x: 130, frame: ["#f8fafc", "#cbd5e1"], key: "#fef3c7", keyTop: "#2563eb", accentKeys: ["0:0", "5:0", "5:13", "2:13", "0:13"] }), 320),
-  "key-004": () => scene("#f1f5f9", "#cbd5e1", keyboard({ w: 450, x: 90, y: 320, cols: 14, frame: ["#334155", "#1e293b"], key: "#475569", keyTop: "#475569" }) + `<g transform="translate(470 262) scale(.45)">${mouse({ top: "#475569", bottom: "#1e293b", wheel: "#94a3b8" })}</g>`, 330),
-  "aud-001": () => scene("#fafaf9", "#e7e5e4", overEar({ band: ["#d6d3d1", "#a8a29e"], cup: ["#e7e5e4", "#a8a29e"], cushion: "#78716c" }), 260),
-  "aud-002": () => scene("#18181b", "#09090b", overEar({ band: ["#3f3f46", "#18181b"], cup: ["#27272a", "#09090b"], cushion: "#3f3f46", accent: "#ef4444", mic: true }), 260),
-  "aud-003": () => scene("#f0fdf4", "#bbf7d0", earbudsCase(), 200),
-  "aud-004": () => scene("#f5f5f4", "#d6d3d1", wiredEarbuds(), 160),
-  "mon-001": () => scene("#f8fafc", "#cbd5e1", monitor({ w: 460, h: 280, wallpaper: ["#0ea5e9", "#6366f1", "#e0f2fe"], stand: "#475569" }), 240),
-  "mon-002": () => scene("#1c1917", "#0c0a09", monitor({ w: 540, h: 310, wallpaper: ["#7c3aed", "#db2777", "#f59e0b"], stand: "#dc2626", base: "#7f1d1d" }), 280),
-  "mon-003": () => scene("#f5f3ff", "#ddd6fe", monitor({ w: 620, h: 360, wallpaper: ["#f97316", "#ec4899", "#14b8a6"], stand: "#94a3b8", bezel: "#1e293b", base: "#64748b" }), 320),
-  "acc-001": () => scene("#ecfeff", "#a5f3fc", coolingPad(), 320),
-  "acc-002": () => scene("#f8fafc", "#cbd5e1", hub(), 260),
-  "acc-003": () => scene("#f0fdfa", "#99f6e4", charger(), 170),
-  "acc-004": () => scene("#f0fdfa", "#ccfbf1", sleeve(), 300),
-  "acc-005": () => scene("#f8fafc", "#e2e8f0", stand(), 240),
-  "sto-001": () => scene("#f0fdf4", "#bbf7d0", nvme(), 300),
-  "sto-002": () => scene("#eff6ff", "#bfdbfe", portableSsd(), 180),
-  "sto-003": () => scene("#fef2f2", "#fecaca", microSd(), 200),
-  "sto-004": () => scene("#fff7ed", "#fed7aa", hdd(), 210),
+  "mou-001": () => scene(mouse({ top: "#e2e8f0", bottom: "#94a3b8", wheel: "#475569" }), 200),
+  "mou-002": () => scene(mouse({ top: "#334155", bottom: "#020617", wheel: "#ef4444", accent: "#a855f7", glow: "#a855f7", side: true }), 200),
+  "mou-003": () => scene(mouse({ top: "#475569", bottom: "#1e293b", wheel: "#cbd5e1", side: true }), 200),
+  "mou-004": () => scene(verticalMouse(), 190),
+  "key-001": () => scene(keyboard({ frame: ["#1f2937", "#030712"], key: "#374151", keyTop: "#ef4444", accentKeys: ["0:0", "4:0", "4:14"], glow: "#ec4899" }), 330),
+  "key-002": () => scene(keyboard({ cols: 12, rows: 5, w: 520, x: 140, frame: ["#ffffff", "#f1f5f9"], key: "#e2e8f0", keyTop: "#f472b6", accentKeys: ["0:0", "4:0"], round: true }), 300),
+  "key-003": () => scene(keyboard({ cols: 14, rows: 6, w: 540, h: 250, x: 130, frame: ["#f8fafc", "#cbd5e1"], key: "#fef3c7", keyTop: "#2563eb", accentKeys: ["0:0", "5:0", "5:13", "2:13", "0:13"] }), 320),
+  "key-004": () => scene(keyboard({ w: 450, x: 90, y: 320, cols: 14, frame: ["#334155", "#1e293b"], key: "#475569", keyTop: "#475569" }) + `<g transform="translate(470 262) scale(.45)">${mouse({ top: "#475569", bottom: "#1e293b", wheel: "#94a3b8" })}</g>`, 330),
+  "aud-001": () => scene(overEar({ band: ["#d6d3d1", "#a8a29e"], cup: ["#e7e5e4", "#a8a29e"], cushion: "#78716c" }), 260),
+  "aud-002": () => scene(overEar({ band: ["#3f3f46", "#18181b"], cup: ["#27272a", "#09090b"], cushion: "#3f3f46", accent: "#ef4444", mic: true }), 260),
+  "aud-003": () => scene(earbudsCase(), 200),
+  "aud-004": () => scene(wiredEarbuds(), 160),
+  "mon-001": () => scene(monitor({ w: 460, h: 280, wallpaper: ["#0ea5e9", "#6366f1", "#e0f2fe"], stand: "#475569" }), 240),
+  "mon-002": () => scene(monitor({ w: 540, h: 310, wallpaper: ["#7c3aed", "#db2777", "#f59e0b"], stand: "#dc2626", base: "#7f1d1d" }), 280),
+  "mon-003": () => scene(monitor({ w: 620, h: 360, wallpaper: ["#f97316", "#ec4899", "#14b8a6"], stand: "#94a3b8", bezel: "#1e293b", base: "#64748b" }), 320),
+  "acc-001": () => scene(coolingPad(), 320),
+  "acc-002": () => scene(hub(), 260),
+  "acc-003": () => scene(charger(), 170),
+  "acc-004": () => scene(sleeve(), 300),
+  "acc-005": () => scene(stand(), 240),
+  "sto-001": () => scene(nvme(), 300),
+  "sto-002": () => scene(portableSsd(), 180),
+  "sto-003": () => scene(microSd(), 200),
+  "sto-004": () => scene(hdd(), 210),
 };
 
 const wanted = process.argv.slice(2).map((s) => s.toLowerCase());

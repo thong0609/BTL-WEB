@@ -57,21 +57,21 @@ export function GoogleSignInButton({ disabled = false, onStart }: { disabled?: b
 
   return (
     <div className="mt-6">
-      <div className="flex items-center gap-3 text-xs text-neutral-500" aria-hidden="true">
-        <span className="h-px flex-1 bg-neutral-200" />
+      <div className="flex items-center gap-3 text-xs text-muted" aria-hidden="true">
+        <span className="h-px flex-1 bg-rule" />
         hoặc
-        <span className="h-px flex-1 bg-neutral-200" />
+        <span className="h-px flex-1 bg-rule" />
       </div>
       <button
         type="button"
         onClick={onClick}
         disabled={disabled || busy}
-        className="mt-4 w-full py-2 px-4 border border-black rounded text-sm font-semibold hover:bg-neutral-100 disabled:bg-neutral-100 disabled:text-neutral-500"
+        className="btn-secondary mt-4 w-full"
       >
         {busy ? "Đang chờ Google..." : "Tiếp tục với Google"}
       </button>
       {notice ? (
-        <p role="alert" className="mt-3 text-sm text-red-700">
+        <p role="alert" className="mt-3 text-sm text-bad">
           {notice}
         </p>
       ) : null}

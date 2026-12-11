@@ -118,22 +118,22 @@ export function RegisterForm() {
           disabled={submitting}
         />
         {formError ? (
-          <p role="alert" className="text-sm text-red-700">
+          <p role="alert" className="text-sm text-bad">
             {formError}
           </p>
         ) : null}
         <button
           type="submit"
           disabled={submitting}
-          className="w-full py-2 px-4 bg-black text-white rounded text-sm font-semibold hover:bg-neutral-800 disabled:bg-neutral-500"
+          className="btn-primary w-full"
         >
           {submitting ? "Đang đăng ký..." : "Đăng ký"}
         </button>
       </form>
       <GoogleSignInButton disabled={submitting} />
-      <p className="mt-6 text-sm text-neutral-600">
+      <p className="mt-6 text-sm text-ink-soft">
         Đã có tài khoản?{" "}
-        <Link href={authPageUrl("/login", next)} className="font-semibold text-black underline">
+        <Link href={authPageUrl("/login", next)} className="text-link font-semibold">
           Đăng nhập
         </Link>
       </p>

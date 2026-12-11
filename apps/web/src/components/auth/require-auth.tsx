@@ -23,27 +23,27 @@ export function RequireAuth({ role, children }: { role?: AuthUser["role"]; child
 
   if (decision.kind === "forbidden") {
     return (
-      <main className="min-h-screen bg-neutral-50 text-black flex items-center justify-center px-4">
+      <main className="flex min-h-[60vh] items-center justify-center px-4 text-ink">
         <p role="alert" className="text-sm">Bạn không có quyền truy cập trang này.</p>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-neutral-50 text-black flex items-center justify-center px-4">
+    <main className="flex min-h-[60vh] items-center justify-center px-4 text-ink">
       {auth.restoreFailed && decision.kind === "loading" ? (
         <div className="text-center text-sm">
           <p role="alert">Không kiểm tra được phiên đăng nhập. Vui lòng thử lại.</p>
           <button
             type="button"
             onClick={auth.retryRestore}
-            className="mt-3 py-1.5 px-4 bg-black text-white rounded text-xs font-semibold hover:bg-neutral-800"
+            className="btn-primary mt-3 py-2"
           >
             Thử lại
           </button>
         </div>
       ) : (
-        <p role="status" className="text-sm text-neutral-600">Đang kiểm tra phiên đăng nhập...</p>
+        <p role="status" className="text-sm text-ink-soft">Đang kiểm tra phiên đăng nhập...</p>
       )}
     </main>
   );
