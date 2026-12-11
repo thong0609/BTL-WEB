@@ -17,11 +17,11 @@ export function TextField({ id, label, error, ...input }: Props) {
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        className="w-full border border-black rounded px-3 py-2 text-base bg-white disabled:bg-neutral-100"
+        className="field mt-0"
         {...input}
       />
       {error ? (
-        <p id={errorId} role="alert" className="mt-1 text-xs text-red-700">
+        <p id={errorId} role="alert" className="mt-1 text-xs text-bad">
           {error}
         </p>
       ) : null}

@@ -13,20 +13,20 @@ const AREAS = [
 
 export default function AdminHomePage() {
   return (
-    <main className="order-main">
-      <h1 className="order-title">Quản trị cửa hàng</h1>
+    <main className="page-main">
+      <h1 className="page-title">Quản trị cửa hàng</h1>
       <SessionGate admin>
         {() => (
           <div className="space-y-8">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {AREAS.map((area) => (
-                <Link key={area.href} href={area.href} className="order-card transition hover:border-teal-300 hover:shadow-md">
+                <Link key={area.href} href={area.href} className="panel transition hover:border-teal-300 hover:shadow-md">
                   <p className="font-semibold text-slate-900">{area.title}</p>
                   <p className="mt-1 text-sm text-slate-500">{area.text}</p>
                 </Link>
               ))}
             </div>
-            <section className="order-card">
+            <section className="panel">
               <h2 className="text-lg font-semibold">Kiểm tra kết nối hệ thống</h2>
               <p className="mt-1 text-sm text-slate-500">Web → API Gateway → Catalog Service.</p>
               <div className="mt-4"><ConnectionCheck /></div>

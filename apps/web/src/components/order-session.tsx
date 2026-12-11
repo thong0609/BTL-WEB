@@ -43,7 +43,7 @@ export function OrderSessionProvider({ children }: { children: ReactNode }) {
 
   return <>
     <SiteHeader user={user} anonymous={auth.state.status === "anonymous"} busy={busy} onLogout={() => void logout()} />
-    {error && <p role="alert" className="order-error mx-auto mt-3 max-w-7xl">{error}</p>}
+    {error && <p role="alert" className="alert-error mx-auto mt-3 max-w-7xl">{error}</p>}
     {children}
   </>;
 }
@@ -63,16 +63,16 @@ export function SessionGate({ admin = false, children }: { admin?: boolean; chil
 
   if (decision.kind === "loading") {
     return auth.restoreFailed
-      ? <div className="order-card" role="alert">Không kiểm tra được phiên đăng nhập. <button type="button" onClick={auth.retryRestore} className="text-teal-800 underline">Thử lại</button></div>
-      : <p role="status" className="order-card text-sm text-slate-600">Đang kiểm tra phiên đăng nhập…</p>;
+      ? <div className="panel" role="alert">Không kiểm tra được phiên đăng nhập. <button type="button" onClick={auth.retryRestore} className="text-link">Thử lại</button></div>
+      : <p role="status" className="panel text-sm text-ink-soft">Đang kiểm tra phiên đăng nhập…</p>;
   }
   if (session === null) {
-    return <section className="order-card mx-auto max-w-md">
+    return <section className="panel mx-auto max-w-md">
       <h2 className="text-xl font-semibold">Đăng nhập để tiếp tục</h2>
-      <p className="mt-2 text-sm text-slate-600">Đang chuyển tới trang đăng nhập…</p>
-      <Link href={loginUrl(pathname)} className="order-button mt-6 inline-block">Đăng nhập</Link>
+      <p className="mt-2 text-sm text-ink-soft">Đang chuyển tới trang đăng nhập…</p>
+      <Link href={loginUrl(pathname)} className="btn-primary mt-6 inline-block">Đăng nhập</Link>
     </section>;
   }
-  if (admin !== (session.user.role === "ADMIN")) return <div className="order-card" role="alert">{admin ? "Trang này chỉ dành cho quản trị viên." : "Tài khoản quản trị viên không dùng để đặt hàng. Mở trang quản lý đơn để tiếp tục."} <Link href={admin ? "/orders" : "/admin/orders"} className="text-teal-800 underline">Về trang đơn hàng</Link></div>;
+  if (admin !== (session.user.role === "ADMIN")) return <div className="panel" role="alert">{admin ? "Trang này chỉ dành cho quản trị viên." : "Tài khoản quản trị viên không dùng để đặt hàng. Mở trang quản lý đơn để tiếp tục."} <Link href={admin ? "/orders" : "/admin/orders"} className="text-link">Về trang đơn hàng</Link></div>;
   return <div key={session.user.id}>{children(session)}</div>;
 }

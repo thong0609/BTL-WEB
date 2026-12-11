@@ -32,14 +32,14 @@ export function ConnectionCheck() {
   }
 
   return (
-    <section aria-label="Kết quả kiểm tra" aria-busy={state.kind === "loading"} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <section aria-label="Kết quả kiểm tra" aria-busy={state.kind === "loading"} className="panel">
       <div role="status" aria-live="polite" className="min-h-24">
-        {state.kind === "idle" && <><h2 className="font-semibold">Sẵn sàng kiểm tra</h2><p className="mt-2 text-sm text-slate-600">Bấm nút bên dưới để gửi yêu cầu.</p></>}
-        {state.kind === "loading" && <p className="font-medium text-sky-700">Đang kiểm tra kết nối…</p>}
-        {state.kind === "success" && <><h2 className="font-semibold text-teal-700">Kết nối thành công</h2><p className="mt-2 text-sm text-slate-600">Catalog đang hoạt động · Kiểm tra lúc {state.checkedAt}</p></>}
-        {state.kind === "error" && <><h2 className="font-semibold text-red-700">Kiểm tra thất bại</h2><p className="mt-2 text-sm text-slate-600">{state.message}</p>{state.requestId && <p className="mt-2 break-all text-xs text-slate-500">Mã yêu cầu: {state.requestId}</p>}</>}
+        {state.kind === "idle" && <><h2 className="font-semibold">Sẵn sàng kiểm tra</h2><p className="mt-2 text-sm text-ink-soft">Bấm nút bên dưới để gửi yêu cầu.</p></>}
+        {state.kind === "loading" && <p className="font-medium text-cobalt">Đang kiểm tra kết nối…</p>}
+        {state.kind === "success" && <><h2 className="font-semibold text-ok">Kết nối thành công</h2><p className="mt-2 text-sm text-ink-soft">Catalog đang hoạt động · Kiểm tra lúc {state.checkedAt}</p></>}
+        {state.kind === "error" && <><h2 className="font-semibold text-bad">Kiểm tra thất bại</h2><p className="mt-2 text-sm text-ink-soft">{state.message}</p>{state.requestId && <p className="mt-2 break-all text-xs text-muted">Mã yêu cầu: {state.requestId}</p>}</>}
       </div>
-      <button type="button" onClick={check} disabled={state.kind === "loading"} className="mt-5 rounded-lg bg-teal-700 px-5 py-3 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60">
+      <button type="button" onClick={check} disabled={state.kind === "loading"} className="btn-primary mt-5">
         {state.kind === "loading" ? "Đang kiểm tra…" : state.kind === "idle" ? "Kiểm tra kết nối" : "Kiểm tra lại"}
       </button>
     </section>

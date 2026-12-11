@@ -2,16 +2,6 @@ import Image from "next/image";
 import type { ProductImageItem } from "@/lib/catalog";
 import { categoryKind as kindOf, type CategoryKind as Kind } from "@/lib/site";
 
-const TINTS: Record<Kind, string> = {
-  mouse: "from-sky-50 to-sky-100 text-sky-700",
-  keyboard: "from-violet-50 to-violet-100 text-violet-700",
-  headphones: "from-rose-50 to-rose-100 text-rose-700",
-  monitor: "from-emerald-50 to-emerald-100 text-emerald-700",
-  storage: "from-amber-50 to-amber-100 text-amber-700",
-  laptop: "from-teal-50 to-teal-100 text-teal-700",
-  box: "from-slate-50 to-slate-100 text-slate-500",
-};
-
 function Icon({ kind, className }: { kind: Kind; className?: string }) {
   const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.4, strokeLinecap: "round", strokeLinejoin: "round" } as const;
   return (
@@ -58,7 +48,7 @@ export function ProductVisual({
   }
   const kind = kindOf(category);
   return (
-    <div className={`flex h-full w-full items-center justify-center bg-gradient-to-br ${TINTS[kind]} ${className}`}>
+    <div className={`flex h-full w-full items-center justify-center bg-plate text-muted ${className}`}>
       <Icon kind={kind} className="h-1/3 w-1/3 opacity-80" />
       <span className="sr-only">{name}</span>
     </div>
@@ -68,7 +58,7 @@ export function ProductVisual({
 export function CategoryIcon({ category, className, iconClassName = "h-7 w-7" }: { category: string; className?: string; iconClassName?: string }) {
   const kind = kindOf(category);
   return (
-    <span className={`inline-flex items-center justify-center rounded-2xl bg-gradient-to-br ${TINTS[kind]} ${className ?? ""}`}>
+    <span className={`inline-flex items-center justify-center rounded-lg bg-plate text-ink-soft ${className ?? ""}`}>
       <Icon kind={kind} className={iconClassName} />
     </span>
   );

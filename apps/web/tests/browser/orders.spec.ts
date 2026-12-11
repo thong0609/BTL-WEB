@@ -70,7 +70,8 @@ test("checkout shows which delivery field is wrong and sends nothing, even for a
   expect(posts).toHaveLength(0);
   await page.getByLabel("Địa chỉ giao hàng").fill(input.recipient.address);
   await page.getByRole("button", { name: /Đặt hàng ·/ }).click();
-  await expect(page).toHaveURL(`/orders/${accepted.orderId}`);
+  // The first visit to the order page compiles it in the dev server, which can take longer than 5s.
+  await expect(page).toHaveURL(`/orders/${accepted.orderId}`, { timeout: 20_000 });
   expect(posts).toHaveLength(1);
   expect((posts[0] as { recipient: { phone: string } }).recipient.phone).toBe("+84374680461");
 });

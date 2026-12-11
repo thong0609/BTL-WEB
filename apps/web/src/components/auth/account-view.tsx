@@ -54,24 +54,24 @@ export function AccountView() {
     <AuthCard title="Tài khoản của tôi">
       <dl className="space-y-3 text-sm">
         <div>
-          <dt className="text-xs font-bold uppercase tracking-wider text-neutral-500">Họ và tên</dt>
+          <dt className="text-sm text-muted">Họ và tên</dt>
           <dd>{user.fullName}</dd>
         </div>
         <div>
-          <dt className="text-xs font-bold uppercase tracking-wider text-neutral-500">Email</dt>
+          <dt className="text-sm text-muted">Email</dt>
           <dd>{user.email}</dd>
         </div>
         <div>
-          <dt className="text-xs font-bold uppercase tracking-wider text-neutral-500">Vai trò</dt>
+          <dt className="text-sm text-muted">Vai trò</dt>
           <dd>{roleLabel(user.role)}</dd>
         </div>
         <div>
-          <dt className="text-xs font-bold uppercase tracking-wider text-neutral-500">Trạng thái</dt>
+          <dt className="text-sm text-muted">Trạng thái</dt>
           <dd>{statusLabel(user.status)}</dd>
         </div>
       </dl>
       {loadFailed ? (
-        <p role="alert" className="mt-4 text-xs text-red-700">
+        <p role="alert" className="mt-4 text-xs text-bad">
           Không tải được thông tin mới nhất. Đang hiển thị thông tin từ lần đăng nhập.
         </p>
       ) : null}
@@ -80,7 +80,7 @@ export function AccountView() {
         type="button"
         onClick={onLogout}
         disabled={loggingOut}
-        className="mt-6 w-full py-2 px-4 border border-black rounded text-sm font-semibold hover:bg-neutral-100 disabled:bg-neutral-100"
+        className="btn-secondary mt-6 w-full"
       >
         {loggingOut ? "Đang đăng xuất..." : "Đăng xuất"}
       </button>

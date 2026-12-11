@@ -16,7 +16,7 @@ import { useAuth } from "@/lib/auth/provider";
 
 type Load = { status: "loading" } | { status: "failed" } | { status: "ready"; view: IdentitiesView };
 
-const LABEL = "text-xs font-bold uppercase tracking-wider text-neutral-500";
+const LABEL = "text-sm text-muted";
 
 /** "Phương thức đăng nhập" on the account page: what the account can sign in with, and linking Google. */
 export function SignInMethods() {
@@ -119,18 +119,18 @@ export function SignInMethods() {
   }
 
   return (
-    <section className="mt-6 border-t border-neutral-200 pt-6" aria-labelledby="sign-in-methods-title">
+    <section className="mt-6 border-t border-rule pt-6" aria-labelledby="sign-in-methods-title">
       <h2 id="sign-in-methods-title" className="text-sm font-bold">
         Phương thức đăng nhập
       </h2>
       {load.status === "loading" ? (
-        <p role="status" className="mt-3 text-sm text-neutral-600">
+        <p role="status" className="mt-3 text-sm text-ink-soft">
           Đang tải...
         </p>
       ) : null}
       {load.status === "failed" ? (
         <div className="mt-3 text-sm">
-          <p role="alert" className="text-red-700">
+          <p role="alert" className="text-bad">
             Không tải được các phương thức đăng nhập.
           </p>
           <button type="button" onClick={reload} className="mt-2 underline font-semibold">
@@ -151,7 +151,7 @@ export function SignInMethods() {
             </div>
           </dl>
           {linked ? (
-            <p role="status" className="mt-4 text-sm border border-black rounded px-3 py-2 bg-neutral-50">
+            <p role="status" className="alert-info mt-4">
               Đã liên kết tài khoản Google.
             </p>
           ) : null}
@@ -169,7 +169,7 @@ export function SignInMethods() {
                   disabled={linking}
                 />
                 {error ? (
-                  <p role="alert" className="text-sm text-red-700">
+                  <p role="alert" className="text-sm text-bad">
                     {error}
                   </p>
                 ) : null}
@@ -177,7 +177,7 @@ export function SignInMethods() {
                   <button
                     type="submit"
                     disabled={linking}
-                    className="flex-1 py-2 px-4 bg-black text-white rounded text-sm font-semibold hover:bg-neutral-800 disabled:bg-neutral-500"
+                    className="btn-primary flex-1 py-2.5"
                   >
                     {linking ? "Đang chờ Google..." : "Tiếp tục với Google"}
                   </button>
@@ -190,7 +190,7 @@ export function SignInMethods() {
                       setFieldError(null);
                       setError(null);
                     }}
-                    className="py-2 px-4 border border-black rounded text-sm font-semibold hover:bg-neutral-100 disabled:bg-neutral-100"
+                    className="btn-secondary py-2.5"
                   >
                     Hủy
                   </button>
@@ -199,7 +199,7 @@ export function SignInMethods() {
             ) : (
               <>
                 {error ? (
-                  <p role="alert" className="mt-4 text-sm text-red-700">
+                  <p role="alert" className="mt-4 text-sm text-bad">
                     {error}
                   </p>
                 ) : null}
@@ -210,7 +210,7 @@ export function SignInMethods() {
                     setLinked(false);
                     setError(null);
                   }}
-                  className="mt-4 w-full py-2 px-4 border border-black rounded text-sm font-semibold hover:bg-neutral-100"
+                  className="btn-secondary mt-4 w-full"
                 >
                   Liên kết Google
                 </button>
