@@ -2,7 +2,7 @@ import asyncio
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 from test_lifecycle_api import api, post, state
 from test_worker_database import create, response
 from test_worker_rabbitmq import get_eventually, transport
@@ -43,6 +43,27 @@ def test_full_order_workflows_over_real_broker(
         ):
             publisher = OutboxPublisher(OutboxRepository(store["sessions"]), broker, settings)
 
+            async def publish_commands():
+                """Run one outbox batch; return how many commands it published.
+
+                Status events go out in the same batches (to notification.events).
+                """
+
+                async def published():
+                    async with store["sessions"]() as session:
+                        return await session.scalar(
+                            select(func.count())
+                            .select_from(OutboxMessage)
+                            .where(
+                                OutboxMessage.exchange_name == "commerce.commands",
+                                OutboxMessage.published_at.is_not(None),
+                            )
+                        )
+
+                before = await published()
+                await publisher.once()
+                return await published() - before
+
             async def take(queue_name, expected):
                 queue = await (await broker.ready_channel()).get_queue(queue_name)
                 delivery = await get_eventually(queue)
@@ -61,7 +82,7 @@ def test_full_order_workflows_over_real_broker(
                     await broker.publish(EXCHANGE, EVENTS[kind][0], event.envelope)
                 assert await consumer.once() == 2
 
-            assert await publisher.once() == 1
+            assert await publish_commands() == 1
             reserve = await take("inventory.commands", "ReserveStock")
             await reply(
                 reserve,
@@ -69,7 +90,7 @@ def test_full_order_workflows_over_real_broker(
                 reservationId=str(reservation_id),
                 items=reserve.payload["items"],
             )
-            assert await publisher.once() == 1
+            assert await publish_commands() == 1
             pay = await take(
                 "payment.commands", "InitializeCodPayment" if method == "COD" else "ProcessPayment"
             )
@@ -86,7 +107,7 @@ def test_full_order_workflows_over_real_broker(
                     code="SIMULATED_DECLINE",
                 )
                 assert (await state(store, order_id))[0].status == OrderStatus.CANCELLING
-                assert await publisher.once() == 1
+                assert await publish_commands() == 1
                 release = await take("inventory.commands", "ReleaseStock")
                 await reply(release, "StockReleased", reservationId=str(reservation_id))
                 assert (await state(store, order_id))[0].status == OrderStatus.CANCELLED
@@ -112,7 +133,7 @@ def test_full_order_workflows_over_real_broker(
                     customer=True,
                 )
                 assert cancelled.status_code == 202
-                assert await publisher.once() == 2
+                assert await publish_commands() == 2
                 release = await take("inventory.commands", "ReleaseStock")
                 money = await take(
                     "payment.commands", "CancelCodPayment" if method == "COD" else "RefundPayment"
@@ -139,7 +160,7 @@ def test_full_order_workflows_over_real_broker(
             assert (await post(client, order_id, "confirm")).status_code == 200
             assert (await post(client, order_id, "dispatch")).status_code == 202
             assert (await state(store, order_id))[0].status == OrderStatus.PREPARING
-            assert await publisher.once() == 1
+            assert await publish_commands() == 1
             commit = await take("inventory.commands", "CommitStock")
             await reply(commit, "StockCommitted", reservationId=str(reservation_id))
             assert (await state(store, order_id))[0].status == OrderStatus.SHIPPING
@@ -148,7 +169,7 @@ def test_full_order_workflows_over_real_broker(
             )
             assert completed.status_code == 202
             if method == "COD":
-                assert completed.json()["status"] == "SHIPPING" and await publisher.once() == 1
+                assert completed.json()["status"] == "SHIPPING" and await publish_commands() == 1
                 collection = await take("payment.commands", "RecordCodCollection")
                 await reply(
                     collection,
@@ -161,7 +182,7 @@ def test_full_order_workflows_over_real_broker(
                     collectedBy=collection.payload["collectedBy"],
                 )
             assert (await state(store, order_id))[0].status == OrderStatus.COMPLETED
-            assert await publisher.once() == 0
+            assert await publish_commands() == 0
             async with store["sessions"]() as session:
                 rows = list(await session.scalars(select(OutboxMessage)))
                 commands = [row for row in rows if row.exchange_name == "commerce.commands"]
