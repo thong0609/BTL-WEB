@@ -28,10 +28,15 @@ ACCOUNTS_FILE = OUTPUT / "seed-accounts.json"
 COMPOSE_FILE = ROOT / "infra/compose.local.yaml"
 PROJECT = "commerce-local"
 ADMIN_EMAIL = "admin.demo@example.com"
-ROLE_PREFIXES = ("identity", "catalog", "inventory", "order", "payment")
+ROLE_PREFIXES = ("identity", "catalog", "inventory", "order", "payment", "notification")
 # Generated values that are not tied to data in the volumes: an env file from an older
 # version gets them added instead of needing a reset.
-ADDABLE = {"OAUTH_COOKIE_SECRET"}
+ADDABLE = {
+    "OAUTH_COOKIE_SECRET",
+    # Roles of a service added later: bootstrap creates them with whatever is generated.
+    "NOTIFICATION_RUNTIME_PASSWORD",
+    "NOTIFICATION_MIGRATOR_PASSWORD",
+}
 # Filled in by the developer (Google Cloud console); empty means Google sign-in is off.
 GOOGLE_KEYS = ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET")
 GOOGLE_REDIRECT_URI = "http://localhost:3100/api/v1/auth/google/callback"
@@ -167,6 +172,7 @@ def summary() -> None:
     values = read_env()
     print("\nShop:      http://localhost:3100")
     print("Gateway:   http://localhost:3000")
+    print("Email:     http://localhost:8025 (Mailpit: every order email lands here)")
     print("RabbitMQ:  http://localhost:15673 (user commerce_local, password BROKER_PASSWORD)")
     print("Postgres:  127.0.0.1:55432 db commerce_local (user postgres, POSTGRES_PASSWORD)")
     print(f"ADMIN:     {values['SEED_ADMIN_EMAIL']}  (password: SEED_ADMIN_PASSWORD in {ENV_FILE})")

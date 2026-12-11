@@ -12,7 +12,9 @@ import pytest
 def isolated_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("APP_ENV", "test")
     for name in list(os.environ):
-        if name.upper().startswith(("ORDER_", "INVENTORY_", "PAYMENT_")):
+        if name.upper().startswith(
+            ("ORDER_", "INVENTORY_", "PAYMENT_", "NOTIFICATION_", "SMTP_", "MAIL_")
+        ):
             monkeypatch.delenv(name, raising=False)
     for name in (
         "DATABASE_URL",
@@ -131,7 +133,7 @@ def postgres_test(request):
         role_password = secrets.token_urlsafe(24) + "':\\probe"
         env = os.environ.copy()
         env.update(APP_ENV="test", TEST_ADMIN_DATABASE_URL=admin_url)
-        for prefix in ("IDENTITY", "CATALOG", "INVENTORY", "ORDER", "PAYMENT"):
+        for prefix in ("IDENTITY", "CATALOG", "INVENTORY", "ORDER", "PAYMENT", "NOTIFICATION"):
             for kind in ("RUNTIME", "MIGRATOR"):
                 env[f"{prefix}_{kind}_PASSWORD"] = role_password
         yield {

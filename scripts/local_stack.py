@@ -25,8 +25,9 @@ SERVICES = {
     "inventory-service": "commerce_inventory",
     "order-service": "commerce_order",
     "payment-service": "commerce_payment",
+    "notification-service": "commerce_notification",
 }
-MESSAGING = {"inventory-service", "order-service", "payment-service"}
+MESSAGING = {"inventory-service", "order-service", "payment-service", "notification-service"}
 
 
 class SetupError(ValueError):
@@ -48,6 +49,9 @@ def clean_test_env() -> dict[str, str]:
         "ORDER_",
         "INVENTORY_",
         "PAYMENT_",
+        "NOTIFICATION_",
+        "SMTP_",
+        "MAIL_",
     )
     names = {
         "SERVICE_NAME",
@@ -392,7 +396,10 @@ class LocalStack:
             ],
             env=self.test_env("order-service"),
         )
-        print("Test stack prepared: five baseline schemas/permissions and broker topology verified")
+        print(
+            f"Test stack prepared: {len(DATABASE_SPECS)} baseline schemas/permissions and broker "
+            "topology verified"
+        )
 
     def write_apps_env(self, *, offline: bool) -> None:
         if self.mode != "dev":

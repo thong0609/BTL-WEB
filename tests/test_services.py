@@ -12,6 +12,7 @@ SERVICES = [
     ("commerce_inventory", "inventory-service", 3003),
     ("commerce_order", "order-service", 3004),
     ("commerce_payment", "payment-service", 3005),
+    ("commerce_notification", "notification-service", 3006),
 ]
 
 

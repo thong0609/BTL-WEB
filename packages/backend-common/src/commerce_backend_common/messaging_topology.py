@@ -41,6 +41,7 @@ SERVICE_QUEUE = {
     "inventory-service": "inventory.commands",
     "payment-service": "payment.commands",
     "order-service": "order.events",
+    "notification-service": NOTIFICATION_QUEUE,
 }
 
 
@@ -72,6 +73,8 @@ async def declare_topology(channel: AbstractRobustChannel, service: str) -> None
     name = SERVICE_QUEUE[service]
     if service == "order-service":
         await _declare_queue(channel, dead, name, events, EVENT_ROUTES)
+        await _declare_queue(channel, dead, NOTIFICATION_QUEUE, events, ORDER_EVENT_ROUTES)
+    elif service == "notification-service":
         await _declare_queue(channel, dead, NOTIFICATION_QUEUE, events, ORDER_EVENT_ROUTES)
     else:
         await _declare_queue(channel, dead, name, commands, COMMAND_ROUTES[name])

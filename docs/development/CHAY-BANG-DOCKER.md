@@ -1,6 +1,6 @@
 # Chạy cả cửa hàng bằng Docker Desktop
 
-Cách này chạy toàn bộ hệ thống trên máy bằng Docker Desktop. Không cần Supabase và không cần credential của ai. Stack có PostgreSQL 16 riêng, RabbitMQ, 5 service, gateway, web, 3 worker và dữ liệu demo đã seed sẵn. Dùng khi muốn xem hoặc demo cửa hàng chạy đủ luồng, hoặc khi chưa có quyền vào Supabase dev.
+Cách này chạy toàn bộ hệ thống trên máy bằng Docker Desktop. Không cần Supabase và không cần credential của ai. Stack có PostgreSQL 16 riêng, RabbitMQ, 5 service API, gateway, web, 4 worker (Order, Inventory, Payment, Notification), Mailpit để bắt email và dữ liệu demo đã seed sẵn. Dùng khi muốn xem hoặc demo cửa hàng chạy đủ luồng, hoặc khi chưa có quyền vào Supabase dev.
 
 ## Cần có
 
@@ -14,6 +14,7 @@ Cách này chạy toàn bộ hệ thống trên máy bằng Docker Desktop. Khô
   | 3000 | Gateway |
   | 55432 | PostgreSQL |
   | 15673 | Trang quản trị RabbitMQ |
+  | 8025 | Mailpit: hộp thư xem email đơn hàng |
 
   Hãy dừng web/API đang chạy native hoặc `infra dev apps-up` trước, vì chúng dùng chung port 3000 và 3100.
 
@@ -27,7 +28,7 @@ Lần đầu mất vài phút để build image. Lệnh làm lần lượt:
 
 1. Sinh `infra/.local/local.env` nếu chưa có. File chứa mật khẩu PostgreSQL/RabbitMQ, mật khẩu từng role, token giữa các service, khóa JWT và tài khoản ADMIN. File này bị Git bỏ qua; không gửi ai và không commit.
 2. Build image và khởi động PostgreSQL, RabbitMQ.
-3. Container `db-setup` tạo role/schema (`database.py bootstrap --target local`), chạy migration của 5 service và khai báo queue RabbitMQ. Chạy lại vẫn an toàn.
+3. Container `db-setup` tạo role/schema (`database.py bootstrap --target local`), chạy migration của 6 schema (5 service API và Notification) và khai báo queue RabbitMQ. Chạy lại vẫn an toàn.
 4. Khởi động các service, gateway, web và 3 worker, rồi đợi tất cả healthy.
 5. Container `seed` tạo tài khoản ADMIN và nạp dữ liệu demo qua API của các service, giống `scripts/seed_demo.py`:
    - 6 danh mục;
@@ -43,6 +44,7 @@ Cuối cùng lệnh in địa chỉ và nơi lấy mật khẩu:
 | ADMIN | `admin.demo@example.com`, mật khẩu là `SEED_ADMIN_PASSWORD` trong `infra/.local/local.env` |
 | Khách hàng demo | `*.demo@example.com`, mật khẩu trong `infra/.local/local/seed-accounts.json` |
 | RabbitMQ | http://localhost:15673, user `commerce_local`, mật khẩu `BROKER_PASSWORD` |
+| Email đơn hàng | http://localhost:8025 (Mailpit). Mỗi lần đơn đổi sang chờ xác nhận, đã xác nhận, đang giao, đã giao, đã hủy hoặc bị từ chối, `notification-worker` gửi một email tiếng Việt tới email tài khoản khách; Mailpit giữ lại để xem, không gửi ra Internet |
 | PostgreSQL | `127.0.0.1:55432`, database `commerce_local`, user `postgres`, mật khẩu `POSTGRES_PASSWORD`. Bắt buộc SSL (`sslmode=require`) |
 
 ## Các lệnh khác

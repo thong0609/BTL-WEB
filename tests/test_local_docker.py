@@ -136,8 +136,20 @@ def test_compose_wires_matching_service_tokens(tmp_path):
     assert env["identity-service"]["JWT_PRIVATE_KEY_PEM"] == values["JWT_PRIVATE_KEY_PEM"]
     assert env["identity-service"]["OAUTH_COOKIE_SECRET"] == values["OAUTH_COOKIE_SECRET"]
     assert env["identity-service"]["GOOGLE_REDIRECT_URI"] == local_docker.GOOGLE_REDIRECT_URI
-    for service in ("inventory-service", "order-service", "payment-service", "order-worker"):
+    for service in (
+        "inventory-service",
+        "order-service",
+        "payment-service",
+        "order-worker",
+        "notification-worker",
+    ):
         assert env[service]["BROKER_ENABLED"] == "true"
+    assert env["notification-worker"]["SMTP_HOST"] == "mailpit"
+    assert values["NOTIFICATION_RUNTIME_PASSWORD"] in env["notification-worker"]["DATABASE_URL"]
+    assert (
+        env["db-setup"]["NOTIFICATION_MIGRATOR_PASSWORD"]
+        == values["NOTIFICATION_MIGRATOR_PASSWORD"]
+    )
     assert env["catalog-service"]["BROKER_ENABLED"] == "false"
     for name, svc in compose["services"].items():
         for port in svc.get("ports", []):

@@ -40,7 +40,7 @@ def test_bootstrap_batches_revokes_and_rejects_concurrent_runs(postgres_test):
         def record_groups(conn, cursor, statement, parameters, context, executemany):
             if statement.startswith("REVOKE ALL ON") and " FROM " in statement:
                 grantees = statement.split(" FROM ", 1)[1].split(", ")
-                if len(grantees) == 12:
+                if len(grantees) == 15:
                     grouped.append(statement)
 
         passwords = {
@@ -52,8 +52,8 @@ def test_bootstrap_batches_revokes_and_rejects_concurrent_runs(postgres_test):
             messages = []
             async with engine.begin() as connection:
                 await bootstrap(connection, passwords, progress=messages.append)
-            assert len(grouped) == 15
-            assert len([m for m in messages if m.startswith("Preparing schema")]) == 5
+            assert len(grouped) == 18
+            assert len([m for m in messages if m.startswith("Preparing schema")]) == 6
             assert "committing transaction" in messages[-1]
             assert postgres_test["password"] not in " ".join(messages)
             async with engine.begin() as blocker:
