@@ -63,6 +63,7 @@ Caller Catalog đang theo [OpenAPI internal dự thảo](catalog-internal.openap
 | GET | `/auth/google/callback` | Identity, public, Google gọi qua trình duyệt | Trang HTML (popup) hoặc 302 (redirect); xem mục 5A |
 | POST | `/auth/google/link/begin` | Identity, đã login, Origin/Referer | 204 + cookie `googleLinkTicket` |
 | GET | `/products`, `/products/{id}`, `/categories` | Catalog public | Chỉ dữ liệu bán công khai |
+| GET | `/products/suggest?q=` | Catalog public | Tối đa 8 sản phẩm ACTIVE cho gợi ý khi gõ; không kèm tồn kho |
 | POST | `/orders/quote` | Order CUSTOMER | Quote không giữ hàng |
 | POST | `/orders` | Order CUSTOMER | 202 + orderId |
 | GET | `/orders`, `/orders/{id}` | Order chủ đơn | Kể cả PROCESSING/REJECTED |
@@ -79,6 +80,8 @@ Caller Catalog đang theo [OpenAPI internal dự thảo](catalog-internal.openap
 | POST | `/admin/orders/{id}/exceptions` | Order ADMIN | Note và cờ cần xử lý |
 | GET | `/admin/overview` | Gateway ADMIN | Tổng hợp đếm đơn và sắp hết hàng, có generatedAt |
 | GET/PUT | `/admin/demo/payment-scenario` | Payment ADMIN, chỉ môi trường demo | Cấu hình kịch bản mới, không sửa kết quả cũ |
+
+Tìm kiếm sản phẩm (`q` của `/products`, `/admin/products` và `/products/suggest`): mọi từ phải có trong tên hoặc SKU, không phân biệt hoa thường và dấu tiếng Việt ("ban phim" ra "Bàn phím", "den" ra "Đèn"). Nếu không có kết quả nào và `q` dài từ 4 ký tự, Catalog tìm các tên gần giống để chịu lỗi gõ ("keycron" ra "Keychron"); SKU luôn phải khớp đúng. Có `q` mà không gửi `sort` thì xếp theo `RELEVANCE`: tên bắt đầu bằng cụm tìm kiếm, rồi một từ bắt đầu bằng cụm đó, rồi phần còn lại. Cần extension `unaccent` và `pg_trgm`, do bootstrap database cài (`scripts/database.py bootstrap`), trước migration `0003_product_search`.
 
 Upload đề xuất JPEG/PNG/WebP tối đa 5 MiB/file, tối đa 5 ảnh/sản phẩm; kiểm tra magic bytes, decode hợp lệ, không chỉ tin Content-Type. Sắp ảnh bằng danh sách imageId trên PATCH sản phẩm trong transaction metadata, không nhận đường dẫn file tùy ý.
 

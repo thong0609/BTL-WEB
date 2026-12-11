@@ -64,6 +64,11 @@ async def list_products(request: Request) -> Response:
     return await forward(request, "/api/v1/products")
 
 
+@router.get("/api/v1/products/suggest")
+async def suggest_products(request: Request) -> Response:
+    return await forward(request, "/api/v1/products/suggest")
+
+
 @router.get("/api/v1/products/{id}")
 async def get_product(id: UUID, request: Request) -> Response:
     return await forward(request, f"/api/v1/products/{id}")

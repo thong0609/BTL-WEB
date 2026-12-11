@@ -8,6 +8,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Computed,
     DateTime,
     ForeignKey,
     Index,
@@ -60,6 +61,12 @@ class Product(CreatedAtMixin, UpdatedAtMixin, Base):
         CheckConstraint("status IN ('DRAFT', 'ACTIVE', 'DISCONTINUED')", name="status_valid"),
         Index("ix_products_category_id_status", "category_id", "status"),
         Index("ix_products_status_price_amount", "status", "price_amount"),
+        Index(
+            "ix_products_search_text_trgm",
+            "search_text",
+            postgresql_using="gin",
+            postgresql_ops={"search_text": "gin_trgm_ops"},
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
@@ -78,6 +85,12 @@ class Product(CreatedAtMixin, UpdatedAtMixin, Base):
     currency: Mapped[str] = mapped_column(String(3), server_default=text("'VND'"))
     status: Mapped[str] = mapped_column(String(20), server_default=text("'DRAFT'"))
     version: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    # Lowercase, accent-free name and SKU kept by PostgreSQL (migration 0003_product_search).
+    search_text: Mapped[str | None] = mapped_column(
+        Text,
+        Computed(f"{SPEC.schema}.search_normalize(name || ' ' || sku)", persisted=True),
+        deferred=True,
+    )
 
     category: Mapped["Category"] = relationship("Category", back_populates="products")
     images: Mapped[list["ProductImage"]] = relationship(

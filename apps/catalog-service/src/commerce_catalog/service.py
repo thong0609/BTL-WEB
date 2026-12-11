@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Literal, cast
 from uuid import UUID, uuid4
 
-from sqlalchemy import ColumnElement, Select, func, or_, select, text
+from sqlalchemy import ColumnElement, Select, Text, and_, case, func, literal, select, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -31,6 +31,7 @@ from commerce_catalog.schemas import (
     ProductOut,
     ProductPatch,
     ProductStatus,
+    ProductSuggestion,
     SortOrder,
 )
 
@@ -373,6 +374,58 @@ def parse_price_query(
     return min_p, max_p
 
 
+SEARCH_MAX_TERMS = 8
+# Typo tolerance (word_similarity) only from this many characters: shorter
+# queries match too many unrelated names.
+FUZZY_MIN_LENGTH = 4
+FUZZY_THRESHOLD = 0.5
+SUGGEST_LIMIT = 8
+
+
+def _like_escape(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _normalized(value: str) -> ColumnElement[str]:
+    """Same lowercase, accent-free form PostgreSQL stores in products.search_text."""
+    return func.commerce_catalog.search_normalize(value, type_=Text)
+
+
+def _fuzzy_allowed(q: str | None) -> bool:
+    return bool(q) and len(" ".join(str(q).split())) >= FUZZY_MIN_LENGTH
+
+
+def _search(q: str, fuzzy: bool) -> tuple[ColumnElement[bool], list[ColumnElement[object]]]:
+    """Return (match predicate, ORDER BY terms ranking the best matches first).
+
+    Exact mode: every word appears in the name or SKU, ignoring case and Vietnamese
+    accents ("ban phim" finds "Bàn phím"); the trigram index serves it.
+    Fuzzy mode, the fallback when exact finds nothing: names close to the query
+    ("ban phm", "keycron"). It scans rows, which is fine for a shop-sized catalog.
+    """
+    words = q.split()[:SEARCH_MAX_TERMS]
+    phrase = " ".join(words)
+    pattern = _normalized(_like_escape(phrase))
+    all_words = and_(
+        *(
+            Product.search_text.like(literal("%") + _normalized(_like_escape(w)) + "%", escape="\\")
+            for w in words
+        )
+    )
+    # Names only: SKUs share prefixes ("KB-001", "KB-002"), so they must match exactly.
+    similarity = func.commerce_catalog.search_similarity(
+        _normalized(phrase), func.commerce_catalog.search_normalize(Product.name, type_=Text)
+    )
+    match = similarity >= FUZZY_THRESHOLD if fuzzy else all_words
+    rank = case(
+        (Product.search_text.like(pattern + "%", escape="\\"), 0),
+        (Product.search_text.like(literal("% ") + pattern + "%", escape="\\"), 1),
+        (all_words, 2),
+        else_=3,
+    )
+    return match, [rank, similarity.desc()]
+
+
 def _build_product_query(
     *,
     admin: bool,
@@ -384,6 +437,7 @@ def _build_product_query(
     sort: SortOrder | None,
     page: int,
     page_size: int,
+    fuzzy: bool = False,
 ) -> tuple[Select[Product], list[ColumnElement[bool]]]:
     predicates: list[ColumnElement[bool]] = []
     if not admin:
@@ -396,15 +450,17 @@ def _build_product_query(
         predicates.append(Product.price_amount >= min_price)
     if max_price is not None:
         predicates.append(Product.price_amount <= max_price)
+    relevance: list[ColumnElement[object]] = []
     if q and q.strip():
-        escaped = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        term = f"%{escaped}%"
-        predicates.append(
-            or_(Product.name.ilike(term, escape="\\"), Product.sku.ilike(term, escape="\\"))
-        )
+        match, relevance = _search(q, fuzzy)
+        predicates.append(match)
+    if sort is None and relevance:
+        sort = "RELEVANCE"
 
     base = select(Product).where(*predicates)
-    if sort == "PRICE_ASC":
+    if sort == "RELEVANCE" and relevance:
+        query = base.order_by(*relevance, Product.created_at.desc(), Product.id.desc())
+    elif sort == "PRICE_ASC":
         query = base.order_by(Product.price_amount.asc(), Product.id.asc())
     elif sort == "PRICE_DESC":
         query = base.order_by(Product.price_amount.desc(), Product.id.desc())
@@ -412,6 +468,47 @@ def _build_product_query(
         query = base.order_by(Product.created_at.desc(), Product.id.desc())
 
     return query.offset((page - 1) * page_size).limit(page_size), predicates
+
+
+async def suggest_products(session: AsyncSession, q: str) -> list[ProductSuggestion]:
+    """Few ACTIVE products for search-as-you-type: no count and no stock lookup."""
+    if not q.strip():
+        return []
+
+    def query(fuzzy: bool) -> Select[Product]:
+        built, _ = _build_product_query(
+            admin=False,
+            q=q,
+            category_id=None,
+            min_price=None,
+            max_price=None,
+            status=None,
+            sort="RELEVANCE",
+            page=1,
+            page_size=SUGGEST_LIMIT,
+            fuzzy=fuzzy,
+        )
+        return built.options(selectinload(Product.images))
+
+    async with session.begin():
+        await session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
+        rows = (await session.scalars(query(fuzzy=False))).all()
+        if not rows and _fuzzy_allowed(q):
+            rows = (await session.scalars(query(fuzzy=True))).all()
+    suggestions = []
+    for product in rows:
+        first = min(product.images, key=lambda img: img.sort_order, default=None)
+        suggestions.append(
+            ProductSuggestion(
+                id=product.id,
+                slug=product.slug,
+                name=product.name,
+                price_amount=product.price_amount,
+                currency="VND",
+                image_url=image_url(first.storage_key) if first else None,
+            )
+        )
+    return suggestions
 
 
 async def list_products(
@@ -427,20 +524,30 @@ async def list_products(
     page: int,
     page_size: int,
 ) -> Page[ProductOut]:
-    query, predicates = _build_product_query(
-        admin=admin,
-        q=q,
-        category_id=category_id,
-        min_price=min_price,
-        max_price=max_price,
-        status=status,
-        sort=sort,
-        page=page,
-        page_size=page_size,
-    )
+    def build(fuzzy: bool) -> tuple[Select[Product], list[ColumnElement[bool]]]:
+        return _build_product_query(
+            admin=admin,
+            q=q,
+            category_id=category_id,
+            min_price=min_price,
+            max_price=max_price,
+            status=status,
+            sort=sort,
+            page=page,
+            page_size=page_size,
+            fuzzy=fuzzy,
+        )
+
+    def count(predicates: list[ColumnElement[bool]]) -> Select[int]:
+        return select(func.count()).select_from(Product).where(*predicates)
+
+    query, predicates = build(fuzzy=False)
     async with session.begin():
         await session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
-        total = await session.scalar(select(func.count()).select_from(Product).where(*predicates))
+        total = await session.scalar(count(predicates))
+        if not total and _fuzzy_allowed(q):
+            query, predicates = build(fuzzy=True)
+            total = await session.scalar(count(predicates))
         rows = (await session.scalars(query.options(selectinload(Product.images)))).all()
         return Page[ProductOut](
             items=[product_view(p) for p in rows],

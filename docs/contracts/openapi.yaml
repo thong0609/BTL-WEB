@@ -377,6 +377,7 @@
           "name": "q"
           "in": "query"
           "required": false
+          "description": "Every word must appear in the name or SKU, ignoring case and Vietnamese accents. With no such match, queries of 4+ characters fall back to names close to the query (typos)."
           "schema":
             "type": "string"
             "maxLength": 200
@@ -409,7 +410,9 @@
           "required": false
           "schema":
             "type": "string"
+            "description": "Default: RELEVANCE when q is given, otherwise NEWEST"
             "enum":
+              - "RELEVANCE"
               - "NEWEST"
               - "PRICE_ASC"
               - "PRICE_DESC"
@@ -430,6 +433,33 @@
           "$ref": "#/components/responses/NotFound"
         "409":
           "$ref": "#/components/responses/Conflict"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
+  "/products/suggest":
+    "get":
+      "operationId": "get_products_suggest"
+      "tags":
+        - "products"
+      "summary": "Up to 8 ACTIVE products for search-as-you-type, best match first; same matching as q on /products, without availability"
+      "security": []
+      "parameters":
+        -
+          "name": "q"
+          "in": "query"
+          "required": false
+          "description": "Blank or missing returns no items"
+          "schema":
+            "type": "string"
+            "maxLength": 200
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/SuggestionList"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
         "503":
           "$ref": "#/components/responses/Unavailable"
   "/products/{id}":
@@ -800,6 +830,7 @@
           "name": "q"
           "in": "query"
           "required": false
+          "description": "Every word must appear in the name or SKU, ignoring case and Vietnamese accents. With no such match, queries of 4+ characters fall back to names close to the query (typos)."
           "schema":
             "type": "string"
             "maxLength": 200
@@ -832,7 +863,9 @@
           "required": false
           "schema":
             "type": "string"
+            "description": "Default: RELEVANCE when q is given, otherwise NEWEST"
             "enum":
+              - "RELEVANCE"
               - "NEWEST"
               - "PRICE_ASC"
               - "PRICE_DESC"
@@ -2023,6 +2056,46 @@
       "required": []
       "additionalProperties": false
       "minProperties": 1
+    "SuggestionList":
+      "type": "object"
+      "required":
+        - "items"
+      "properties":
+        "items":
+          "type": "array"
+          "maxItems": 8
+          "items":
+            "$ref": "#/components/schemas/ProductSuggestion"
+    "ProductSuggestion":
+      "type": "object"
+      "required":
+        - "id"
+        - "slug"
+        - "name"
+        - "priceAmount"
+        - "currency"
+        - "imageUrl"
+      "properties":
+        "id":
+          "type": "string"
+          "format": "uuid"
+        "slug":
+          "type": "string"
+        "name":
+          "type": "string"
+        "priceAmount":
+          "type": "string"
+          "pattern": "^[0-9]+$"
+          "example": "430000"
+        "currency":
+          "type": "string"
+          "enum":
+            - "VND"
+        "imageUrl":
+          "type":
+            - "string"
+            - "null"
+          "description": "First image, or null"
     "Product":
       "type": "object"
       "properties":

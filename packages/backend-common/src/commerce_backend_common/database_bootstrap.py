@@ -21,6 +21,13 @@ def password_literal(value: str) -> str:
     return "'" + value.replace("'", "''") + "'"
 
 
+# Extensions a service schema relies on. Service roles are not superusers, so the
+# administrative bootstrap installs them and lets those roles use their schema.
+SCHEMA_EXTENSIONS: dict[str, tuple[str, ...]] = {
+    "commerce_catalog": ("unaccent", "pg_trgm"),
+}
+
+
 class BootstrapBusyError(RuntimeError):
     """Another instance of this bootstrap already owns the transaction lock."""
 
@@ -42,6 +49,9 @@ async def bootstrap(
     admin_q = identifier(admin)
     db_name = str(await connection.scalar(text("SELECT current_database()")))
     db_q = identifier(db_name)
+    for extension in sorted({e for names in SCHEMA_EXTENSIONS.values() for e in names}):
+        # Managed PostgreSQL may already have it in another schema (Supabase: extensions).
+        await connection.execute(text(f"CREATE EXTENSION IF NOT EXISTS {identifier(extension)}"))
     for index, spec in enumerate(DATABASE_SPECS, start=1):
         if progress:
             progress(f"Preparing schema {index}/{len(DATABASE_SPECS)}: {spec.schema}")
@@ -125,6 +135,20 @@ async def bootstrap(
                 )
         await connection.execute(text(f"GRANT CONNECT ON DATABASE {db_q} TO {runtime}, {migrator}"))
         await connection.execute(text(f"GRANT USAGE ON SCHEMA {schema} TO {runtime}"))
+        for extension in SCHEMA_EXTENSIONS.get(spec.schema, ()):
+            extension_schema = await connection.scalar(
+                text(
+                    "SELECT n.nspname FROM pg_extension e "
+                    "JOIN pg_namespace n ON n.oid=e.extnamespace WHERE e.extname=:name"
+                ),
+                {"name": extension},
+            )
+            await connection.execute(
+                text(
+                    f"GRANT USAGE ON SCHEMA {identifier(str(extension_schema))} "
+                    f"TO {owner}, {runtime}"
+                )
+            )
         await connection.execute(
             text(f"REVOKE ALL ON ALL TABLES IN SCHEMA {schema} FROM {runtime}")
         )

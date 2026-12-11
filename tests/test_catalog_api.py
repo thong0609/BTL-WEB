@@ -768,6 +768,23 @@ def test_full_catalog_lifecycle_and_edge_cases(
             ]
         )
 
+    suggest_queries: list[str] = []
+
+    async def fake_suggest_products(_s: Any, q: str) -> list[service.ProductSuggestion]:
+        suggest_queries.append(q)
+        return [
+            service.ProductSuggestion(
+                id=p.id,
+                slug=p.slug,
+                name=p.name,
+                price_amount=p.price_amount,
+                currency="VND",
+                image_url=None,
+            )
+            for p in prods.values()
+            if p.status == "ACTIVE"
+        ]
+
     @asynccontextmanager
     async def dummy_session(_request: Any) -> AsyncIterator[Any]:
         yield None
@@ -780,6 +797,7 @@ def test_full_catalog_lifecycle_and_edge_cases(
     monkeypatch.setattr(service, "create_product", fake_create_product)
     monkeypatch.setattr(service, "get_product", fake_get_product)
     monkeypatch.setattr(service, "list_products", fake_list_products)
+    monkeypatch.setattr(service, "suggest_products", fake_suggest_products)
     monkeypatch.setattr(service, "patch_product", fake_patch_product)
     monkeypatch.setattr(service, "upload_image", fake_upload_image)
     monkeypatch.setattr(service, "delete_image", fake_delete_image)
@@ -930,6 +948,15 @@ def test_full_catalog_lifecycle_and_edge_cases(
         assert pub_prods["items"][0]["id"] == active_id
         assert gw.get(f"/api/v1/products/{active_id}").status_code == 200
         assert gw.get(f"/api/v1/products/{draft_id}").status_code == 404
+
+        # Suggestions go through the gateway and are not mistaken for a product id
+        suggested = gw.get("/api/v1/products/suggest", params={"q": "màn hình"})
+        assert suggested.status_code == 200
+        assert [item["id"] for item in suggested.json()["items"]] == [active_id]
+        assert suggest_queries == ["màn hình"]
+        assert gw.get("/api/v1/products/suggest", params={"q": "  "}).json() == {"items": []}
+        assert suggest_queries == ["màn hình"]
+        assert gw.get("/api/v1/products/suggest", params={"q": "x" * 201}).status_code == 400
 
         # Invalid minPrice > maxPrice -> 400
         assert gw.get("/api/v1/products?minPrice=5000000&maxPrice=1000000").status_code == 400
@@ -1197,3 +1224,111 @@ def test_catalog_postgres_crud_and_concurrency(
         )
         assert patched.status_code == 200
         assert [img["id"] for img in patched.json()["images"]] == [i2["id"], i1["id"]]
+
+
+@pytest.mark.integration
+def test_catalog_postgres_accent_insensitive_search(
+    catalog_database: dict[str, Any], tmp_path: Path
+) -> None:
+    settings = Settings(
+        _env_file=None,
+        database_enabled=True,
+        db_ssl_mode="disable",
+        database_url=SecretStr(catalog_database["runtime_url"]),
+        catalog_storage_dir=tmp_path,
+        catalog_service_token=SecretStr("catalog-internal-secret"),
+    )
+    app = create_app(settings, transport=httpx.MockTransport(IdentityMock()))
+    tag = uuid4().hex[:6]
+    with TestClient(app) as client:
+        cat_id = client.post(
+            "/api/v1/admin/categories",
+            json={"name": "Tìm kiếm", "slug": f"tim-kiem-{tag}"},
+            headers=HEADERS_ADMIN,
+        ).json()["id"]
+
+        def create(name: str, sku: str, price: int, status: str = "ACTIVE") -> dict[str, Any]:
+            response = client.post(
+                "/api/v1/admin/products",
+                json={
+                    "sku": f"{sku}-{tag}",
+                    "slug": f"p-{uuid4().hex[:10]}",
+                    "name": name,
+                    "categoryId": cat_id,
+                    "priceAmount": str(price),
+                    "currency": "VND",
+                    "status": status,
+                },
+                headers=HEADERS_ADMIN,
+            )
+            assert response.status_code == 201, response.text
+            return response.json()
+
+        keyboard = create("Bàn phím cơ Keychron K8", "KB-K8", 2_500_000)
+        # Created later, so "newest first" would list it before the keyboard.
+        wrist_rest = create("Bộ kê tay bàn phím gỗ", "WR", 300_000)
+        mouse = create("Chuột không dây Logitech", "MS", 900_000)
+        lamp = create("Đèn màn hình BenQ", "LMP", 1_500_000)
+        draft = create("Bàn phím nháp", "KB-DRAFT", 100_000, status="DRAFT")
+        stand = create("Giá đỡ 100% nhôm", "STAND_01", 700_000)
+        # Close enough to "chuot" for the typo fallback, which exact matches switch off.
+        headset = create("Tai nghe chụp tai", "HS", 1_200_000)
+
+        def names(q: str, **params: str) -> list[str]:
+            response = client.get(
+                "/api/v1/products", params={"q": q, "categoryId": cat_id, **params}
+            )
+            assert response.status_code == 200, response.text
+            return [item["name"] for item in response.json()["items"]]
+
+        expected = [keyboard["name"], wrist_rest["name"]]
+        assert names("ban phim") == expected
+        assert names("  BÀN   PHÍM ") == expected
+        assert names("Bàn phím") == expected  # decomposed (NFD) input
+        assert set(names("phim ban")) == set(expected)
+        assert names("den") == [lamp["name"]]
+        assert names("chuot") == [mouse["name"]]
+        assert headset["name"] not in names("chuot")
+        # No exact match: fall back to names close to the query.
+        assert names("keycron") == [keyboard["name"]]
+        assert keyboard["name"] in names("ban phm")
+        assert names("chuot ko day") == [mouse["name"]]
+        assert names("xyz123") == []
+        assert names(mouse["sku"].lower()) == [mouse["name"]]
+        # LIKE wildcards are literal characters.
+        assert names("100%") == [stand["name"]]
+        assert names("_") == [stand["name"]]
+        assert names("ban phim", sort="PRICE_ASC") == [wrist_rest["name"], keyboard["name"]]
+        assert names("ban phim", sort="NEWEST") == [wrist_rest["name"], keyboard["name"]]
+
+        admin = client.get(
+            "/api/v1/admin/products",
+            params={"q": "ban phim", "categoryId": cat_id},
+            headers=HEADERS_ADMIN,
+        ).json()["items"]
+        assert {item["name"] for item in admin} == {*expected, draft["name"]}
+
+        renamed = client.patch(
+            f"/api/v1/admin/products/{mouse['id']}",
+            json={"expectedVersion": mouse["version"], "name": "Chuột gaming"},
+            headers=HEADERS_ADMIN,
+        )
+        assert renamed.status_code == 200
+        assert names("chuot gaming") == ["Chuột gaming"]
+
+        suggest = client.get("/api/v1/products/suggest", params={"q": "ban phim"})
+        assert suggest.status_code == 200
+        items = suggest.json()["items"]
+        assert [item["name"] for item in items] == expected
+        assert items[0] == {
+            "id": keyboard["id"],
+            "slug": keyboard["slug"],
+            "name": keyboard["name"],
+            "priceAmount": "2500000",
+            "currency": "VND",
+            "imageUrl": None,
+        }
+        fuzzy = client.get("/api/v1/products/suggest", params={"q": "keycron"}).json()["items"]
+        assert [item["name"] for item in fuzzy] == [keyboard["name"]]
+        assert client.get("/api/v1/products/suggest", params={"q": " "}).json() == {"items": []}
+        assert client.get("/api/v1/products/suggest").json() == {"items": []}
