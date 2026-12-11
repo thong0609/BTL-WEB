@@ -42,6 +42,7 @@ Xem [triển khai và kiểm thử INV-01](../development/INV-01.md).
 - **Người đề xuất:** Identity
 - **Người duyệt:** Chưa có
 - **Trạng thái:** PROPOSED
+- **Ghi chú hiện thực (11/12/2026):** đã hiện thực ở PR #36 (`apps/api-gateway/src/commerce_gateway/identity.py`) và PR #45 (client của Gateway không dùng chung cookie jar). Trạng thái vẫn PROPOSED: chưa có người duyệt.
 
 #### Bối cảnh và vấn đề
 
@@ -190,7 +191,9 @@ Phải kiểm tra nguồn gốc request theo thứ tự:
 2. Nếu thiếu `Origin`, sử dụng `Referer`.
 3. Đối chiếu với danh sách origin đáng tin cậy.
 
-Danh sách endpoint chính xác sẽ được chốt trong quá trình thiết kế API.
+Danh sách origin đáng tin cậy lấy từ biến cấu hình `AUTH_TRUSTED_ORIGINS` (phân tách dấu phẩy, dạng `scheme://host[:port]`, xem IDN-18). Để trống thì ba endpoint từ chối mọi request; giá trị sai thì Identity không khởi động. `Origin` có mặt nhưng không dùng được (kể cả `null`) không được thay bằng `Referer`; nhiều header `Origin` hoặc `Referer`, hoặc thiếu cả hai, trả 403 `FORBIDDEN`.
+
+Danh sách đã hiện thực gồm đúng ba endpoint trên (`apps/identity-service/src/commerce_identity/api.py:121`, `api.py:144`, `google_api.py:287`), mỗi endpoint có dependency kiểm origin chạy trước khi đọc cookie hoặc chạm database. `POST /auth/register` và `POST /auth/login` không kiểm origin vì không dùng cookie.
 
 Hai endpoint điều hướng `GET /auth/google/start` và `GET /auth/google/callback` không thuộc danh sách này.
 
@@ -202,9 +205,7 @@ Trong MVP, chưa cần triển khai CSRF token riêng.
 
 #### Hệ quả / công việc phát sinh
 
-- Gateway phải chuyển tiếp `Origin` và `Referer` theo DEC-15.
-- Cần cấu hình danh sách origin đáng tin cậy.
-- Tên biến cấu hình hiện chưa được chốt.
+- Cần đặt `AUTH_TRUSTED_ORIGINS` ở mọi môi trường chạy Identity (ví dụ `http://localhost:3100`); nếu không thì ba endpoint luôn trả 403.
 
 #### Tài liệu, contract và test cần đổi
 
@@ -336,17 +337,56 @@ Tránh tạo ra endpoint có thể bị lạm dụng để cấp quyền ADMIN t
 
 Người kiểm thử các service khác cần biết cách tạo và sử dụng tài khoản ADMIN.
 
-Các nội dung chưa chốt:
-- Cách nhập mật khẩu.
-- Tính idempotent của lệnh CLI.
-- Vị trí đặt lệnh trong source code.
-- Cách hướng dẫn người kiểm thử sử dụng.
+Đã hiện thực trong Identity (chi tiết ở IDN-20):
+- Lệnh: `python -m commerce_identity create-admin --email EMAIL --full-name NAME` (`apps/identity-service/src/commerce_identity/admin_cli.py`, đăng ký ở `__main__.py:29-32`). Chạy không kèm lệnh vẫn là chạy service.
+- Cách nhập mật khẩu: prompt ẩn hai lần ở terminal thật; không nhận qua tham số, biến môi trường hay pipe; từ chối khi stdin không phải TTY (`admin_cli.py:63-67`, `:81-84`).
+- Không idempotent theo nghĩa "chạy lại cho cùng email": email đã có tài khoản, kể cả CUSTOMER, bị từ chối và không bị nâng quyền (`admin_cli.py:92-94`, `auth_service.py:153-157`). Không chặn tạo ADMIN thứ hai (`admin_cli.py:9`).
+- Vị trí trong source: `admin_cli.py` và hàm `create_admin_user` trong `auth_service.py:132`, tách khỏi `register_user` để không đường HTTP nào nêu được `role`.
+- Hướng dẫn người kiểm thử: `docs/development/HUONG-DAN-CHAY-DU-AN.md:267-273`.
 
 #### Tài liệu, contract và test cần đổi
 
 - Các tài liệu `HUONG-DAN-*.md`.
 - `DAC-TA-NGHIEP-VU.md`: xác nhận quy định ADMIN được cấp sẵn.
 - Test CLI.
+---
+
+### DEC-20 — Giới hạn tần suất của Identity: 429 `RATE_LIMITED` và `Retry-After` qua Gateway
+
+- **Ngày:** 11/12/2026
+- **Người đề xuất:** Identity
+- **Người duyệt:** Chưa có
+- **Trạng thái:** PROPOSED
+
+#### Bối cảnh và vấn đề
+
+`POST /auth/login`, `POST /auth/register` và `POST /auth/google/link/begin` hiện không giới hạn số lần gọi, nên cho phép đoán mật khẩu. Identity dự định thêm giới hạn tần suất (thiết kế trong IDN-24, **chưa triển khai**: chưa có mã rate limit trong Identity). Phần nhìn thấy từ ngoài Identity gồm mã lỗi, header và cách Gateway và các service gọi `GET /users/me` xử lý 429, nên ghi ở đây.
+
+Contract đã được merge ở PR #31 dạng đề xuất, chưa triển khai: `docs/contracts/HTTP-API.md` mục 5 (dòng RATE_LIMITED) và mục 5B (đoạn "Giới hạn tần suất"), `docs/contracts/openapi.yaml` (ba endpoint).
+
+#### Quyết định
+
+- Chỉ ba endpoint trên có thể trả 429. `GET /users/me` và `GET /users/me/identities` không bao giờ trả 429. `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/google/start`, `GET /auth/google/callback` không có 429 ở giai đoạn đầu; thêm sau này là thay đổi contract riêng.
+- Response 429 theo Error envelope: `code` = `RATE_LIMITED`, `message` = `Too many requests`, `details.retryAfterSeconds` (số nguyên >= 1). Kèm header `Retry-After` (số nguyên giây) và `Cache-Control: no-store`.
+- `POST /auth/login` chỉ tính các lần trả 401 `AUTH_INVALID`; 403 `FORBIDDEN` không được tính. Giới hạn áp cho mọi email như nhau, kể cả email chưa đăng ký, nên 429 không cho biết email có tồn tại hay không.
+- Gateway chuyển tiếp `Retry-After`, nhận status 429 và giữ `code`, `message`, `details` của lỗi JSON. Kênh đáng tin cậy là `details.retryAfterSeconds` trong body; client không được chỉ dựa vào header.
+- Ngưỡng, cửa sổ thời gian và cách đếm là cấu hình service-local của Identity (IDN-24), không thuộc contract.
+
+#### Lý do và phương án đã cân nhắc
+
+`/users/me` được Inventory, Catalog, Payment và Order gọi ở mỗi request có Bearer từ cùng một địa chỉ. Order coi mọi mã khác 200 và 401 là 503 `AUTH_UNAVAILABLE` (`apps/order-service/src/commerce_order/clients/identity.py:49-51`), nên một 429 ở `/users/me` sẽ làm cả hệ thống báo không xác minh được người dùng. Header `Retry-After` không đủ làm kênh duy nhất vì một lớp trung gian có thể làm rơi header; `details` nằm trong body, và Gateway giữ `details` của lỗi JSON.
+
+#### Hệ quả / công việc phát sinh
+
+- Gateway: phần chuyển `Retry-After` và status 429 đã có (`apps/api-gateway/src/commerce_gateway/identity.py:29`, `:31`; test `tests/test_gateway_identity.py:202-218`). Test hiện tại chưa kiểm `details.retryAfterSeconds` đi xuyên qua Gateway; code giữ `details` ở `apps/api-gateway/src/commerce_gateway/identity.py:129`.
+- Identity: viết mã giới hạn và test (chưa làm).
+- Frontend: thêm nhánh 429 vào `describeAuthError` để đọc `details.retryAfterSeconds` (chưa làm).
+- Consumer của `/users/me` không cần đổi nếu giữ nguyên quy tắc không bao giờ 429.
+
+#### Tài liệu, contract và test cần đổi
+
+- Khi triển khai: bỏ nhãn "đề xuất" ở `HTTP-API.md` mục 5 và 5B và ở `openapi.yaml`.
+- Test: 429 cho ba endpoint; `/users/me` không bao giờ 429; `details.retryAfterSeconds` đi qua Gateway.
 ---
 
 
