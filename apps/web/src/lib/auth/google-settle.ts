@@ -1,4 +1,4 @@
-import { flowFailureMessage, googleErrorMessage } from "./google-errors";
+import type { GoogleNotice } from "./google-errors";
 import type { FlowOutcome } from "./google-flow";
 import { isSignedIn } from "./guard";
 import { googleIdentityOf } from "./identities";
@@ -17,8 +17,8 @@ export type PopupIntent = "login" | "link";
 export type PopupDecision =
   | { kind: "signed-in" }
   | { kind: "linked" }
-  | { kind: "show-cancelled"; message: string }
-  | { kind: "show-message"; message: string };
+  | { kind: "show-cancelled"; notice: GoogleNotice }
+  | { kind: "show-message"; notice: GoogleNotice };
 
 function isCancelled(outcome: FlowOutcome): boolean {
   return outcome.status === "failed" && outcome.reason === "cancelled";
@@ -26,21 +26,21 @@ function isCancelled(outcome: FlowOutcome): boolean {
 
 /** Pure rule. `check` is only meaningful for the outcomes that ask the server (see settleLogin/settleLink). */
 export function decidePopupResult(intent: PopupIntent, outcome: FlowOutcome, check: ServerCheck | null): PopupDecision {
-  if (outcome.status === "error") return { kind: "show-message", message: googleErrorMessage(outcome.code) };
+  if (outcome.status === "error") return { kind: "show-message", notice: outcome.code };
   if (outcome.status === "failed" && outcome.reason === "timeout") {
-    return { kind: "show-message", message: flowFailureMessage("timeout") };
+    return { kind: "show-message", notice: "timeout" };
   }
   if (outcome.status === "success") {
     if (intent === "link") return { kind: "linked" };
     if (check === "yes") return { kind: "signed-in" };
     return {
       kind: "show-message",
-      message: flowFailureMessage(check === "error" ? "network" : "no-session"),
+      notice: check === "error" ? "network" : "no-session",
     };
   }
   // Cancelled: believe the server over the popup. Any doubt falls back to "you closed the window".
   if (check === "yes") return intent === "link" ? { kind: "linked" } : { kind: "signed-in" };
-  return { kind: "show-cancelled", message: flowFailureMessage("cancelled") };
+  return { kind: "show-cancelled", notice: "cancelled" };
 }
 
 export type LoginSettleDeps = {

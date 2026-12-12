@@ -11,6 +11,7 @@ import { describeAuthError, fieldErrorMessage, firstErrorField, validateRegister
 import type { FieldErrorCode } from "@/lib/auth/forms";
 import { authPageUrl, decideGuestOnly } from "@/lib/auth/guard";
 import { useAuth } from "@/lib/auth/provider";
+import { useMessages } from "@/i18n/client";
 
 type Field = "fullName" | "email" | "password" | "confirmPassword";
 type Errors = Partial<Record<Field, FieldErrorCode>>;
@@ -25,6 +26,7 @@ const FIELD_IDS = {
 
 export function RegisterForm() {
   const auth = useAuth();
+  const m = useMessages();
   const router = useRouter();
   const params = useSearchParams();
   const next = params.get("next");
@@ -34,7 +36,7 @@ export function RegisterForm() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [errors, setErrors] = useState<Errors>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<{ error: unknown } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // `submitting` is React state: it is still false when a second submit arrives in the same tick.
   // This ref is set synchronously, so only one request is ever in flight.
@@ -69,57 +71,57 @@ export function RegisterForm() {
       router.replace(login.includes("?") ? `${login}&registered=1` : `${login}?registered=1`);
       // On success `submitting` stays true and so does `inFlight`: the page is being replaced.
     } catch (error) {
-      setFormError(describeAuthError(error, "register"));
+      setFormError({ error });
       setSubmitting(false);
       inFlight.current = false;
     }
   }
 
   return (
-    <AuthCard title="Đăng ký" subtitle="Tạo tài khoản khách hàng bằng email và mật khẩu.">
+    <AuthCard title={m.auth.register.title} subtitle={m.auth.register.subtitle}>
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <TextField
           id="register-full-name"
-          label="Họ và tên"
+          label={m.auth.fullName}
           autoComplete="name"
           value={fullName}
           onChange={(event) => setFullName(event.target.value)}
-          error={errors.fullName ? fieldErrorMessage(errors.fullName) : undefined}
+          error={errors.fullName ? fieldErrorMessage(errors.fullName, m) : undefined}
           disabled={submitting}
         />
         <TextField
           id="register-email"
-          label="Email"
+          label={m.auth.email}
           type="email"
           autoComplete="email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          error={errors.email ? fieldErrorMessage(errors.email) : undefined}
+          error={errors.email ? fieldErrorMessage(errors.email, m) : undefined}
           disabled={submitting}
         />
         <TextField
           id="register-password"
-          label="Mật khẩu"
+          label={m.auth.password}
           type="password"
           autoComplete="new-password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          error={errors.password ? fieldErrorMessage(errors.password) : undefined}
+          error={errors.password ? fieldErrorMessage(errors.password, m) : undefined}
           disabled={submitting}
         />
         <TextField
           id="register-confirm-password"
-          label="Nhập lại mật khẩu"
+          label={m.auth.register.confirmPassword}
           type="password"
           autoComplete="new-password"
           value={confirmPassword}
           onChange={(event) => setConfirmPassword(event.target.value)}
-          error={errors.confirmPassword ? fieldErrorMessage(errors.confirmPassword) : undefined}
+          error={errors.confirmPassword ? fieldErrorMessage(errors.confirmPassword, m) : undefined}
           disabled={submitting}
         />
         {formError ? (
           <p role="alert" className="text-sm text-bad">
-            {formError}
+            {describeAuthError(formError.error, "register", m)}
           </p>
         ) : null}
         <button
@@ -127,14 +129,14 @@ export function RegisterForm() {
           disabled={submitting}
           className="btn-primary w-full"
         >
-          {submitting ? "Đang đăng ký..." : "Đăng ký"}
+          {submitting ? m.auth.register.submitting : m.auth.register.submit}
         </button>
       </form>
       <GoogleSignInButton disabled={submitting} />
       <p className="mt-6 text-sm text-ink-soft">
-        Đã có tài khoản?{" "}
+        {m.auth.register.haveAccount}{" "}
         <Link href={authPageUrl("/login", next)} className="text-link font-semibold">
-          Đăng nhập
+          {m.auth.register.login}
         </Link>
       </p>
     </AuthCard>

@@ -9,12 +9,13 @@ import { GoogleSignInButton } from "./google-button";
 import { TextField } from "./text-field";
 import { describeAuthError, fieldErrorMessage, firstErrorField, validateLogin } from "@/lib/auth/forms";
 import type { FieldErrorCode } from "@/lib/auth/forms";
-import { googleErrorMessage, flowFailureMessage } from "@/lib/auth/google-errors";
+import { googleNoticeText, type GoogleNotice } from "@/lib/auth/google-errors";
 import { decideLoginLanding } from "@/lib/auth/google-flow";
 import { parseGoogleRedirect } from "@/lib/auth/google-message";
 import type { GoogleAuthResult } from "@/lib/auth/google-message";
 import { authPageUrl, isSignedIn } from "@/lib/auth/guard";
 import { useAuth } from "@/lib/auth/provider";
+import { useMessages } from "@/i18n/client";
 
 type Errors = Partial<Record<"email" | "password", FieldErrorCode>>;
 
@@ -23,6 +24,7 @@ const FIELD_IDS = { email: "login-email", password: "login-password" } as const;
 
 export function LoginForm() {
   const auth = useAuth();
+  const m = useMessages();
   const router = useRouter();
   const params = useSearchParams();
   const next = params.get("next");
@@ -31,7 +33,8 @@ export function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<Errors>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  // The failure itself, worded at render time so it follows a language switch.
+  const [formError, setFormError] = useState<{ error: unknown } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // `submitting` is React state: it is still false when a second submit arrives in the same tick.
   // This ref is set synchronously, so only one request is ever in flight.
@@ -40,8 +43,8 @@ export function LoginForm() {
   // Google sends the browser back here with ?google=... when the popup was not used. Read it once;
   // it stays until the user starts another sign-in, so the redirect rule below cannot swallow it.
   const [landing, setLanding] = useState<GoogleAuthResult | null>(() => parseGoogleRedirect(params));
-  const [landingNotice, setLandingNotice] = useState<string | null>(
-    landing?.status === "error" ? googleErrorMessage(landing.code) : null,
+  const [landingNotice, setLandingNotice] = useState<GoogleNotice | null>(
+    landing?.status === "error" ? landing.code : null,
   );
   const landingHandled = useRef(false);
   const { restore } = auth;
@@ -56,9 +59,9 @@ export function LoginForm() {
     // Success: the callback set the refresh cookie; fetch the session. The signed-in rule moves on.
     restore()
       .then((state) => {
-        if (!isSignedIn(state)) setLandingNotice(flowFailureMessage("no-session"));
+        if (!isSignedIn(state)) setLandingNotice("no-session");
       })
-      .catch(() => setLandingNotice(flowFailureMessage("network")));
+      .catch(() => setLandingNotice("network"));
   }, [landing, next, restore, router]);
   function dismissLanding() {
     setLanding(null);
@@ -93,7 +96,7 @@ export function LoginForm() {
       // On success `inFlight` stays true: the signed-in rule below redirects, and `submitting` is
       // reset in `finally`, so without it a second request could start before the redirect.
     } catch (error) {
-      setFormError(describeAuthError(error, "login"));
+      setFormError({ error });
       inFlight.current = false;
     } finally {
       setSubmitting(false);
@@ -101,53 +104,53 @@ export function LoginForm() {
   }
 
   return (
-    <AuthCard title="Đăng nhập" subtitle="Dùng email và mật khẩu của bạn để tiếp tục.">
+    <AuthCard title={m.auth.login.title} subtitle={m.auth.login.subtitle}>
       {justRegistered ? (
         <p role="status" className="alert-info mb-4">
-          Đăng ký thành công. Hãy đăng nhập.
+          {m.auth.login.registered}
         </p>
       ) : null}
       {landingNotice ? (
         <p role="alert" className="mb-4 text-sm text-bad">
-          {landingNotice}
+          {googleNoticeText(landingNotice, m)}
         </p>
       ) : null}
       {auth.restoreFailed ? (
         <div role="alert" className="mb-4 text-sm text-bad">
-          <p>Không kiểm tra được phiên đăng nhập hiện tại. Bạn vẫn có thể đăng nhập bên dưới.</p>
+          <p>{m.auth.login.restoreFailed}</p>
           <button
             type="button"
             onClick={auth.retryRestore}
             className="btn-secondary mt-2 py-2"
           >
-            Thử lại
+            {m.auth.retry}
           </button>
         </div>
       ) : null}
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <TextField
           id="login-email"
-          label="Email"
+          label={m.auth.email}
           type="email"
           autoComplete="email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          error={errors.email ? fieldErrorMessage(errors.email) : undefined}
+          error={errors.email ? fieldErrorMessage(errors.email, m) : undefined}
           disabled={submitting}
         />
         <TextField
           id="login-password"
-          label="Mật khẩu"
+          label={m.auth.password}
           type="password"
           autoComplete="current-password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          error={errors.password ? fieldErrorMessage(errors.password) : undefined}
+          error={errors.password ? fieldErrorMessage(errors.password, m) : undefined}
           disabled={submitting}
         />
         {formError ? (
           <p role="alert" className="text-sm text-bad">
-            {formError}
+            {describeAuthError(formError.error, "login", m)}
           </p>
         ) : null}
         <button
@@ -155,14 +158,14 @@ export function LoginForm() {
           disabled={submitting}
           className="btn-primary w-full"
         >
-          {submitting ? "Đang đăng nhập..." : "Đăng nhập"}
+          {submitting ? m.auth.login.submitting : m.auth.login.submit}
         </button>
       </form>
       <GoogleSignInButton disabled={submitting} onStart={dismissLanding} />
       <p className="mt-6 text-sm text-ink-soft">
-        Chưa có tài khoản?{" "}
+        {m.auth.login.noAccount}{" "}
         <Link href={authPageUrl("/register", next)} className="text-link font-semibold">
-          Đăng ký
+          {m.auth.login.register}
         </Link>
       </p>
     </AuthCard>

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { roleLabel, statusLabel } from "../src/lib/auth/account";
+import { MESSAGES } from "../src/i18n/messages";
+
+const vi = MESSAGES.vi;
 import { authPageUrl, decideAccess, decideGuestOnly, isActiveUser, isSignedIn, loginUrl } from "../src/lib/auth/guard";
 import type { AuthUser, SessionState } from "../src/lib/auth/session";
 
@@ -75,10 +78,10 @@ test("the next path survives a round trip through the URL", () => {
 });
 
 test("role and status labels are Vietnamese and never fail on an unexpected value", () => {
-  assert.equal(roleLabel("CUSTOMER"), "Khách hàng");
-  assert.equal(roleLabel("ADMIN"), "Quản trị viên");
-  assert.equal(statusLabel("ACTIVE"), "Đang hoạt động");
-  assert.equal(statusLabel("DISABLED"), "Đã bị khóa");
-  assert.equal(roleLabel("OWNER" as AuthUser["role"]), "Không xác định");
-  assert.equal(statusLabel("PENDING" as AuthUser["status"]), "Không xác định");
+  assert.equal(roleLabel("CUSTOMER", vi), "Khách hàng");
+  assert.equal(roleLabel("ADMIN", vi), "Quản trị viên");
+  assert.equal(statusLabel("ACTIVE", vi), "Đang hoạt động");
+  assert.equal(statusLabel("DISABLED", vi), "Đã bị khóa");
+  assert.equal(roleLabel("OWNER" as AuthUser["role"], vi), "Không xác định");
+  assert.equal(statusLabel("PENDING" as AuthUser["status"], vi), "Không xác định");
 });

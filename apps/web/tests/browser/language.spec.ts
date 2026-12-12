@@ -76,4 +76,27 @@ test.describe("English browser", () => {
     await expect(page.getByRole("heading", { name: "All products" })).toBeVisible();
     await expect(page.getByRole("link", { name: "My orders" }).first()).toBeVisible();
   });
+
+  test("sign-in form, its checks and the server's refusal are in English", async ({ page }) => {
+    await page.route("**/api/v1/**", async (route) => {
+      // Refresh: no session. Login: wrong password, with server text that must not be shown.
+      await route.fulfill({ status: 401, json: { code: "AUTH_INVALID", message: "server says no", requestId: "ui-test" } });
+    });
+    await page.goto("/login");
+    await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+    await expect(page).toHaveTitle(/^Sign in \|/);
+
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByText("Please fill this in.").first()).toBeVisible();
+
+    await page.getByLabel("Email").fill("someone@example.com");
+    await page.getByLabel("Password").fill("not-the-password");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByText("Wrong email or password.")).toBeVisible();
+    await expect(page.getByText("server says no")).toHaveCount(0);
+
+    // The message already on screen follows a language switch.
+    await page.getByRole("button", { name: "Tiếng Việt" }).click();
+    await expect(page.getByText("Email hoặc mật khẩu không đúng.")).toBeVisible();
+  });
 });

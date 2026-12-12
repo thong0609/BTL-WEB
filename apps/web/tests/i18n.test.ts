@@ -6,6 +6,9 @@ import { fileURLToPath } from "node:url";
 import { DEFAULT_LOCALE, pickLocale } from "../src/i18n/config";
 import { formatMoney } from "../src/i18n/format";
 import { MESSAGES } from "../src/i18n/messages";
+import { clientErrorText } from "../src/i18n/errors";
+import { ApiError } from "../src/lib/api-client";
+import { userError } from "../src/lib/orders";
 
 test("the cookie wins, then Accept-Language by weight, then Vietnamese", () => {
   assert.equal(pickLocale("en", "vi-VN,vi;q=0.9"), "en");
@@ -22,6 +25,16 @@ test("money stays in VND, written the way each language writes numbers", () => {
   assert.equal(formatMoney("1234567", "vi").replace(/\s/g, " "), "1.234.567 ₫");
   assert.equal(formatMoney(1234567, "en"), "₫1,234,567");
   assert.equal(formatMoney("not-a-number", "vi").replace(/\s/g, " "), "0 ₫");
+});
+
+test("errors are worded in the page's language and never repeat the server's text", () => {
+  const offline = new ApiError("Network error", "NETWORK_ERROR", 0);
+  assert.equal(clientErrorText(offline, MESSAGES.en), MESSAGES.en.errors.network);
+  assert.equal(clientErrorText(offline, MESSAGES.vi), MESSAGES.vi.errors.network);
+  assert.equal(clientErrorText(new ApiError("Product not found", "NOT_FOUND", 404), MESSAGES.en), null);
+  const conflict = new ApiError("Order state conflict", "ORDER_STATE_CONFLICT", 409, "req-9");
+  assert.equal(userError(conflict, MESSAGES.en), `${MESSAGES.en.orders.errors.ORDER_STATE_CONFLICT} Reference: req-9`);
+  assert.doesNotMatch(userError(new ApiError("internal detail", "BOOM", 500), MESSAGES.en), /internal detail/);
 });
 
 type Tree = { [key: string]: unknown };
@@ -47,8 +60,8 @@ test("no text is left empty, and English is not Vietnamese copied over", () => {
   const vi = strings(MESSAGES.vi as unknown as Tree);
   const en = strings(MESSAGES.en as unknown as Tree);
   assert.ok(vi.every((s) => s.trim()) && en.every((s) => s.trim()));
-  // Language names are the same on purpose: each is written in its own language.
-  const same = en.filter((s, i) => s === vi[i] && !["Tiếng Việt", "English"].includes(s));
+  // Language names are the same on purpose (each is written in its own language), and so is "Email".
+  const same = en.filter((s, i) => s === vi[i] && !["Tiếng Việt", "English", "Email"].includes(s));
   assert.deepEqual(same, []);
 });
 
@@ -57,7 +70,6 @@ const VIETNAMESE = /[ăâđêôơưĂÂĐÊÔƠƯàáảãạằắẳẵặầ�
 const SRC = fileURLToPath(new URL("../src", import.meta.url));
 // Not translated yet; each PR of the i18n work removes its pages from this list.
 const PENDING = new Set([
-  "app/account/page.tsx",
   "app/admin/categories/page.tsx",
   "app/admin/inventory/page.tsx",
   "app/admin/orders/[id]/page.tsx",
@@ -67,34 +79,14 @@ const PENDING = new Set([
   "app/admin/products/[id]/page.tsx",
   "app/admin/products/new/page.tsx",
   "app/admin/products/page.tsx",
-  "app/checkout/page.tsx",
-  "app/login/page.tsx",
-  "app/orders/[id]/page.tsx",
-  "app/orders/page.tsx",
-  "app/register/page.tsx",
-  "components/auth/account-view.tsx",
-  "components/auth/google-button.tsx",
-  "components/auth/login-form.tsx",
-  "components/auth/register-form.tsx",
-  "components/auth/require-auth.tsx",
-  "components/auth/sign-in-methods.tsx",
   "components/connection-check.tsx",
   "components/inventory/dashboard.tsx",
   "components/inventory/history.tsx",
   "components/inventory/stock-form.tsx",
   "components/inventory/ui.tsx",
-  "components/order-checkout.tsx",
-  "components/order-detail.tsx",
-  "components/order-list.tsx",
-  "lib/api-client.ts",
-  "lib/auth/account.ts",
-  "lib/auth/forms.ts",
-  "lib/auth/google-errors.ts",
-  "lib/auth/session.ts",
   "lib/health.ts",
   "lib/inventory-preview.ts",
   "lib/inventory.ts",
-  "lib/orders.ts",
 ]);
 
 function sourceFiles(dir: string): string[] {

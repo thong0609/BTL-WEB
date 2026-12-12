@@ -9,6 +9,13 @@ import { ApiError } from "@/lib/api-client";
 import { cartKey, mutate, readPending, saveCart, type PendingRequest } from "@/lib/order-intent";
 import { createPayload, formatMoney, normalizeRecipient, object, orderPost, parseAccepted, parseCart, parseQuote, recipientErrors, serverRecipientErrors, userError, type CartItem, type CreateOrder, type Quote, type RecipientErrors, type RecipientField } from "@/lib/orders";
 import { SessionGate, type Session } from "./order-session";
+import { useLocale, useMessages } from "@/i18n/client";
+import type { Messages } from "@/i18n/messages";
+
+/** A message kept as a wording, so it is written in the language the page shows when it renders. */
+type Say = { say: (m: Messages) => string };
+const say = (wording: (m: Messages) => string): Say => ({ say: wording });
+const failed = (e: unknown): Say => say((m) => userError(e, m));
 
 function subscribe(listener: () => void) { window.addEventListener("commerce:cart-changed", listener); return () => window.removeEventListener("commerce:cart-changed", listener); }
 function snapshot() { try { return sessionStorage.getItem(cartKey) ?? "[]"; } catch { return "[]"; } }
@@ -32,11 +39,13 @@ function useCartProducts(ids: string[]) {
 export function OrderCheckout() { return <SessionGate>{(session) => <Checkout session={session} />}</SessionGate>; }
 function Checkout({ session }: { session: Session }) {
   const router = useRouter();
+  const m = useMessages();
+  const locale = useLocale();
   const raw = useSyncExternalStore(subscribe, snapshot, () => "[]");
   const cart = browserCart(raw);
   const products = useCartProducts(cart.map((item) => item.productId));
   const [quote, setQuote] = useState<Quote | null>(null);
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false), [error, setError] = useState<Say | null>(null), [notice, setNotice] = useState<Say | null>(null);
   const [pending, setPending] = useState<PendingRequest | null>(null);
   const [fieldErrors, setFieldErrors] = useState<RecipientErrors>({});
   const active = useRef(false);
@@ -50,19 +59,19 @@ function Checkout({ session }: { session: Session }) {
     // Read after hydration; a reload can retry the exact saved body without retyping PII.
     Promise.resolve().then(() => {
       try { setPending(readPending(sessionStorage, session.user.id, "/orders")); }
-      catch { setError("Không đọc được yêu cầu đang chờ. Hãy bật bộ nhớ phiên của trình duyệt để đặt hàng an toàn."); }
+      catch { setError(say((t) => t.checkout.pendingUnreadable)); }
     });
   }, [session.user.id]);
   async function getQuote() {
     if (active.current || !cart.length) return;
-    active.current = true; setBusy(true); setError(""); setNotice("");
+    active.current = true; setBusy(true); setError(null); setNotice(null);
     try { setQuote(await orderPost("/orders/quote", session.request, { items: cart }, parseQuote)); }
-    catch (e) { setError(userError(e)); }
+    catch (e) { setError(failed(e)); }
     finally { active.current = false; setBusy(false); }
   }
   async function send(body: unknown) {
     if (active.current) return;
-    active.current = true; setBusy(true); setError(""); setNotice("");
+    active.current = true; setBusy(true); setError(null); setNotice(null);
     let accepted = false;
     try {
       const result = await mutate(sessionStorage, session.user.id, "/orders", body, (intent) => orderPost(intent.path, session.request, intent.body, parseAccepted, intent.key));
@@ -73,12 +82,12 @@ function Checkout({ session }: { session: Session }) {
     } catch (e) {
       try { setPending(readPending(sessionStorage, session.user.id, "/orders")); } catch { /* Keep original error. */ }
       if (e instanceof ApiError && e.code === "PRICE_CHANGED") {
-        try { const fresh = parseQuote(object(e.details).quote); setQuote(fresh); setNotice("Giá đã thay đổi. Kiểm tra bảng giá mới và bấm đặt hàng lần nữa nếu đồng ý."); }
+        try { const fresh = parseQuote(object(e.details).quote); setQuote(fresh); setNotice(say((t) => t.checkout.priceChanged)); }
         catch { setQuote(null); }
       }
       const named = serverRecipientErrors(e);
-      if (Object.keys(named).length) { showFieldErrors(named); setError("Thông tin giao hàng chưa hợp lệ. Sửa các ô được đánh dấu rồi đặt hàng lại."); }
-      else setError(userError(e));
+      if (Object.keys(named).length) { showFieldErrors(named); setError(say((t) => t.checkout.recipientInvalid)); }
+      else setError(failed(e));
     } finally {
       if (!accepted) { active.current = false; setBusy(false); }
     }
@@ -91,7 +100,7 @@ function Checkout({ session }: { session: Session }) {
     const recipient = normalizeRecipient({ name: String(data.get("name") ?? ""), phone: String(data.get("phone") ?? ""), address: String(data.get("address") ?? "") });
     const invalid = recipientErrors(recipient);
     showFieldErrors(invalid);
-    if (Object.keys(invalid).length) { setError(""); return; }
+    if (Object.keys(invalid).length) { setError(null); return; }
     const body: CreateOrder = createPayload(quote, recipient, data.get("paymentMethod") === "SIMULATED" ? "SIMULATED" : "COD", String(data.get("note")).trim());
     await send(body);
   }
@@ -103,40 +112,40 @@ function Checkout({ session }: { session: Session }) {
   }
   function changeQuantity(item: CartItem, value: number) {
     if (!Number.isInteger(value) || value < 1 || value > 999) return;
-    try { saveCart(cart.map((i) => i.productId === item.productId ? { ...i, quantity: value } : i)); setQuote(null); setNotice(""); }
-    catch { setError("Không lưu được giỏ hàng trên trình duyệt."); }
+    try { saveCart(cart.map((i) => i.productId === item.productId ? { ...i, quantity: value } : i)); setQuote(null); setNotice(null); }
+    catch { setError(say((t) => t.checkout.cartSaveFailed)); }
   }
   return <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
     <section className="panel">
-      <h2 className="text-2xl font-bold">Thông tin giao hàng</h2>
-      <p className="mt-2 text-sm text-ink-soft">Đơn được kiểm tra giá và tồn kho trước khi xác nhận.</p>
-      {pending && <div className="alert-info mt-5" role="status"><p>Yêu cầu đặt hàng trước chưa rõ kết quả. Gửi lại để kiểm tra; hệ thống giữ nguyên yêu cầu cũ.</p><button className="btn-primary mt-3" disabled={busy} onClick={() => void send(pending.body)}>Gửi lại yêu cầu đặt hàng</button></div>}
+      <h2 className="text-2xl font-bold">{m.checkout.shipping}</h2>
+      <p className="mt-2 text-sm text-ink-soft">{m.checkout.shippingLead}</p>
+      {pending && <div className="alert-info mt-5" role="status"><p>{m.checkout.pending}</p><button className="btn-primary mt-3" disabled={busy} onClick={() => void send(pending.body)}>{m.checkout.resend}</button></div>}
       <form ref={form} onSubmit={submit} noValidate className="mt-6 space-y-4">
         <fieldset disabled={busy || !!pending} className="space-y-4">
-          <div><label className="field-label">Họ tên người nhận<input name="name" className={fieldClass("name")} autoComplete="shipping name" required maxLength={150} aria-invalid={!!fieldErrors.name} aria-describedby={fieldErrors.name ? "name-error" : undefined} onInput={() => clearField("name")} /></label><FieldError id="name-error" text={fieldErrors.name} /></div>
-          <div><label className="field-label">Số điện thoại<input name="phone" className={fieldClass("phone")} type="tel" inputMode="tel" autoComplete="shipping tel" required placeholder="0912 345 678" aria-invalid={!!fieldErrors.phone} aria-describedby={fieldErrors.phone ? "phone-error" : undefined} onInput={() => clearField("phone")} /></label><FieldError id="phone-error" text={fieldErrors.phone} /></div>
-          <div><label className="field-label">Địa chỉ giao hàng<textarea name="address" className={fieldClass("address")} autoComplete="shipping street-address" required minLength={10} maxLength={1000} rows={3} placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành" aria-invalid={!!fieldErrors.address} aria-describedby={fieldErrors.address ? "address-error" : "address-hint"} onInput={() => clearField("address")} /></label>{fieldErrors.address ? <FieldError id="address-error" text={fieldErrors.address} /> : <p id="address-hint" className="mt-1 text-xs text-muted">Tối thiểu 10 ký tự.</p>}</div>
-          <label className="field-label">Thanh toán<select name="paymentMethod" className="field"><option value="COD">Trả tiền khi nhận hàng (COD)</option><option value="SIMULATED">Thanh toán mô phỏng</option></select></label>
-          <label className="field-label">Ghi chú (không bắt buộc)<textarea name="note" className="field" rows={2} maxLength={1000} /></label>
+          <div><label className="field-label">{m.checkout.name}<input name="name" className={fieldClass("name")} autoComplete="shipping name" required maxLength={150} aria-invalid={!!fieldErrors.name} aria-describedby={fieldErrors.name ? "name-error" : undefined} onInput={() => clearField("name")} /></label><FieldError id="name-error" text={fieldErrors.name && m.orders.recipient.name} /></div>
+          <div><label className="field-label">{m.checkout.phone}<input name="phone" className={fieldClass("phone")} type="tel" inputMode="tel" autoComplete="shipping tel" required placeholder="0912 345 678" aria-invalid={!!fieldErrors.phone} aria-describedby={fieldErrors.phone ? "phone-error" : undefined} onInput={() => clearField("phone")} /></label><FieldError id="phone-error" text={fieldErrors.phone && m.orders.recipient.phone} /></div>
+          <div><label className="field-label">{m.checkout.address}<textarea name="address" className={fieldClass("address")} autoComplete="shipping street-address" required minLength={10} maxLength={1000} rows={3} placeholder={m.checkout.addressPlaceholder} aria-invalid={!!fieldErrors.address} aria-describedby={fieldErrors.address ? "address-error" : "address-hint"} onInput={() => clearField("address")} /></label>{fieldErrors.address ? <FieldError id="address-error" text={m.orders.recipient.address} /> : <p id="address-hint" className="mt-1 text-xs text-muted">{m.checkout.addressHint}</p>}</div>
+          <label className="field-label">{m.checkout.payment}<select name="paymentMethod" className="field"><option value="COD">{m.checkout.cod}</option><option value="SIMULATED">{m.checkout.simulated}</option></select></label>
+          <label className="field-label">{m.checkout.note}<textarea name="note" className="field" rows={2} maxLength={1000} /></label>
         </fieldset>
-        {quote && <button className="btn-primary w-full" disabled={busy || !!pending}>{busy ? "Đang gửi yêu cầu…" : `Đặt hàng · ${formatMoney(quote.totalAmount)}`}</button>}
+        {quote && <button className="btn-primary w-full" disabled={busy || !!pending}>{busy ? m.checkout.sending : m.checkout.place(formatMoney(quote.totalAmount, locale))}</button>}
       </form>
-      {notice && <p role="status" className="alert-info mt-4">{notice}</p>}
-      {error && <p role="alert" className="alert-error mt-4">{error}</p>}
+      {notice && <p role="status" className="alert-info mt-4">{notice.say(m)}</p>}
+      {error && <p role="alert" className="alert-error mt-4">{error.say(m)}</p>}
     </section>
-    <section className="panel h-fit" aria-label="Giỏ hàng và báo giá">
-      <h2 className="text-2xl font-bold">Giỏ hàng</h2>
-      {!cart.length && !quote && <p className="mt-6 text-ink-soft">Giỏ hàng đang trống. Hãy chọn sản phẩm ở cửa hàng rồi quay lại đây. <Link href="/products" className="text-link">Xem sản phẩm</Link></p>}
+    <section className="panel h-fit" aria-label={m.checkout.cartAria}>
+      <h2 className="text-2xl font-bold">{m.checkout.cart}</h2>
+      {!cart.length && !quote && <p className="mt-6 text-ink-soft">{m.checkout.empty} <Link href="/products" className="text-link">{m.checkout.browse}</Link></p>}
       {quote ? <QuoteSummary quote={quote} /> : !!cart.length && <ul className="mt-4 divide-y divide-rule">{cart.map((item, index) => {
         const product = products[item.productId];
         return <li key={item.productId} className="flex items-center gap-4 py-3">
           <span className="h-14 w-14 shrink-0 overflow-hidden rounded-md bg-plate">{product && <ProductVisual image={product.images[0]} name={product.name} size={112} />}</span>
-          <span className="min-w-0 flex-1 text-sm"><span className="block truncate font-medium text-ink">{product?.name ?? `Sản phẩm ${index + 1}`}</span>{product && <span className="block tabular-nums text-muted">{formatVND(product.priceAmount)}</span>}</span>
-          <input aria-label={`Số lượng sản phẩm ${index + 1}`} type="number" min={1} max={999} className="field mt-0 w-20 tabular-nums" value={item.quantity} disabled={busy || !!pending} onChange={(e) => changeQuantity(item, Number(e.target.value))} />
+          <span className="min-w-0 flex-1 text-sm"><span className="block truncate font-medium text-ink">{product?.name ?? m.checkout.line(index + 1)}</span>{product && <span className="block tabular-nums text-muted">{formatVND(product.priceAmount, locale)}</span>}</span>
+          <input aria-label={m.checkout.lineQuantity(index + 1)} type="number" min={1} max={999} className="field mt-0 w-20 tabular-nums" value={item.quantity} disabled={busy || !!pending} onChange={(e) => changeQuantity(item, Number(e.target.value))} />
         </li>;
       })}</ul>}
-      {!!cart.length && <button className="btn-secondary mt-5 w-full" disabled={busy || !!pending} onClick={() => void getQuote()}>{quote ? "Kiểm tra lại giá" : "Xem giá và phí giao hàng"}</button>}
-      <p className="mt-5 text-sm leading-6 text-muted">Gửi yêu cầu chưa có nghĩa là đơn đã được xác nhận. Bạn có thể theo dõi kết quả ở trang chi tiết.</p>
+      {!!cart.length && <button className="btn-secondary mt-5 w-full" disabled={busy || !!pending} onClick={() => void getQuote()}>{quote ? m.checkout.requote : m.checkout.quote}</button>}
+      <p className="mt-5 text-sm leading-6 text-muted">{m.checkout.disclaimer}</p>
     </section>
   </div>;
 }
@@ -144,8 +153,11 @@ function FieldError({ id, text }: { id: string; text?: string }) {
   return text ? <p id={id} className="mt-1 text-sm text-bad">{text}</p> : null;
 }
 export function QuoteSummary({ quote }: { quote: Pick<Quote, "items" | "subtotalAmount" | "shippingFeeAmount" | "totalAmount"> }) {
+  const m = useMessages();
+  const locale = useLocale();
+  const money = (amount: string) => formatMoney(amount, locale);
   return <div className="mt-5">
-    <ul className="divide-y divide-rule">{quote.items.map((item) => <li key={item.productId} className="flex justify-between gap-4 py-4"><div><p className="font-medium">{item.name}</p><p className="mt-1 text-sm text-muted">{item.quantity} × {formatMoney(item.unitPriceAmount)}</p></div><span className="whitespace-nowrap text-sm">{formatMoney(item.lineTotalAmount)}</span></li>)}</ul>
-    <dl className="space-y-3 border-t border-rule pt-4 text-sm tabular-nums"><div className="flex justify-between"><dt>Tiền hàng</dt><dd>{formatMoney(quote.subtotalAmount)}</dd></div><div className="flex justify-between"><dt>Phí giao hàng</dt><dd>{formatMoney(quote.shippingFeeAmount)}</dd></div><div className="flex justify-between font-display text-xl font-bold"><dt>Tổng cộng</dt><dd>{formatMoney(quote.totalAmount)}</dd></div></dl>
+    <ul className="divide-y divide-rule">{quote.items.map((item) => <li key={item.productId} className="flex justify-between gap-4 py-4"><div><p className="font-medium">{item.name}</p><p className="mt-1 text-sm text-muted">{item.quantity} × {money(item.unitPriceAmount)}</p></div><span className="whitespace-nowrap text-sm">{money(item.lineTotalAmount)}</span></li>)}</ul>
+    <dl className="space-y-3 border-t border-rule pt-4 text-sm tabular-nums"><div className="flex justify-between"><dt>{m.orders.subtotal}</dt><dd>{money(quote.subtotalAmount)}</dd></div><div className="flex justify-between"><dt>{m.orders.shippingFee}</dt><dd>{money(quote.shippingFeeAmount)}</dd></div><div className="flex justify-between font-display text-xl font-bold"><dt>{m.orders.total}</dt><dd>{money(quote.totalAmount)}</dd></div></dl>
   </div>;
 }
