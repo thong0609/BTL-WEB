@@ -7,9 +7,11 @@ import { roleLabel, statusLabel } from "@/lib/auth/account";
 import { isActiveUser } from "@/lib/auth/guard";
 import { useAuth } from "@/lib/auth/provider";
 import type { AuthUser } from "@/lib/auth/session";
+import { useMessages } from "@/i18n/client";
 
 export function AccountView() {
   const auth = useAuth();
+  const m = useMessages();
   const [fresh, setFresh] = useState<AuthUser | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -51,28 +53,28 @@ export function AccountView() {
   }
 
   return (
-    <AuthCard title="Tài khoản của tôi">
+    <AuthCard title={m.account.title}>
       <dl className="space-y-3 text-sm">
         <div>
-          <dt className="text-sm text-muted">Họ và tên</dt>
+          <dt className="text-sm text-muted">{m.auth.fullName}</dt>
           <dd>{user.fullName}</dd>
         </div>
         <div>
-          <dt className="text-sm text-muted">Email</dt>
+          <dt className="text-sm text-muted">{m.auth.email}</dt>
           <dd>{user.email}</dd>
         </div>
         <div>
-          <dt className="text-sm text-muted">Vai trò</dt>
-          <dd>{roleLabel(user.role)}</dd>
+          <dt className="text-sm text-muted">{m.account.role}</dt>
+          <dd>{roleLabel(user.role, m)}</dd>
         </div>
         <div>
-          <dt className="text-sm text-muted">Trạng thái</dt>
-          <dd>{statusLabel(user.status)}</dd>
+          <dt className="text-sm text-muted">{m.account.status}</dt>
+          <dd>{statusLabel(user.status, m)}</dd>
         </div>
       </dl>
       {loadFailed ? (
         <p role="alert" className="mt-4 text-xs text-bad">
-          Không tải được thông tin mới nhất. Đang hiển thị thông tin từ lần đăng nhập.
+          {m.account.stale}
         </p>
       ) : null}
       <SignInMethods />
@@ -82,7 +84,7 @@ export function AccountView() {
         disabled={loggingOut}
         className="btn-secondary mt-6 w-full"
       >
-        {loggingOut ? "Đang đăng xuất..." : "Đăng xuất"}
+        {loggingOut ? m.account.loggingOut : m.account.logout}
       </button>
     </AuthCard>
   );

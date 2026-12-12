@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ApiError } from "../src/lib/api-client";
 import { GOOGLE_ERROR_CODES } from "../src/lib/auth/google-message";
-import { describeLinkBeginError, describeOutcome, flowFailureMessage, googleErrorMessage } from "../src/lib/auth/google-errors";
+import { describeLinkBeginError, describeOutcome, googleNoticeText } from "../src/lib/auth/google-errors";
+import { MESSAGES } from "../src/i18n/messages";
+
+const vi = MESSAGES.vi;
 import { canLinkGoogle, googleIdentityOf, parseIdentities, validateLinkPassword } from "../src/lib/auth/identities";
 
 const api = (status: number, code: string) => new ApiError("server text must never be shown", code, status);
@@ -72,41 +75,44 @@ test("the link password is checked by code points and never trimmed", () => {
   assert.equal(validateLinkPassword("😀".repeat(129)), "too_long");
 });
 
-test("each of the six Google error codes has its own Vietnamese sentence", () => {
+test("each of the six Google error codes has its own sentence in each language", () => {
+  for (const m of [MESSAGES.vi, MESSAGES.en]) {
   const seen = new Set<string>();
   for (const code of GOOGLE_ERROR_CODES) {
-    const text = googleErrorMessage(code);
+    const text = googleNoticeText(code, m);
     assert.ok(text.length > 10);
     assert.ok(!text.includes(code), "codes are never shown to the user");
     seen.add(text);
   }
   assert.equal(seen.size, GOOGLE_ERROR_CODES.length);
-  assert.match(googleErrorMessage("ACCOUNT_LINK_REQUIRED"), /liên kết/);
-  assert.match(googleErrorMessage("GOOGLE_EMAIL_MISMATCH"), /trùng/);
+  }
+  assert.match(googleNoticeText("ACCOUNT_LINK_REQUIRED", vi), /liên kết/);
+  assert.match(googleNoticeText("GOOGLE_EMAIL_MISMATCH", vi), /trùng/);
 });
 
-test("outcomes map to a message, and success maps to none", () => {
+test("outcomes map to a notice, and success maps to none", () => {
   assert.equal(describeOutcome({ status: "success" }), null);
-  assert.equal(describeOutcome({ status: "error", code: "GOOGLE_AUTH_FAILED" }), googleErrorMessage("GOOGLE_AUTH_FAILED"));
-  assert.equal(describeOutcome({ status: "failed", reason: "cancelled" }), flowFailureMessage("cancelled"));
-  assert.equal(describeOutcome({ status: "failed", reason: "timeout" }), flowFailureMessage("timeout"));
-  assert.notEqual(flowFailureMessage("cancelled"), flowFailureMessage("timeout"));
-  assert.match(flowFailureMessage("blocked"), /cửa sổ bật lên/);
+  assert.equal(describeOutcome({ status: "error", code: "GOOGLE_AUTH_FAILED" }), "GOOGLE_AUTH_FAILED");
+  assert.equal(describeOutcome({ status: "failed", reason: "cancelled" }), "cancelled");
+  assert.equal(describeOutcome({ status: "failed", reason: "timeout" }), "timeout");
+  assert.notEqual(googleNoticeText("cancelled", vi), googleNoticeText("timeout", vi));
+  assert.match(googleNoticeText("blocked", vi), /cửa sổ bật lên/);
+  assert.match(googleNoticeText("blocked", MESSAGES.en), /pop-ups/);
 });
 
 test("link/begin failures give a specific message and never the server text", () => {
-  const wrong = describeLinkBeginError(api(403, "REAUTH_FAILED"));
+  const wrong = describeLinkBeginError(api(403, "REAUTH_FAILED"), vi);
   assert.equal(wrong, "Mật khẩu không đúng.");
-  const disabled = describeLinkBeginError(api(403, "FORBIDDEN"));
+  const disabled = describeLinkBeginError(api(403, "FORBIDDEN"), vi);
   assert.notEqual(disabled, wrong);
-  const expired = describeLinkBeginError(api(401, "AUTH_INVALID"));
-  const invalid = describeLinkBeginError(api(400, "VALIDATION_ERROR"));
-  const down = describeLinkBeginError(api(503, "DEPENDENCY_UNAVAILABLE"));
-  const network = describeLinkBeginError(api(0, "NETWORK_ERROR"));
-  const slow = describeLinkBeginError(api(0, "REQUEST_TIMEOUT"));
-  const other = describeLinkBeginError(api(500, "INTERNAL_ERROR"));
-  const unknown = describeLinkBeginError(new Error("boom"));
-  assert.equal(network, flowFailureMessage("network"));
+  const expired = describeLinkBeginError(api(401, "AUTH_INVALID"), vi);
+  const invalid = describeLinkBeginError(api(400, "VALIDATION_ERROR"), vi);
+  const down = describeLinkBeginError(api(503, "DEPENDENCY_UNAVAILABLE"), vi);
+  const network = describeLinkBeginError(api(0, "NETWORK_ERROR"), vi);
+  const slow = describeLinkBeginError(api(0, "REQUEST_TIMEOUT"), vi);
+  const other = describeLinkBeginError(api(500, "INTERNAL_ERROR"), vi);
+  const unknown = describeLinkBeginError(new Error("boom"), vi);
+  assert.equal(network, googleNoticeText("network", vi));
   assert.equal(slow, network);
   assert.equal(unknown, other);
   assert.equal(new Set([wrong, disabled, expired, invalid, down, network, other]).size, 7);
@@ -114,5 +120,5 @@ test("link/begin failures give a specific message and never the server text", ()
     assert.ok(!text.includes("server text"));
   }
   // A 403 with another code is a refusal, not "wrong password".
-  assert.equal(describeLinkBeginError(api(403, "SOMETHING")), disabled);
+  assert.equal(describeLinkBeginError(api(403, "SOMETHING"), vi), disabled);
 });

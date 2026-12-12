@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { flowFailureMessage, googleErrorMessage } from "../src/lib/auth/google-errors";
 import type { FlowOutcome } from "../src/lib/auth/google-flow";
 import { decidePopupResult, settleLink, settleLogin } from "../src/lib/auth/google-settle";
 import type { IdentitiesView } from "../src/lib/auth/identities";
@@ -49,32 +48,32 @@ function linkDeps(result: IdentitiesView | null | Error, mounted: () => boolean 
   };
 }
 
-const cancelledText = flowFailureMessage("cancelled");
+const cancelledText = "cancelled";
 
 test("pure rule: cancelled follows the server, and any doubt keeps the cancelled notice", () => {
   assert.deepEqual(decidePopupResult("login", CANCELLED, "yes"), { kind: "signed-in" });
-  assert.deepEqual(decidePopupResult("login", CANCELLED, "no"), { kind: "show-cancelled", message: cancelledText });
-  assert.deepEqual(decidePopupResult("login", CANCELLED, "error"), { kind: "show-cancelled", message: cancelledText });
-  assert.deepEqual(decidePopupResult("login", CANCELLED, null), { kind: "show-cancelled", message: cancelledText });
+  assert.deepEqual(decidePopupResult("login", CANCELLED, "no"), { kind: "show-cancelled", notice: cancelledText });
+  assert.deepEqual(decidePopupResult("login", CANCELLED, "error"), { kind: "show-cancelled", notice: cancelledText });
+  assert.deepEqual(decidePopupResult("login", CANCELLED, null), { kind: "show-cancelled", notice: cancelledText });
   assert.deepEqual(decidePopupResult("link", CANCELLED, "yes"), { kind: "linked" });
-  assert.deepEqual(decidePopupResult("link", CANCELLED, "no"), { kind: "show-cancelled", message: cancelledText });
-  assert.deepEqual(decidePopupResult("link", CANCELLED, "error"), { kind: "show-cancelled", message: cancelledText });
-  assert.deepEqual(decidePopupResult("link", CANCELLED, null), { kind: "show-cancelled", message: cancelledText });
+  assert.deepEqual(decidePopupResult("link", CANCELLED, "no"), { kind: "show-cancelled", notice: cancelledText });
+  assert.deepEqual(decidePopupResult("link", CANCELLED, "error"), { kind: "show-cancelled", notice: cancelledText });
+  assert.deepEqual(decidePopupResult("link", CANCELLED, null), { kind: "show-cancelled", notice: cancelledText });
 });
 
 test("pure rule: timeout and Google errors are never overridden by a server check", () => {
   for (const intent of ["login", "link"] as const) {
     for (const check of ["yes", "no", "error", null] as const) {
-      assert.deepEqual(decidePopupResult(intent, TIMEOUT, check), { kind: "show-message", message: flowFailureMessage("timeout") });
-      assert.deepEqual(decidePopupResult(intent, GOOGLE_ERROR, check), { kind: "show-message", message: googleErrorMessage("GOOGLE_IDENTITY_TAKEN") });
+      assert.deepEqual(decidePopupResult(intent, TIMEOUT, check), { kind: "show-message", notice: "timeout" });
+      assert.deepEqual(decidePopupResult(intent, GOOGLE_ERROR, check), { kind: "show-message", notice: "GOOGLE_IDENTITY_TAKEN" });
     }
   }
 });
 
 test("pure rule: success keeps the old behaviour", () => {
   assert.deepEqual(decidePopupResult("login", SUCCESS, "yes"), { kind: "signed-in" });
-  assert.deepEqual(decidePopupResult("login", SUCCESS, "no"), { kind: "show-message", message: flowFailureMessage("no-session") });
-  assert.deepEqual(decidePopupResult("login", SUCCESS, "error"), { kind: "show-message", message: flowFailureMessage("network") });
+  assert.deepEqual(decidePopupResult("login", SUCCESS, "no"), { kind: "show-message", notice: "no-session" });
+  assert.deepEqual(decidePopupResult("login", SUCCESS, "error"), { kind: "show-message", notice: "network" });
   assert.deepEqual(decidePopupResult("link", SUCCESS, null), { kind: "linked" });
 });
 
@@ -86,18 +85,18 @@ test("login, cancelled, but the server has a session: signed in, no cancelled no
 
 test("login, cancelled, no session: the cancelled notice", async () => {
   const { deps, calls } = loginDeps(anonymous);
-  assert.deepEqual(await settleLogin(CANCELLED, deps), { kind: "show-cancelled", message: cancelledText });
+  assert.deepEqual(await settleLogin(CANCELLED, deps), { kind: "show-cancelled", notice: cancelledText });
   assert.equal(calls.restore, 1);
 });
 
 test("login, cancelled, a DISABLED user does not count as signed in", async () => {
   const { deps } = loginDeps(disabledUser);
-  assert.deepEqual(await settleLogin(CANCELLED, deps), { kind: "show-cancelled", message: cancelledText });
+  assert.deepEqual(await settleLogin(CANCELLED, deps), { kind: "show-cancelled", notice: cancelledText });
 });
 
 test("login, cancelled, restore fails: the cancelled notice, not a network error", async () => {
   const { deps, calls } = loginDeps(new Error("network"));
-  assert.deepEqual(await settleLogin(CANCELLED, deps), { kind: "show-cancelled", message: cancelledText });
+  assert.deepEqual(await settleLogin(CANCELLED, deps), { kind: "show-cancelled", notice: cancelledText });
   assert.equal(calls.restore, 1);
 });
 
@@ -115,9 +114,9 @@ test("login, success: one restore, as before", async () => {
   assert.deepEqual(await settleLogin(SUCCESS, ok.deps), { kind: "signed-in" });
   assert.equal(ok.calls.restore, 1);
   const none = loginDeps(anonymous);
-  assert.deepEqual(await settleLogin(SUCCESS, none.deps), { kind: "show-message", message: flowFailureMessage("no-session") });
+  assert.deepEqual(await settleLogin(SUCCESS, none.deps), { kind: "show-message", notice: "no-session" });
   const down = loginDeps(new Error("503"));
-  assert.deepEqual(await settleLogin(SUCCESS, down.deps), { kind: "show-message", message: flowFailureMessage("network") });
+  assert.deepEqual(await settleLogin(SUCCESS, down.deps), { kind: "show-message", notice: "network" });
 });
 
 test("login: a component that is already gone is left alone and the server is not asked", async () => {
@@ -146,7 +145,7 @@ test("link, cancelled, Google is linked on the server: linked, no cancelled noti
 test("link, cancelled, not linked: the cancelled notice, identities returned for the screen", async () => {
   const { deps, calls } = linkDeps(plainView);
   assert.deepEqual(await settleLink(CANCELLED, deps), {
-    decision: { kind: "show-cancelled", message: cancelledText },
+    decision: { kind: "show-cancelled", notice: cancelledText },
     view: plainView,
   });
   assert.equal(calls.load, 1);
@@ -156,7 +155,7 @@ test("link, cancelled, identities cannot be loaded (error or wrong shape): the c
   for (const result of [new Error("network"), null]) {
     const { deps, calls } = linkDeps(result);
     assert.deepEqual(await settleLink(CANCELLED, deps), {
-      decision: { kind: "show-cancelled", message: cancelledText },
+      decision: { kind: "show-cancelled", notice: cancelledText },
       view: null,
     });
     assert.equal(calls.load, 1);

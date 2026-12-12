@@ -1,3 +1,4 @@
+import type { Messages } from "@/i18n/messages";
 import { ApiError } from "../api-client";
 
 // Client-side checks for the login and register forms. They only save a round trip:
@@ -92,41 +93,25 @@ export function firstErrorField<Field extends string>(
   return null;
 }
 
-export function fieldErrorMessage(code: FieldErrorCode): string {
-  switch (code) {
-    case "required":
-      return "Vui lòng nhập thông tin này.";
-    case "invalid_email":
-      return "Email chưa đúng định dạng.";
-    case "too_long":
-      return "Giá trị quá dài.";
-    case "too_short":
-      return `Mật khẩu cần ít nhất ${PASSWORD_MIN_LENGTH} ký tự.`;
-    case "mismatch":
-      return "Mật khẩu nhập lại chưa khớp.";
-  }
+export function fieldErrorMessage(code: FieldErrorCode, m: Messages): string {
+  return code === "too_short" ? m.auth.fields.too_short(PASSWORD_MIN_LENGTH) : m.auth.fields[code];
 }
-
-const GENERIC_ERROR = "Đã có lỗi xảy ra. Vui lòng thử lại sau.";
-const LOGIN_REJECTED = "Email hoặc mật khẩu không đúng.";
-const UNREACHABLE = "Không kết nối được máy chủ. Vui lòng thử lại sau.";
-const ACCOUNT_DISABLED = "Tài khoản này đã bị khóa. Vui lòng liên hệ quản trị viên.";
 
 // Turns a failed auth request into one message for the form. It never shows the server's own
 // message text, and for login it never says which part was wrong or whether the email exists.
-export function describeAuthError(error: unknown, action: "login" | "register"): string {
-  if (!(error instanceof ApiError)) return GENERIC_ERROR;
+export function describeAuthError(error: unknown, action: "login" | "register", m: Messages): string {
+  if (!(error instanceof ApiError)) return m.errors.generic;
   if (["NETWORK_ERROR", "REQUEST_TIMEOUT"].includes(error.code) || error.status === 503) {
-    return UNREACHABLE;
+    return m.errors.network;
   }
   if (action === "login") {
     // The server answers 403 only after the password was correct (a wrong password is always 401),
     // so telling the user the account is locked reveals nothing to someone who does not hold it.
-    if (error.status === 403) return ACCOUNT_DISABLED;
-    if (error.status === 401 || error.status === 400) return LOGIN_REJECTED;
-    return GENERIC_ERROR;
+    if (error.status === 403) return m.auth.accountDisabled;
+    if (error.status === 401 || error.status === 400) return m.auth.loginRejected;
+    return m.errors.generic;
   }
-  if (error.status === 409) return "Email này đã được đăng ký.";
-  if (error.status === 400) return "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại các trường.";
-  return GENERIC_ERROR;
+  if (error.status === 409) return m.auth.emailTaken;
+  if (error.status === 400) return m.auth.registerInvalid;
+  return m.errors.generic;
 }

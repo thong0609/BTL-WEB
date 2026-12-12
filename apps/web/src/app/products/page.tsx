@@ -6,7 +6,7 @@ import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { ProductCard, ProductCardSkeleton } from "@/components/shop/product-card";
 import { useCategories } from "@/components/shop/use-categories";
 import { useMessages } from "@/i18n/client";
-import { ApiError } from "@/lib/api-client";
+import { clientErrorText } from "@/i18n/errors";
 import { fetchProducts, type PageResponse, type Product, type SortOption } from "@/lib/catalog";
 
 const PAGE_SIZE = 16;
@@ -47,7 +47,7 @@ function ProductsView() {
   const key = params.toString();
 
   // error: the server's own message, or "" for our generic one (worded at render time).
-  const [result, setResult] = useState<{ key: string; data?: PageResponse<Product>; error?: string } | null>(null);
+  const [result, setResult] = useState<{ key: string; data?: PageResponse<Product>; error?: { cause: unknown } } | null>(null);
   const [priceDraft, setPriceDraft] = useState<{ key: string; min: string; max: string } | null>(null);
   const [priceError, setPriceError] = useState<PriceError>(null);
   const min = priceDraft?.key === key ? priceDraft.min : filters.min;
@@ -71,7 +71,7 @@ function ProductsView() {
       .then((data) => { if (!controller.signal.aborted) setResult({ key, data }); })
       .catch((err: unknown) => {
         if (!controller.signal.aborted) {
-          setResult({ key, error: err instanceof ApiError ? err.message : "" });
+          setResult({ key, error: { cause: err } });
         }
       });
     return () => controller.abort();
@@ -151,7 +151,7 @@ function ProductsView() {
         </div>
 
         {current?.error !== undefined ? (
-          <p role="alert" className="alert-error mt-8">{current.error || m.products.loadFailed}</p>
+          <p role="alert" className="alert-error mt-8">{clientErrorText(current.error.cause, m) ?? m.products.loadFailed}</p>
         ) : !loading && data && data.items.length === 0 ? (
           <div className="mt-8 rounded-[10px] border border-dashed border-key-edge bg-white px-6 py-14 text-center">
             <p className="font-display text-xl font-bold text-ink">{m.products.emptyTitle}</p>

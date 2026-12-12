@@ -5,6 +5,7 @@ import { ApiError } from "../src/lib/api-client";
 import { createSessionManager } from "../src/lib/auth/session";
 import { addToCart, cartKey, clearOrderSession, mutate, readCart, readPending } from "../src/lib/order-intent";
 import { actionPath, createPayload, formatMoney, normalizeRecipient, recipientErrors, serverRecipientErrors, orderPost, orderWriteTimeoutMs, parseAccepted, parseCart, parseOrder, parseQuote, shouldPoll, userError } from "../src/lib/orders";
+import { MESSAGES } from "../src/i18n/messages";
 
 const fixture = JSON.parse(readFileSync(new URL("../../../docs/order/fixtures/http.json", import.meta.url), "utf-8"));
 const quote = fixture.examples.find((e: { name: string }) => e.name === "quote").responseBody;
@@ -29,7 +30,8 @@ test("quote totals remain exact above JS safe integer; malformed totals/versions
   big.items[0].lineTotalAmount = big.subtotalAmount = "18014398509481986";
   big.totalAmount = "18014398509511986";
   assert.equal(parseQuote(big).totalAmount, "18014398509511986");
-  assert.equal(formatMoney("9007199254740993"), "9.007.199.254.740.993 ₫");
+  assert.equal(formatMoney("9007199254740993", "vi").replace(/\s/g, " "), "9.007.199.254.740.993 ₫");
+  assert.equal(formatMoney("9007199254740993", "en"), "₫9,007,199,254,740,993");
   for (const patch of [{ totalAmount: 430000 }, { totalAmount: "430001" }, { items: [{ ...quote.items[0], catalogVersion: true }] }, { items: [quote.items[0], quote.items[0]] }]) assert.throws(() => parseQuote({ ...quote, ...patch }), { code: "INVALID_RESPONSE" });
 });
 test("create uses confirmed prices, version and shipping; does not send user/status/total", () => {
@@ -138,7 +140,8 @@ test("order writes wait longer than the default; a gateway timeout keeps the int
   const timeout = new ApiError("Order did not answer in time", "UPSTREAM_TIMEOUT", 504);
   await assert.rejects(mutate(storage, "u1", "/orders", create, async () => { throw timeout; }));
   assert.ok(readPending(storage, "u1", "/orders"));
-  assert.match(userError(timeout), /có thể vẫn đang được xử lý/);
+  assert.match(userError(timeout, MESSAGES.vi), /có thể vẫn đang được xử lý/);
+  assert.match(userError(timeout, MESSAGES.en), /may still be in progress/);
 });
 
 test("recipient is checked before sending, with the same limits as Order", () => {
@@ -148,7 +151,7 @@ test("recipient is checked before sending, with the same limits as Order", () =>
   // The reported case: an autofilled five-letter address passed the browser's minlength check.
   const short = recipientErrors(normalizeRecipient({ name: "A", phone: "0374680461", address: "Hanoi" }));
   assert.deepEqual(Object.keys(short), ["address"]);
-  assert.match(short.address ?? "", /10 ký tự/);
+  assert.equal(short.address, true);
   assert.deepEqual(Object.keys(recipientErrors({ name: "", phone: "12ab", address: "x".repeat(1001) })), ["name", "phone", "address"]);
   assert.equal(recipientErrors({ name: "A", phone: "1234567", address: "1234567890" }).phone !== undefined, true);
 });

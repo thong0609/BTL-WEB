@@ -5,6 +5,10 @@ export type ApiErrorEnvelope = {
   details?: unknown;
 };
 
+/**
+ * A failed API call. `message` is for developers (the server's text, or English for failures the
+ * browser detects); what people see comes from `code` and `status`, see src/i18n/errors.ts.
+ */
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -63,16 +67,16 @@ export function createApiClient(baseUrl = "/api/v1") {
         if (isEnvelope(body)) {
           throw new ApiError(body.message, body.code, response.status, body.requestId || requestId, body.details);
         }
-        throw new ApiError("Yêu cầu thất bại. Vui lòng thử lại.", "HTTP_ERROR", response.status, requestId);
+        throw new ApiError("Request failed", "HTTP_ERROR", response.status, requestId);
       }
       if (response.status === 204) return undefined as T;
-      if (body === undefined) throw new ApiError("Phản hồi không đúng định dạng JSON.", "INVALID_RESPONSE", response.status, requestId);
+      if (body === undefined) throw new ApiError("Response is not JSON", "INVALID_RESPONSE", response.status, requestId);
       return body as T;
     } catch (error) {
       if (error instanceof ApiError) throw error;
-      if (signal?.aborted) throw new ApiError("Đã hủy yêu cầu.", "REQUEST_ABORTED", 0, requestId);
-      if (timedOut) throw new ApiError("Kết nối quá thời gian chờ. Vui lòng thử lại.", "REQUEST_TIMEOUT", 0, requestId);
-      throw new ApiError("Không kết nối được hệ thống. Kiểm tra frontend và gateway.", "NETWORK_ERROR", 0, requestId);
+      if (signal?.aborted) throw new ApiError("Request aborted", "REQUEST_ABORTED", 0, requestId);
+      if (timedOut) throw new ApiError("Request timed out", "REQUEST_TIMEOUT", 0, requestId);
+      throw new ApiError("Network error: check the frontend and the gateway", "NETWORK_ERROR", 0, requestId);
     } finally {
       clearTimeout(timeout);
       signal?.removeEventListener("abort", cancel);

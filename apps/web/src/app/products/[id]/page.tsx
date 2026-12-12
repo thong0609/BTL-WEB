@@ -9,6 +9,7 @@ import { AvailabilityBadge } from "@/components/shop/product-card";
 import { ProductVisual } from "@/components/shop/product-visual";
 import { useLocale, useMessages } from "@/i18n/client";
 import { ApiError } from "@/lib/api-client";
+import { clientErrorText } from "@/i18n/errors";
 import {
   Category,
   Product,
@@ -27,7 +28,8 @@ export default function ProductDetailPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // The failure, worded at render time; the server's own text is not shown.
+  const [error, setError] = useState<{ cause: unknown } | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -47,8 +49,7 @@ export default function ProductDetailPage() {
       })
       .catch((err: unknown) => {
         if (!controller.signal.aborted) {
-          // "" stands for our own generic message, worded at render time.
-          setError(err instanceof ApiError ? err.message : "");
+          setError({ cause: err });
           setLoading(false);
         }
       });
@@ -88,7 +89,7 @@ export default function ProductDetailPage() {
       ) : error !== null || !product ? (
         <div className="mx-auto mt-12 max-w-lg rounded-[10px] border border-rule bg-white p-10 text-center">
           <h1 className="text-2xl font-bold text-ink">{m.product.notFound}</h1>
-          <p className="mt-2 text-sm text-ink-soft">{error === null ? m.product.notFoundText : error || m.product.loadFailed}</p>
+          <p className="mt-2 text-sm text-ink-soft">{error === null || (error.cause instanceof ApiError && error.cause.status === 404) ? m.product.notFoundText : clientErrorText(error.cause, m) ?? m.product.loadFailed}</p>
           <Link href="/products" className="btn-primary mt-6">{m.product.browseOthers}</Link>
         </div>
       ) : (
