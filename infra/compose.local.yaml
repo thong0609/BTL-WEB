@@ -100,9 +100,14 @@ x-notification: &notification-env
   HTTP_PORT: 3006
   DB_SCHEMA: commerce_notifications
   DATABASE_URL: postgresql+asyncpg://notification_runtime:${NOTIFICATION_RUNTIME_PASSWORD:?Run scripts/dev.py local init}@postgres:5432/commerce_local
-  # Mailpit keeps every email for viewing and delivers none.
-  SMTP_HOST: mailpit
-  SMTP_PORT: 1025
+  # Default: Mailpit keeps every email for viewing and delivers none. To deliver to real
+  # inboxes, set SMTP_* and MAIL_FROM in infra/.local/local.env (docs: CHAY-BANG-DOCKER.md).
+  SMTP_HOST: ${SMTP_HOST:-mailpit}
+  SMTP_PORT: ${SMTP_PORT:-1025}
+  SMTP_SECURITY: ${SMTP_SECURITY:-none}
+  SMTP_USERNAME: ${SMTP_USERNAME:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  MAIL_FROM: ${MAIL_FROM:-Commerce <no-reply@commerce.local>}
   WEB_BASE_URL: http://localhost:3100
 
 services:

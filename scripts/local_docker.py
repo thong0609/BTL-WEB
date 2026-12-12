@@ -172,7 +172,10 @@ def summary() -> None:
     values = read_env()
     print("\nShop:      http://localhost:3100")
     print("Gateway:   http://localhost:3000")
-    print("Email:     http://localhost:8025 (Mailpit: every order email lands here)")
+    if values.get("SMTP_HOST", "mailpit") != "mailpit":
+        print(f"Email:     sent for real through {values['SMTP_HOST']}")
+    else:
+        print("Email:     http://localhost:8025 (Mailpit: every order email lands here)")
     print("RabbitMQ:  http://localhost:15673 (user commerce_local, password BROKER_PASSWORD)")
     print("Postgres:  127.0.0.1:55432 db commerce_local (user postgres, POSTGRES_PASSWORD)")
     print(f"ADMIN:     {values['SEED_ADMIN_EMAIL']}  (password: SEED_ADMIN_PASSWORD in {ENV_FILE})")

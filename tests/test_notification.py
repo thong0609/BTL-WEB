@@ -122,6 +122,8 @@ def test_settings_refuse_plain_smtp_to_a_remote_server():
     )
     assert "secret-password" not in repr(remote)
     assert Settings(_env_file=None, smtp_host="mailpit").smtp_security == "none"
+    blank = Settings(_env_file=None, smtp_host="mailpit", smtp_username="", smtp_password="")
+    assert blank.smtp_username is None and blank.smtp_password is None
 
 
 @pytest.mark.parametrize(

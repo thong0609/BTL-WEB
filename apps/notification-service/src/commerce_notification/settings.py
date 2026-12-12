@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import Field, HttpUrl, SecretStr, model_validator
+from pydantic import Field, HttpUrl, SecretStr, field_validator, model_validator
 from pydantic_settings import SettingsConfigDict
 
 from commerce_backend_common.database import DatabaseSettings
@@ -29,6 +29,12 @@ class Settings(DatabaseSettings):
     web_base_url: HttpUrl = HttpUrl("http://localhost:3100")
     # After this many failed SMTP attempts an email is marked FAILED and not retried.
     notification_max_attempts: int = Field(default=8, ge=1, le=50)
+
+    @field_validator("smtp_username", "smtp_password", mode="before")
+    @classmethod
+    def blank_is_unset(cls, value: object) -> object:
+        # Compose passes SMTP_USERNAME= when the developer left it out.
+        return None if value == "" else value
 
     @model_validator(mode="after")
     def safe_smtp(self) -> Self:

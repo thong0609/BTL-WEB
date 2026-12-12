@@ -44,7 +44,7 @@ Cuối cùng lệnh in địa chỉ và nơi lấy mật khẩu:
 | ADMIN | `admin.demo@example.com`, mật khẩu là `SEED_ADMIN_PASSWORD` trong `infra/.local/local.env` |
 | Khách hàng demo | `*.demo@example.com`, mật khẩu trong `infra/.local/local/seed-accounts.json` |
 | RabbitMQ | http://localhost:15673, user `commerce_local`, mật khẩu `BROKER_PASSWORD` |
-| Email đơn hàng | http://localhost:8025 (Mailpit). Mỗi lần đơn đổi sang chờ xác nhận, đã xác nhận, đang giao, đã giao, đã hủy hoặc bị từ chối, `notification-worker` gửi một email tiếng Việt tới email tài khoản khách; Mailpit giữ lại để xem, không gửi ra Internet |
+| Email đơn hàng | http://localhost:8025 (Mailpit). Mỗi lần đơn đổi sang chờ xác nhận, đã xác nhận, đang giao, đã giao, đã hủy hoặc bị từ chối, `notification-worker` gửi một email tiếng Việt tới email tài khoản khách; Mailpit giữ lại để xem, không gửi ra Internet. Gửi tới hộp thư thật: xem [mục bên dưới](#gửi-email-đơn-hàng-tới-hộp-thư-thật-tùy-chọn) |
 | PostgreSQL | `127.0.0.1:55432`, database `commerce_local`, user `postgres`, mật khẩu `POSTGRES_PASSWORD`. Bắt buộc SSL (`sslmode=require`) |
 
 ## Các lệnh khác
@@ -86,6 +86,34 @@ Lưu ý:
 - `OAUTH_COOKIE_SECRET` do `local init` tự sinh. File `local.env` tạo từ bản cũ sẽ được bổ sung giá trị này khi chạy `local up`.
 - Không commit Client secret. File `local.env` đã bị Git bỏ qua.
 - Tài khoản Google mới đăng nhập lần đầu sẽ thành khách hàng (CUSTOMER). Tài khoản đã đăng ký bằng mật khẩu thì liên kết Google trong trang **Tài khoản**.
+
+## Gửi email đơn hàng tới hộp thư thật (tùy chọn)
+
+Mặc định mọi email đơn hàng vào Mailpit (http://localhost:8025) và không ra Internet. Muốn khách nhận thật trong Gmail, dùng một tài khoản Gmail làm hộp thư gửi:
+
+1. Bật **Xác minh 2 bước** cho tài khoản Gmail gửi (myaccount.google.com → Bảo mật).
+2. Vào https://myaccount.google.com/apppasswords, tạo một **mật khẩu ứng dụng** (16 ký tự). Đây không phải mật khẩu Gmail thường.
+3. Thêm vào `infra/.local/local.env`:
+
+   ```
+   SMTP_HOST='smtp.gmail.com'
+   SMTP_PORT='587'
+   SMTP_SECURITY='starttls'
+   SMTP_USERNAME='shop.cua.ban@gmail.com'
+   SMTP_PASSWORD='abcdefghijklmnop'
+   MAIL_FROM='Shop <shop.cua.ban@gmail.com>'
+   ```
+
+4. Chạy lại `.\scripts\dev.ps1 local up`.
+5. Đăng nhập bằng tài khoản có email thật (ví dụ Google), đặt đơn. Email "Đã nhận đơn hàng" sẽ tới hộp thư đó; xem cả mục Spam nếu chưa thấy.
+
+Lưu ý:
+
+- Điền đủ `SMTP_USERNAME` và `SMTP_PASSWORD` hoặc để trống cả hai. Khi có tài khoản, `SMTP_SECURITY` phải là `starttls` (port 587) hoặc `tls` (port 465); worker từ chối gửi mật khẩu qua kết nối không mã hóa.
+- `MAIL_FROM` nên là chính địa chỉ Gmail gửi; Gmail thay địa chỉ khác bằng địa chỉ của tài khoản.
+- Tài khoản demo `*.demo@example.com` không có hộp thư thật: email gửi tới đó bị trả lại và worker thử lại vài lần rồi đánh dấu FAILED.
+- Muốn quay về Mailpit, xóa các dòng trên và chạy lại `local up`.
+- Không commit mật khẩu ứng dụng. File `local.env` đã bị Git bỏ qua.
 
 ## Khác gì cách chạy hằng ngày
 
