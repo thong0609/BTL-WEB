@@ -177,6 +177,7 @@ def dev_module(monkeypatch):
         ("inventory-service", "commerce_inventory", "all", True, ["--run", "--once"]),
         ("payment-service", "commerce_payment", "all", False, ["--consume"]),
         ("payment-service", "commerce_payment", "monitor", True, ["--run", "--once"]),
+        ("notification-service", "commerce_notification", "all", False, ["--consume"]),
     ],
 )
 def test_worker_modes_start_each_services_business_cli(
@@ -193,6 +194,7 @@ def test_worker_modes_start_each_services_business_cli(
         ("payment-service", "commerce_payment", "outbox", False),
         ("inventory-service", "commerce_inventory", "recovery", False),
         ("payment-service", "commerce_payment", "all", True),
+        ("notification-service", "commerce_notification", "all", True),
     ],
 )
 def test_worker_modes_without_a_matching_cli_are_refused(dev_module, service, module, mode, once):

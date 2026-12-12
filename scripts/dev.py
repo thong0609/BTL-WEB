@@ -26,7 +26,7 @@ def worker_command(python: str, service: str, module: str, mode: str, once: bool
 
     monitor: broker connectivity only. all: the business consumer (and outbox) that the
     order flow needs: Order's outbox/consumer, Inventory's stock commands, Payment's
-    payment commands.
+    payment commands, Notification's order emails.
     """
     command = [python, "-m", f"{module}.worker"]
     if service == "order-service":
@@ -41,7 +41,7 @@ def worker_command(python: str, service: str, module: str, mode: str, once: bool
         command.append("--run")
     else:
         if once:
-            raise SetupError("The Payment business worker runs until stopped; omit --once")
+            raise SetupError("This business worker runs until stopped; omit --once")
         command.append("--consume")
     if once:
         command.append("--once")

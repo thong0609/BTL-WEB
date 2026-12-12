@@ -41,6 +41,7 @@ DATABASE_SPECS = (
     DatabaseSpec("inventory-service", "commerce_inventory", "inventory"),
     DatabaseSpec("order-service", "commerce_orders", "order"),
     DatabaseSpec("payment-service", "commerce_payments", "payment"),
+    DatabaseSpec("notification-service", "commerce_notifications", "notification"),
 )
 
 

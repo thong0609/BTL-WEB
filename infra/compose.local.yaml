@@ -94,6 +94,22 @@ x-payment: &payment-env
   DATABASE_URL: postgresql+asyncpg://payment_runtime:${PAYMENT_RUNTIME_PASSWORD:?}@postgres:5432/commerce_local
   INTERNAL_SERVICE_TOKEN: ${PAYMENT_INTERNAL_TOKEN:?}
 
+x-notification: &notification-env
+  <<: [*broker, *app-env]
+  SERVICE_NAME: notification-service
+  HTTP_PORT: 3006
+  DB_SCHEMA: commerce_notifications
+  DATABASE_URL: postgresql+asyncpg://notification_runtime:${NOTIFICATION_RUNTIME_PASSWORD:?Run scripts/dev.py local init}@postgres:5432/commerce_local
+  # Default: Mailpit keeps every email for viewing and delivers none. To deliver to real
+  # inboxes, set SMTP_* and MAIL_FROM in infra/.local/local.env (docs: CHAY-BANG-DOCKER.md).
+  SMTP_HOST: ${SMTP_HOST:-mailpit}
+  SMTP_PORT: ${SMTP_PORT:-1025}
+  SMTP_SECURITY: ${SMTP_SECURITY:-none}
+  SMTP_USERNAME: ${SMTP_USERNAME:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  MAIL_FROM: ${MAIL_FROM:-Commerce <no-reply@commerce.local>}
+  WEB_BASE_URL: http://localhost:3100
+
 services:
   postgres:
     image: postgres:16
@@ -170,6 +186,8 @@ services:
       ORDER_MIGRATOR_PASSWORD: ${ORDER_MIGRATOR_PASSWORD:?}
       PAYMENT_RUNTIME_PASSWORD: ${PAYMENT_RUNTIME_PASSWORD:?}
       PAYMENT_MIGRATOR_PASSWORD: ${PAYMENT_MIGRATOR_PASSWORD:?}
+      NOTIFICATION_RUNTIME_PASSWORD: ${NOTIFICATION_RUNTIME_PASSWORD:?Run scripts/dev.py local init}
+      NOTIFICATION_MIGRATOR_PASSWORD: ${NOTIFICATION_MIGRATOR_PASSWORD:?Run scripts/dev.py local init}
 
   identity-service:
     <<: *backend
@@ -240,6 +258,24 @@ services:
     environment: *payment-env
     healthcheck: {disable: true}
 
+  # Order emails: consumes OrderStatusChanged and sends through Mailpit.
+  notification-worker:
+    <<: *backend
+    command: [python, -m, commerce_notification.worker, --consume]
+    environment: *notification-env
+    healthcheck: {disable: true}
+    depends_on:
+      db-setup: {condition: service_completed_successfully}
+      mailpit: {condition: service_started}
+
+  # Catches the shop's emails: open http://127.0.0.1:8025 to read them.
+  mailpit:
+    image: axllent/mailpit:v1.27
+    labels: *labels
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:${LOCAL_MAILPIT_PORT:-8025}:8025
+
   web:
     image: commerce-local/web:dev
     build:
@@ -285,6 +321,7 @@ services:
       order-worker: {condition: service_started}
       inventory-worker: {condition: service_started}
       payment-worker: {condition: service_started}
+      notification-worker: {condition: service_started}
 
 volumes:
   catalog_images:

@@ -9,6 +9,7 @@ members = [
     "commerce-catalog-service",
     "commerce-identity-service",
     "commerce-inventory-service",
+    "commerce-notification-service",
     "commerce-order-service",
     "commerce-payment-service",
     "commerce-workspace",
@@ -321,6 +322,31 @@ requires-dist = [
     { name = "commerce-backend-common", extras = ["database", "messaging"], editable = "packages/backend-common" },
     { name = "fastapi", specifier = ">=0.115,<1" },
     { name = "httpx", specifier = ">=0.28,<1" },
+    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0,<3" },
+    { name = "uvicorn", extras = ["standard"], specifier = ">=0.34,<1" },
+]
+
+[[package]]
+name = "commerce-notification-service"
+version = "0.1.0"
+source = { editable = "apps/notification-service" }
+dependencies = [
+    { name = "aio-pika" },
+    { name = "alembic" },
+    { name = "asyncpg" },
+    { name = "commerce-backend-common", extra = ["database", "messaging"] },
+    { name = "fastapi" },
+    { name = "sqlalchemy", extra = ["asyncio"] },
+    { name = "uvicorn", extra = ["standard"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "aio-pika", specifier = ">=9,<10" },
+    { name = "alembic", specifier = ">=1.15,<2" },
+    { name = "asyncpg", specifier = ">=0.30,<1" },
+    { name = "commerce-backend-common", extras = ["database", "messaging"], editable = "packages/backend-common" },
+    { name = "fastapi", specifier = ">=0.115,<1" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0,<3" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.34,<1" },
 ]
