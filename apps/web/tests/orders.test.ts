@@ -35,7 +35,8 @@ test("quote totals remain exact above JS safe integer; malformed totals/versions
   for (const patch of [{ totalAmount: 430000 }, { totalAmount: "430001" }, { items: [{ ...quote.items[0], catalogVersion: true }] }, { items: [quote.items[0], quote.items[0]] }]) assert.throws(() => parseQuote({ ...quote, ...patch }), { code: "INVALID_RESPONSE" });
 });
 test("create uses confirmed prices, version and shipping; does not send user/status/total", () => {
-  assert.deepEqual(createPayload(parseQuote(quote), create.recipient, "COD", create.note), create);
+  assert.deepEqual(createPayload(parseQuote(quote), create.recipient, "COD", create.note, "vi"), { ...create, locale: "vi" });
+  assert.equal(createPayload(parseQuote(quote), create.recipient, "COD", create.note, "en").locale, "en");
 });
 test("cart rejects duplicated/invalid IDs, boolean quantity and over 50 lines", () => {
   assert.deepEqual(parseCart([{ productId: create.items[0].productId, quantity: 2 }]), [{ productId: create.items[0].productId, quantity: 2 }]);

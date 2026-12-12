@@ -101,7 +101,7 @@ function Checkout({ session }: { session: Session }) {
     const invalid = recipientErrors(recipient);
     showFieldErrors(invalid);
     if (Object.keys(invalid).length) { setError(null); return; }
-    const body: CreateOrder = createPayload(quote, recipient, data.get("paymentMethod") === "SIMULATED" ? "SIMULATED" : "COD", String(data.get("note")).trim());
+    const body: CreateOrder = createPayload(quote, recipient, data.get("paymentMethod") === "SIMULATED" ? "SIMULATED" : "COD", String(data.get("note")).trim(), locale);
     await send(body);
   }
   function clearField(field: RecipientField) {

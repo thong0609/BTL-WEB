@@ -100,6 +100,10 @@ def test_quote_create_snapshot_outbox_and_replay_without_catalog(
     order_runtime_store, create_payload, quote_payload, payment_method
 ):
     create_payload["paymentMethod"] = payment_method
+    # One run orders in English; the other leaves locale out and gets Vietnamese.
+    locale = "en" if payment_method == "SIMULATED" else "vi"
+    if locale == "en":
+        create_payload["locale"] = "en"
 
     async def exercise():
         catalog = CatalogStub(quote_payload)
@@ -142,6 +146,11 @@ def test_quote_create_snapshot_outbox_and_replay_without_catalog(
                 assert record.payment_method == payment_method
                 assert record.recipient_name == create_payload["recipient"]["name"]
                 assert record.customer_note == create_payload["note"] and record.payment_id is None
+                assert record.customer_locale == locale
+                status_event = await session.scalar(
+                    select(OutboxMessage).where(OutboxMessage.message_type == "OrderStatusChanged")
+                )
+                assert status_event.payload["locale"] == locale
                 assert (
                     item.product_name == catalog.product["name"]
                     and item.unit_price_amount == 200000

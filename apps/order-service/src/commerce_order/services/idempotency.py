@@ -23,6 +23,10 @@ def creation_hash(request: CreateOrder) -> str:
     payload = request.model_dump(mode="json")
     # Line order is not a change to the purchase. DTOs already normalize UUID/money/text/defaults.
     payload["items"] = sorted(payload["items"], key=lambda item: item["productId"])
+    # Requests stored before `locale` existed were hashed without it, and meant Vietnamese:
+    # leave the default out so retrying one of them still matches.
+    if payload.get("locale") == "vi":
+        del payload["locale"]
     return _digest(payload)
 
 

@@ -40,6 +40,7 @@ class OrderRecord(UUIDPrimaryKey, Timestamps, Base):
         CheckConstraint("total_amount >= 0", name="total_nonnegative"),
         CheckConstraint("total_amount = subtotal_amount + shipping_fee_amount", name="total_sum"),
         CheckConstraint("currency = 'VND'", name="currency_vnd"),
+        CheckConstraint("customer_locale IN ('vi', 'en')", name="customer_locale_valid"),
         CheckConstraint("version >= 0", name="version_nonnegative"),
         CheckConstraint("payment_version >= 0", name="payment_version_nonnegative"),
         Index("ix_orders_customer_created_id", "customer_id", "created_at", "id"),
@@ -51,6 +52,10 @@ class OrderRecord(UUIDPrimaryKey, Timestamps, Base):
     customer_id: Mapped[UUID] = mapped_column(Uuid)
     # Where order notifications go; NULL for orders placed before it was recorded.
     customer_email: Mapped[str | None] = mapped_column(String(320))
+    # Language of the order emails ("vi" or "en"); older orders were all Vietnamese.
+    customer_locale: Mapped[str] = mapped_column(
+        String(5), default="vi", server_default=text("'vi'")
+    )
     status: Mapped[OrderStatus] = mapped_column(enum_type(OrderStatus, "status"))
     payment_method: Mapped[PaymentMethod] = mapped_column(
         enum_type(PaymentMethod, "payment_method", 20)

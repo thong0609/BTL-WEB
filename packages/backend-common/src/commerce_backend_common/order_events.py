@@ -23,6 +23,8 @@ OrderStatusName = Literal[
     "CANCELLED",
     "REJECTED",
 ]
+# The language the customer used when ordering: the web's two languages.
+CustomerLocale = Literal["vi", "en"]
 
 
 class OrderStatusChanged(ApiModel):
@@ -42,3 +44,5 @@ class OrderStatusChanged(ApiModel):
     total_amount: Annotated[str, StringConstraints(pattern=r"^[0-9]{1,19}$")]
     currency: Literal["VND"]
     payment_method: Literal["COD", "SIMULATED"]
+    # Added after version 1: events without it are older orders, all in Vietnamese.
+    locale: CustomerLocale = "vi"

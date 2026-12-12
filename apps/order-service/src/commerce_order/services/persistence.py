@@ -154,6 +154,7 @@ class OrderPersistence:
             order_number=order_id.hex.upper(),
             customer_id=actor.user_id,
             customer_email=actor.email,
+            customer_locale=request.locale,
             status=OrderStatus.PROCESSING,
             payment_method=request.payment_method,
             recipient_name=request.recipient.name,

@@ -25,7 +25,7 @@ from commerce_notification.handling import NotificationMessageError, record
 from commerce_notification.models import DeliveryStatus, OrderNotification
 from commerce_notification.sender import backoff, build_message, send_due
 from commerce_notification.settings import Settings
-from commerce_notification.templates import format_vnd, render
+from commerce_notification.templates import EMAIL_STATUSES, WORDING, format_vnd, render
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = "http://localhost:3100"
@@ -60,9 +60,40 @@ def envelope(body, message_type=ORDER_STATUS_CHANGED):
     )
 
 
-def test_vnd_amounts_use_dot_separators():
+def test_vnd_amounts_are_written_the_way_each_language_writes_numbers():
     assert format_vnd("1234567") == "1.234.567 ₫"
     assert format_vnd("0") == "0 ₫"
+    assert format_vnd("1234567", "en") == "₫1,234,567"
+
+
+def test_events_without_a_locale_are_older_orders_and_get_vietnamese():
+    event = OrderStatusChanged.model_validate(payload())
+    assert event.locale == "vi"
+    assert render(event, WEB).subject.startswith("Đã nhận đơn hàng")
+
+
+def test_english_orders_get_english_emails():
+    body = payload(toStatus="REJECTED", reason="INSUFFICIENT_STOCK", locale="en")
+    email = render(OrderStatusChanged.model_validate(body), WEB)
+    assert email.subject == "Order ORD-20261212-0001 could not be fulfilled"
+    assert "Total: ₫1,234,567" in email.text
+    assert "Payment: Cash on delivery (COD)" in email.text
+    assert "Reason: Some products are no longer in stock." in email.text
+    assert '<html lang="en">' in email.html and "View order" in email.html
+    assert "Đơn" not in email.text
+
+
+def test_both_languages_word_every_status_reason_and_payment():
+    vi, en = WORDING["vi"], WORDING["en"]
+    for words in (vi, en):
+        assert set(words.subject) == set(words.message) == EMAIL_STATUSES
+        assert set(words.payment) == {"COD", "SIMULATED"}
+    assert set(vi.reasons) == set(en.reasons)
+
+
+def test_an_unknown_locale_is_a_contract_error():
+    with pytest.raises(ValidationError):
+        OrderStatusChanged.model_validate(payload(locale="fr"))
 
 
 def test_email_shows_order_number_total_and_link():

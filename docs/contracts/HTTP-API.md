@@ -35,9 +35,12 @@ Quote không giữ giá hoặc tồn. `POST /orders` gửi snapshot giá khách 
   "expectedShippingFeeAmount":"30000",
   "recipient":{"name":"Nguyễn An","phone":"0901234567","address":"12 đường A, phường B, TP Hồ Chí Minh"},
   "paymentMethod":"SIMULATED",
-  "note":"Gọi trước khi giao"
+  "note":"Gọi trước khi giao",
+  "locale":"vi"
 }
 ```
+
+`locale` (`vi` hoặc `en`, không bắt buộc, mặc định `vi`) là ngôn ngữ của email thông báo đơn; web gửi ngôn ngữ trang đang hiển thị. Order lưu ở `orders.customer_locale` và đưa vào event `OrderStatusChanged`. Khi tính hash idempotency, `locale: "vi"` được coi như không gửi, nên key lưu trước khi có field này vẫn replay đúng.
 
 Không có customerId, status, amount phải thu hoặc simulationScenario do khách tự chỉ định. Lấy customerId từ phiên. Order kiểm tra giá/phiên bản trước tạo; PRICE_CHANGED trả quote mới để khách xác nhận với key mới. Khi chấp nhận trả 202 `{orderId, orderNumber, status:"PROCESSING"}`. Thiếu tồn được biết sau đó qua workflow và GET chi tiết, không phải 202 bảo đảm mua thành công.
 

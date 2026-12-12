@@ -80,9 +80,10 @@ Order là producer và sở hữu contract này ([order_events.py](../../package
 
 | type | Field payload | Ý nghĩa |
 | --- | --- | --- |
-| OrderStatusChanged | orderId, orderNumber, customerId, customerEmail, fromStatus, toStatus, reason, totalAmount, currency, paymentMethod | Đơn vừa chuyển từ `fromStatus` (NULL khi tạo đơn) sang `toStatus` |
+| OrderStatusChanged | orderId, orderNumber, customerId, customerEmail, fromStatus, toStatus, reason, totalAmount, currency, paymentMethod, locale | Đơn vừa chuyển từ `fromStatus` (NULL khi tạo đơn) sang `toStatus` |
 
 - `customerEmail`: email Identity trả về lúc khách đặt đơn, lưu ở `orders.customer_email`; NULL với đơn đặt trước khi có cột này. Chỉ có trong event vì Notification cần để gửi email; consumer không được ghi nó ra log.
+- `locale`: `vi` hoặc `en`, ngôn ngữ khách dùng khi đặt (`orders.customer_locale`). Thêm sau version 1 nên không bắt buộc: event thiếu field này là đơn cũ, coi là `vi`.
 - `reason`: mã từ chối hoặc lý do hủy, giống `reason` trong lịch sử trạng thái; có thể NULL.
 - `totalAmount` là chuỗi số nguyên VND như các command. Event không có version của đơn: subscriber chống trùng theo `(orderId, toStatus)` và đọc trạng thái hiện tại qua API khi cần.
 - Order publish với `mandatory=True`, nên queue `notification.events` được khai báo cùng topology của Order (`declare_topology(..., "order-service")`); event nằm chờ trong queue durable khi Notification chưa chạy.
@@ -90,6 +91,7 @@ Order là producer và sở hữu contract này ([order_events.py](../../package
 **Consumer: notification-service** (`apps/notification-service`, schema `commerce_notifications`).
 
 - Chỉ gửi email cho `toStatus` thuộc AWAITING_CONFIRMATION, PREPARING, SHIPPING, COMPLETED, CANCELLED, REJECTED; PROCESSING và CANCELLING là bước trung gian, bỏ qua. `customerEmail` NULL cũng bỏ qua. Message bị bỏ qua vẫn được ACK.
+- Email viết theo `locale` của event (tiếng Việt hoặc tiếng Anh, kể cả cách viết số tiền).
 - Nhận event thì render email và ghi một dòng `order_notifications` (PENDING) trong một transaction rồi mới ACK. Unique `(order_id, to_status)` làm event lặp (redelivery, hoặc outbox của Order publish lại với messageId mới) không tạo email thứ hai.
 - Sai type, sai schema hoặc envelope lỗi: `reject(requeue=False)` vào `notification.events.dead`. Lỗi tạm thời (DB) thì requeue sau 1 giây.
 - Vòng gửi riêng lấy từng dòng đến hạn bằng `FOR UPDATE SKIP LOCKED`, gửi SMTP, đánh dấu SENT. Lỗi SMTP thì lùi 30 giây, nhân đôi mỗi lần, tối đa 1 giờ; quá `NOTIFICATION_MAX_ATTEMPTS` lần thì FAILED. Chỉ lưu tên lớp exception, không lưu phản hồi SMTP (có thể chứa địa chỉ email).

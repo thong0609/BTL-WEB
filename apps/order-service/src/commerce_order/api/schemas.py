@@ -15,6 +15,7 @@ from pydantic import (
     model_validator,
 )
 
+from commerce_backend_common.order_events import CustomerLocale
 from commerce_backend_common.schemas import ApiModel, MoneyAmount, UtcDatetime
 from commerce_order.domain.enums import (
     OrderAction,
@@ -108,6 +109,8 @@ class CreateOrder(RequestModel):
     recipient: Recipient
     payment_method: PaymentMethod
     note: ShortNote = ""
+    # The language of the order emails; the web sends the one the page is in.
+    locale: CustomerLocale = "vi"
 
     @model_validator(mode="after")
     def unique_items(self) -> Self:

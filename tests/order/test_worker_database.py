@@ -542,6 +542,7 @@ def test_all_fourteen_events_dispatch_into_real_transactions(
                 body = OrderStatusChanged.model_validate(message.payload)
                 assert body.order_id == order_id
                 assert body.customer_email == "khach@example.test"
+                assert body.locale == "vi"
                 assert body.total_amount == str(row.total_amount)
             assert {(e.payload["fromStatus"], e.payload["toStatus"]) for e in events} == {
                 (h.from_status and h.from_status.value, h.to_status.value) for h in history

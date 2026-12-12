@@ -31,6 +31,7 @@ def status_changed(
         total_amount=str(order.total_amount),
         currency="VND",
         payment_method=str(order.payment_method),
+        locale="en" if order.customer_locale == "en" else "vi",
     )
     return OutboxMessage(
         message_type=ORDER_STATUS_CHANGED,
