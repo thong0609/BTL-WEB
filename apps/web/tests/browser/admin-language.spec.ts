@@ -52,3 +52,22 @@ test("admin product list is in English, and a failure keeps the server's detail 
   await page.getByRole("button", { name: "Reload" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Error:" })).toHaveText("Error: Could not load the products. (Details: database is down)");
 });
+
+test("inventory preview is in English, including the adjust dialog and the movement history", async ({ page }) => {
+  await page.route("**/api/v1/**", (route) =>
+    route.fulfill({ status: 401, json: { code: "AUTH_INVALID", message: "test", requestId: "ui-test" } }),
+  );
+  await page.goto("/admin/inventory?preview=1");
+  await expect(page).toHaveTitle(/^Inventory \|/);
+  await expect(page.getByRole("heading", { level: 1, name: /Inventory/ })).toBeVisible();
+  await expect(page.getByText("Using sample data. Changes only affect this session.")).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Available" })).toBeVisible();
+
+  await page.getByRole("button", { name: /^Adjust / }).first().click();
+  await expect(page.getByRole("heading", { name: "Adjust stock" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  await page.getByRole("button", { name: /^History of / }).first().click();
+  await expect(page.getByRole("heading", { name: "Movement history" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Time / reason" })).toBeVisible();
+});
