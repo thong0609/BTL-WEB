@@ -94,6 +94,8 @@ test("checkout renders quote; timeout and reload retry original body/key without
   await page.getByRole("button", { name: "Gửi lại yêu cầu đặt hàng" }).click();
   await expect(page).toHaveURL(`/orders/${accepted.orderId}`);
   expect(attempts).toHaveLength(2); expect(attempts[0].key).toBeTruthy(); expect(attempts[1]).toEqual(attempts[0]);
+  // The page is in Vietnamese, so the order emails will be too.
+  expect((attempts[0].body as { locale?: string }).locale).toBe("vi");
   const storage = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
   expect(storage).not.toContain("only-ui-test"); expect(storage).not.toContain(input.recipient.address);
 });

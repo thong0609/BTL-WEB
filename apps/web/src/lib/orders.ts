@@ -15,7 +15,7 @@ export type CartItem = { productId: string; quantity: number };
 export type QuoteItem = CartItem & { sku: string; name: string; unitPriceAmount: string; lineTotalAmount: string; catalogVersion: number };
 export type Quote = { items: QuoteItem[]; subtotalAmount: string; shippingFeeAmount: string; totalAmount: string; currency: "VND"; quotedAt: string };
 export type Recipient = { name: string; phone: string; address: string };
-export type CreateOrder = { items: (CartItem & { expectedUnitPriceAmount: string; expectedCatalogVersion: number })[]; expectedShippingFeeAmount: string; recipient: Recipient; paymentMethod: "COD" | "SIMULATED"; note: string };
+export type CreateOrder = { items: (CartItem & { expectedUnitPriceAmount: string; expectedCatalogVersion: number })[]; expectedShippingFeeAmount: string; recipient: Recipient; paymentMethod: "COD" | "SIMULATED"; note: string; locale: Locale };
 export type OrderSummary = { id: string; orderNumber: string; status: OrderStatus; paymentStatus: PaymentStatus | null; totalAmount: string; currency: "VND"; createdAt: string };
 export type OrderPage = { items: OrderSummary[]; page: number; pageSize: number; total: number };
 export type Order = Omit<Quote, "quotedAt"> & OrderSummary & {
@@ -85,8 +85,9 @@ export function parseOrder(v: unknown): Order {
 export function parseAccepted(v: unknown): Accepted { const row = object(v); if (!isUuid(row.orderId) || !text(row.orderNumber) || !status(row.status)) return invalid(); return row as Accepted; }
 export function parseAction(v: unknown): ActionResult { const row = object(v); if (!isUuid(row.orderId) || !status(row.status) || !["RUNNING", "WAITING", "DONE", "NEEDS_ATTENTION"].includes(row.workflowState as string)) return invalid(); return row as ActionResult; }
 export function formatMoney(amount: string, locale: Locale) { return money(amount) ? formatAmount(amount, locale) : "—"; }
-export function createPayload(quote: Quote, recipient: Recipient, paymentMethod: "COD" | "SIMULATED", note: string): CreateOrder {
-  return { items: quote.items.map((i) => ({ productId: i.productId, quantity: i.quantity, expectedUnitPriceAmount: i.unitPriceAmount, expectedCatalogVersion: i.catalogVersion })), expectedShippingFeeAmount: quote.shippingFeeAmount, recipient, paymentMethod, note };
+/** `locale` is the language the page is in: Order writes the order emails in it. */
+export function createPayload(quote: Quote, recipient: Recipient, paymentMethod: "COD" | "SIMULATED", note: string, locale: Locale): CreateOrder {
+  return { items: quote.items.map((i) => ({ productId: i.productId, quantity: i.quantity, expectedUnitPriceAmount: i.unitPriceAmount, expectedCatalogVersion: i.catalogVersion })), expectedShippingFeeAmount: quote.shippingFeeAmount, recipient, paymentMethod, note, locale };
 }
 export function orderBase(admin: boolean) { return admin ? "/admin/orders" : "/orders"; }
 export function actionPath(id: string, action: OrderAction, admin: boolean) {

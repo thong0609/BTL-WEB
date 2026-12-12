@@ -2434,6 +2434,13 @@
         "note":
           "type": "string"
           "maxLength": 1000
+        "locale":
+          "type": "string"
+          "description": "Language of the order emails; the web sends the language the page is in."
+          "enum":
+            - "vi"
+            - "en"
+          "default": "vi"
       "required":
         - "items"
         - "expectedShippingFeeAmount"

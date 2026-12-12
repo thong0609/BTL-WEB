@@ -18,13 +18,15 @@ from commerce_order.api.schemas import (
 from commerce_order.domain.enums import PaymentMethod
 from commerce_order.domain.money import PG_BIGINT_MAX
 from commerce_order.main import create_app
+from commerce_order.services.idempotency import creation_hash
 from commerce_order.settings import Settings
 
 
 def test_existing_http_fixtures_roundtrip_camel_case_string_money(create_payload, quote_payload):
     order = CreateOrder.model_validate(create_payload)
     assert order.items[0].expected_unit_price_amount == 200000
-    assert order.model_dump(mode="json") == create_payload
+    # locale is optional on the wire and defaults to Vietnamese.
+    assert order.model_dump(mode="json") == {**create_payload, "locale": "vi"}
     quote = Quote.model_validate(quote_payload)
     assert quote.model_dump(mode="json") == quote_payload
     assert quote.total_amount == 430000
@@ -233,3 +235,18 @@ def test_schema_validation_uses_existing_http_400_envelope(create_payload):
     assert response.status_code == 400
     assert response.json()["code"] == "VALIDATION_ERROR"
     assert response.json()["requestId"] == response.headers["X-Request-Id"]
+
+
+def test_locale_defaults_to_vietnamese_and_rejects_other_languages(create_payload):
+    assert CreateOrder.model_validate(create_payload).locale == "vi"
+    assert CreateOrder.model_validate({**create_payload, "locale": "en"}).locale == "en"
+    with pytest.raises(ValidationError):
+        CreateOrder.model_validate({**create_payload, "locale": "fr"})
+
+
+def test_requests_hashed_before_locale_existed_still_match(create_payload):
+    # A key stored before the field existed must still replay, not report a conflict.
+    without = creation_hash(CreateOrder.model_validate(create_payload))
+    explicit = creation_hash(CreateOrder.model_validate({**create_payload, "locale": "vi"}))
+    english = creation_hash(CreateOrder.model_validate({**create_payload, "locale": "en"}))
+    assert without == explicit != english

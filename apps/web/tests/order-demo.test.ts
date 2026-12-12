@@ -18,7 +18,7 @@ test("demo replay uses one sample order and customer cannot access admin actions
   const demo = new OrderDemo(0);
   assert.equal(demo.handle("GET", url("/admin/orders"), "CUSTOMER", {}).status, 403);
   const quote = parseQuote(demo.handle("POST", url("/orders/quote"), "CUSTOMER", { items: demoCart }).body);
-  const body = createPayload(quote, { name: "Demo", phone: "0900000001", address: "Địa chỉ mẫu trong demo" }, "COD", "");
+  const body = createPayload(quote, { name: "Demo", phone: "0900000001", address: "Địa chỉ mẫu trong demo" }, "COD", "", "vi");
   const first = demo.handle("POST", url("/orders"), "CUSTOMER", body, "one");
   assert.equal(first.status, 202);
   const accepted = parseAccepted(first.body);
