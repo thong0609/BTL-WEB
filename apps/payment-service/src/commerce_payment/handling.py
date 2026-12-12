@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,6 +13,7 @@ from commerce_payment.contracts import (
     CancelCodPayment,
     Command,
     InitializeCodPayment,
+    InitializePayOsPayment,
     PaymentMessageError,
     ProcessPayment,
     RecordCodCollection,
@@ -21,6 +22,8 @@ from commerce_payment.contracts import (
     parse_command,
     payload_hash,
 )
+from commerce_payment.payos import PAYOS_FAILURE, PayOsError, create_payment_link, verify_webhook_signature
+from commerce_payment.settings import Settings
 from commerce_payment.models import (
     DemoConfiguration,
     OutboxMessage,
@@ -106,6 +109,8 @@ async def _handle(
         return _reject(session, envelope, command, "OPERATION_CONFLICT", payment, now)
     if isinstance(command, InitializeCodPayment):
         return await _initialize(session, envelope, command, now)
+    if isinstance(command, InitializePayOsPayment):
+        return await _initialize_payos(session, envelope, command, now)
     if isinstance(command, ProcessPayment):
         return await _process(session, envelope, command, now)
     if isinstance(command, RecordCodCollection):
@@ -236,6 +241,156 @@ async def _initialize(
         envelope,
         now,
         {"method": "COD", "amount": str(payment.amount), "currency": payment.currency},
+    )
+    return PaymentHandleResult("applied", payment.id, "PaymentInitialized")
+
+
+async def apply_payos_webhook(
+    session: AsyncSession,
+    body: dict[str, object],
+    *,
+    settings: Settings,
+    now: datetime | None = None,
+) -> Literal["applied", "ignored", "duplicate"]:
+    moment = now or datetime.now(UTC)
+    async with session.begin():
+        try:
+            payload = verify_webhook_signature(body, settings.payos_checksum_key.get_secret_value())
+        except PayOsError:
+            raise
+        if not body.get("success"):
+            return "ignored"
+        payment = await session.scalar(
+            select(PaymentAttempt)
+            .where(PaymentAttempt.payos_order_code == payload.order_code)
+            .with_for_update()
+        )
+        if payment is None or payment.method != "PAYOS":
+            return "ignored"
+        if payment.status == "SUCCEEDED":
+            return "duplicate"
+        if payment.status != "PENDING":
+            return "ignored"
+        if payment.amount != payload.amount:
+            raise PayOsError("AMOUNT_MISMATCH")
+        previous = payment.status
+        payment.status = "SUCCEEDED"
+        payment.version += 1
+        payment.succeeded_at = moment
+        payment.updated_at = moment
+        if payload.payment_link_id:
+            payment.payos_payment_link_id = payload.payment_link_id
+        message_id = uuid4()
+        _history_row(
+            session,
+            payment,
+            None,
+            "PAYMENT",
+            previous,
+            payment.operation_id,
+            message_id,
+            moment,
+            payload.reference,
+            "SYSTEM",
+            None,
+        )
+        _queue(
+            session,
+            "PaymentSucceeded",
+            "PAYMENT",
+            payment.id,
+            payment.version,
+            payment.order_id,
+            payment,
+            payment.operation_id,
+            payment.operation_id,
+            message_id,
+            moment,
+            {
+                "method": "PAYOS",
+                "amount": str(payment.amount),
+                "currency": payment.currency,
+            },
+        )
+        return "applied"
+
+
+async def _initialize_payos(
+    session: AsyncSession,
+    envelope: MessageEnvelope,
+    command: InitializePayOsPayment,
+    now: datetime,
+) -> PaymentHandleResult:
+    existing = await _lock_order(session, command.order_id)
+    if existing is not None:
+        return _reject(session, envelope, command, "PAYMENT_ALREADY_EXISTS", existing, now)
+    order_code = await session.scalar(text("SELECT nextval('commerce_payments.payos_order_code_seq')"))
+    if order_code is None:
+        raise PaymentMessageError("PAYOS_ORDER_CODE_UNAVAILABLE")
+    settings = Settings()
+    payment_id = uuid4()
+    try:
+        link = await create_payment_link(
+            settings,
+            order_code=int(order_code),
+            amount=command.amount,
+            order_id=command.order_id,
+            payment_id=payment_id,
+        )
+    except PayOsError:
+        payment = _new_payos_payment(
+            command,
+            payment_id=payment_id,
+            order_code=int(order_code),
+            status="FAILED",
+            now=now,
+            checkout_url=None,
+            link_id=None,
+            expires_at=None,
+            failure_code=PAYOS_FAILURE,
+            succeeded_at=None,
+            failed_at=now,
+        )
+        session.add(payment)
+        await session.flush()
+        _history(session, payment, None, command.operation_id, envelope, now, None, "SYSTEM", None)
+        _emit(
+            session,
+            "PaymentFailed",
+            payment,
+            command.operation_id,
+            envelope,
+            now,
+            {"code": PAYOS_FAILURE},
+        )
+        return PaymentHandleResult("applied", payment.id, "PaymentFailed")
+    expires_at = None
+    if settings.payos_link_ttl_seconds:
+        expires_at = now + timedelta(seconds=settings.payos_link_ttl_seconds)
+    payment = _new_payos_payment(
+        command,
+        payment_id=payment_id,
+        order_code=link.order_code,
+        status="PENDING",
+        now=now,
+        checkout_url=link.checkout_url,
+        link_id=link.payment_link_id,
+        expires_at=expires_at,
+        failure_code=None,
+        succeeded_at=None,
+        failed_at=None,
+    )
+    session.add(payment)
+    await session.flush()
+    _history(session, payment, None, command.operation_id, envelope, now, None, "SYSTEM", None)
+    _emit(
+        session,
+        "PaymentInitialized",
+        payment,
+        command.operation_id,
+        envelope,
+        now,
+        {"method": "PAYOS", "amount": str(payment.amount), "currency": payment.currency},
     )
     return PaymentHandleResult("applied", payment.id, "PaymentInitialized")
 
@@ -617,7 +772,7 @@ async def _settle(session: AsyncSession, now: datetime) -> int:
 
 
 def _new_payment(
-    command: InitializeCodPayment | ProcessPayment,
+    command: InitializeCodPayment | ProcessPayment | InitializePayOsPayment,
     method: str,
     scenario: str | None,
     status: str,
@@ -645,6 +800,53 @@ def _new_payment(
         succeeded_at=None,
         failed_at=None,
         cancelled_at=None,
+        payos_order_code=None,
+        payos_payment_link_id=None,
+        payos_checkout_url=None,
+        payos_expires_at=None,
+    )
+
+
+def _new_payos_payment(
+    command: InitializePayOsPayment,
+    *,
+    payment_id: UUID,
+    order_code: int,
+    status: Literal["PENDING", "FAILED"],
+    now: datetime,
+    checkout_url: str | None,
+    link_id: str | None,
+    expires_at: datetime | None,
+    failure_code: str | None,
+    succeeded_at: datetime | None,
+    failed_at: datetime | None,
+) -> PaymentAttempt:
+    return PaymentAttempt(
+        id=payment_id,
+        order_id=command.order_id,
+        customer_id=command.customer_id,
+        operation_id=command.operation_id,
+        request_hash=command_hash(command),
+        method="PAYOS",
+        amount=command.amount,
+        currency=command.currency,
+        status=status,
+        simulation_scenario=None,
+        resolve_after=None,
+        failure_code=failure_code,
+        collection_operation_id=None,
+        cancel_operation_id=None,
+        collected_by=None,
+        version=1,
+        created_at=now,
+        updated_at=now,
+        succeeded_at=succeeded_at,
+        failed_at=failed_at,
+        cancelled_at=None,
+        payos_order_code=order_code,
+        payos_payment_link_id=link_id,
+        payos_checkout_url=checkout_url,
+        payos_expires_at=expires_at,
     )
 
 

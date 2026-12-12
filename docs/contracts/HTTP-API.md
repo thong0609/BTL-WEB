@@ -67,7 +67,8 @@ Caller Catalog đang theo [OpenAPI internal dự thảo](catalog-internal.openap
 | POST | `/orders` | Order CUSTOMER | 202 + orderId |
 | GET | `/orders`, `/orders/{id}` | Order chủ đơn | Kể cả PROCESSING/REJECTED |
 | POST | `/orders/{id}/cancel` | Order chủ đơn | 202, hoặc trạng thái hiện có nếu đã hủy |
-| GET | `/payments/{id}` | Payment chủ sở hữu | Payment và refund tóm tắt, không secret |
+| GET | `/payments/{id}` | Payment chủ sở hữu | Payment và refund tóm tắt; với `method=PAYOS` có thêm `payos.checkoutUrl` / `orderCode`, không secret cổng |
+| POST | `/webhooks/payos` | payOS (chữ ký HMAC) | Xác nhận thanh toán; idempotent khi đã `SUCCEEDED` |
 | GET/POST/PATCH | `/admin/products`, `/admin/products/{id}` | Catalog ADMIN | Sản phẩm gồm DRAFT/ngừng bán |
 | POST/DELETE | `/admin/products/{id}/images`, `/admin/products/{id}/images/{imageId}` | Catalog ADMIN | Upload ảnh/loại ảnh |
 | GET/POST/PATCH | `/admin/categories`, `/admin/categories/{id}` | Catalog ADMIN | Danh mục |

@@ -27,7 +27,7 @@ Tất cả ID UUID; occurredAt UTC; version là phiên bản schema, khác payme
 | Exchange durable | Loại | Routing key | Queue durable | Consumer |
 | --- | --- | --- | --- | --- |
 | commerce.commands | direct | inventory.reserve/release/commit | inventory.commands | Inventory |
-| commerce.commands | direct | payment.initialize-cod/process/collect-cod/cancel-cod/refund | payment.commands | Payment |
+| commerce.commands | direct | payment.initialize-cod/initialize-payos/process/collect-cod/cancel-cod/refund | payment.commands | Payment |
 | commerce.events | topic | inventory.stock-reserved/stock-reservation-failed/stock-released/stock-release-failed/stock-committed/stock-commit-failed | order.events | Order |
 | commerce.events | topic | payment.initialized/succeeded/failed/cod-collected/cod-cancelled/refunded/refund-failed/command-rejected | order.events | Order |
 
@@ -43,6 +43,7 @@ Mọi command có orderId và operationId. Các số tiền là chuỗi nguyên 
 | ReleaseStock | Order → Inventory | reservationId, reason | RESERVED; RELEASED trả kết quả đã hoàn tất; COMMITTED từ chối |
 | CommitStock | Order → Inventory | reservationId | RESERVED; COMMITTED trả kết quả cũ; RELEASED từ chối |
 | InitializeCodPayment | Order → Payment | customerId, amount, currency | Một payment/order, chờ thu |
+| InitializePayOsPayment | Order → Payment | customerId, amount, currency | Một payment/order, link QR payOS PENDING |
 | ProcessPayment | Order → Payment | customerId, amount, currency | Kịch bản do Payment đọc config demo, không nằm trong command khách |
 | RecordCodCollection | Order → Payment | paymentId, collectedBy | COD AWAITING_COLLECTION; actor ADMIN đã được Order kiểm tra |
 | CancelCodPayment | Order → Payment | paymentId, reason | COD chưa thu |

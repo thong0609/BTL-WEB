@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,11 +16,15 @@ from commerce_payment.models import (
     PaymentAttempt,
     RefundAttempt,
 )
+from commerce_payment.handling import apply_payos_webhook
+from commerce_payment.payos import PayOsError
 from commerce_payment.security import CurrentUser, DemoAdmin, InternalCaller
-from commerce_payment.views import DemoScenario, PaymentView, RefundView
+from commerce_payment.settings import Settings
+from commerce_payment.views import DemoScenario, PayOsCheckoutView, PaymentView, RefundView
 
 router = APIRouter()
 SessionDep = Annotated[AsyncSession, Depends(session_dependency)]
+SettingsDep = Annotated[Settings, Depends(Settings)]
 
 
 @router.get("/api/v1/payments/{payment_id}", response_model=PaymentView)
@@ -95,10 +99,41 @@ async def put_demo_scenario(
     return body
 
 
+@router.post("/webhooks/payos", tags=["webhooks"])
+async def payos_webhook(request: Request, session: SessionDep, settings: SettingsDep) -> Response:
+    if settings.payos_checksum_key is None:
+        raise ServiceError(503, "DEPENDENCY_UNAVAILABLE", "payOS webhook is not configured")
+    try:
+        body = await request.json()
+    except Exception as exc:
+        raise ServiceError(400, "VALIDATION_ERROR", "Invalid JSON body") from exc
+    if not isinstance(body, dict):
+        raise ServiceError(400, "VALIDATION_ERROR", "Invalid JSON body")
+    try:
+        outcome = await apply_payos_webhook(session, body, settings=settings)
+    except PayOsError as failure:
+        if failure.code == "INVALID_SIGNATURE":
+            raise ServiceError(401, "UNAUTHORIZED", "Invalid payOS signature") from failure
+        if failure.code == "AMOUNT_MISMATCH":
+            raise ServiceError(409, "CONFLICT", "Payment amount mismatch") from failure
+        raise ServiceError(400, "VALIDATION_ERROR", "Invalid payOS payload") from failure
+    if outcome == "duplicate":
+        return Response(status_code=200, content="OK")
+    if outcome == "ignored":
+        return Response(status_code=200, content="IGNORED")
+    return Response(status_code=200, content="OK")
+
+
 def _payment_view(payment: PaymentAttempt, refund: RefundAttempt | None) -> PaymentView:
     refund_view = None
     if refund is not None:
         refund_view = RefundView(id=refund.id, status=refund.status, amount=refund.amount)
+    payos_view = None
+    if payment.method == "PAYOS" and payment.payos_checkout_url and payment.payos_order_code is not None:
+        payos_view = PayOsCheckoutView(
+            checkout_url=payment.payos_checkout_url,
+            order_code=payment.payos_order_code,
+        )
     return PaymentView(
         id=payment.id,
         order_id=payment.order_id,
@@ -108,4 +143,5 @@ def _payment_view(payment: PaymentAttempt, refund: RefundAttempt | None) -> Paym
         status=payment.status,
         version=payment.version,
         refund=refund_view,
+        payos=payos_view,
     )

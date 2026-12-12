@@ -54,6 +54,14 @@ class ProcessPayment(ApiModel):
     currency: Literal["VND"]
 
 
+class InitializePayOsPayment(ApiModel):
+    order_id: UUID
+    operation_id: UUID
+    customer_id: UUID
+    amount: VndAmount
+    currency: Literal["VND"]
+
+
 class RecordCodCollection(ApiModel):
     order_id: UUID
     operation_id: UUID
@@ -88,11 +96,17 @@ class RefundPayment(ApiModel):
 
 
 Command = (
-    InitializeCodPayment | ProcessPayment | RecordCodCollection | CancelCodPayment | RefundPayment
+    InitializeCodPayment
+    | InitializePayOsPayment
+    | ProcessPayment
+    | RecordCodCollection
+    | CancelCodPayment
+    | RefundPayment
 )
 
 _COMMANDS: dict[str, type[Command]] = {
     "InitializeCodPayment": InitializeCodPayment,
+    "InitializePayOsPayment": InitializePayOsPayment,
     "ProcessPayment": ProcessPayment,
     "RecordCodCollection": RecordCodCollection,
     "CancelCodPayment": CancelCodPayment,
