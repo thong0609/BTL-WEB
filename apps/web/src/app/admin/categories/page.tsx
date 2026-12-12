@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { getAdminToken } from "@/lib/auth/admin-token";
-import { ApiError } from "@/lib/api-client";
 import {
   Category,
   CategoryInput,
@@ -13,8 +12,14 @@ import {
   isValidSlug,
   patchAdminCategory,
 } from "@/lib/catalog";
+import { useMessages, useMessagesRef } from "@/i18n/client";
+import { adminErrorText } from "@/i18n/errors";
 
 export default function AdminCategoriesPage() {
+  const m = useMessages();
+  const latest = useMessagesRef();
+  const a = m.admin;
+  const c = a.categories;
   const [categories, setCategories] = useState<Category[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -51,12 +56,12 @@ export default function AdminCategoriesPage() {
       })
       .catch((err: unknown) => {
         if (!controller.signal.aborted) {
-          setError(err instanceof ApiError ? err.message : "Không thể tải danh sách danh mục.");
+          setError(adminErrorText(err, latest.current.admin.categories.loadFailed, latest.current));
           setLoading(false);
         }
       });
     return () => controller.abort();
-  }, [page, pageSize, reloadTick]);
+  }, [page, pageSize, reloadTick, latest]);
 
   const triggerReload = () => {
     setLoading(true);
@@ -75,11 +80,11 @@ export default function AdminCategoriesPage() {
     const trimmedName = name.trim();
     const trimmedSlug = slug.trim();
     if (!trimmedName) {
-      setError("Tên danh mục không được để trống.");
+      setError(c.nameRequired);
       return;
     }
     if (!isValidSlug(trimmedSlug)) {
-      setError("Slug không hợp lệ (chỉ gồm chữ thường a-z, số 0-9 và dấu gạch ngang -).");
+      setError(a.common.slugInvalid);
       return;
     }
     setActionLoading(true);
@@ -95,7 +100,7 @@ export default function AdminCategoriesPage() {
         payload.description = description.trim();
       }
       await createAdminCategory(payload, await getAdminToken());
-      setSuccessMsg("Tạo danh mục thành công.");
+      setSuccessMsg(c.created);
       setName("");
       setSlug("");
       setDescription("");
@@ -103,7 +108,7 @@ export default function AdminCategoriesPage() {
       setIsCreating(false);
       triggerReload();
     } catch (err: unknown) {
-      setError(err instanceof ApiError ? err.message : "Lỗi khi tạo danh mục.");
+      setError(adminErrorText(err, c.createFailed, m));
     } finally {
       setActionLoading(false);
     }
@@ -121,11 +126,11 @@ export default function AdminCategoriesPage() {
     const trimmedName = editName.trim();
     const trimmedSlug = editSlug.trim();
     if (!trimmedName) {
-      setError("Tên danh mục không được để trống.");
+      setError(c.nameRequired);
       return;
     }
     if (!isValidSlug(trimmedSlug)) {
-      setError("Slug không hợp lệ (chỉ gồm chữ thường a-z, số 0-9 và dấu gạch ngang -).");
+      setError(a.common.slugInvalid);
       return;
     }
     setActionLoading(true);
@@ -139,11 +144,11 @@ export default function AdminCategoriesPage() {
         isVisible: editVisible,
       };
       await patchAdminCategory(id, patch, await getAdminToken());
-      setSuccessMsg("Cập nhật danh mục thành công.");
+      setSuccessMsg(c.updated);
       setEditingId(null);
       triggerReload();
     } catch (err: unknown) {
-      setError(err instanceof ApiError ? err.message : "Lỗi khi cập nhật danh mục.");
+      setError(adminErrorText(err, c.updateFailed, m));
     } finally {
       setActionLoading(false);
     }
@@ -155,12 +160,10 @@ export default function AdminCategoriesPage() {
     setSuccessMsg(null);
     try {
       await patchAdminCategory(cat.id, { isVisible: !cat.isVisible }, await getAdminToken());
-      setSuccessMsg(
-        `Đã ${!cat.isVisible ? "hiển thị" : "ẩn"} danh mục "${cat.name}". Lưu ý: ẩn danh mục không tự ngừng kinh doanh sản phẩm thuộc danh mục này.`
-      );
+      setSuccessMsg(!cat.isVisible ? c.shown(cat.name) : c.hidden(cat.name));
       triggerReload();
     } catch (err: unknown) {
-      setError(err instanceof ApiError ? err.message : "Lỗi khi cập nhật trạng thái hiển thị.");
+      setError(adminErrorText(err, c.visibilityFailed, m));
     } finally {
       setActionLoading(false);
     }
@@ -174,9 +177,9 @@ export default function AdminCategoriesPage() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Quản trị danh mục</h1>
+            <h1 className="text-2xl font-bold tracking-tight">{c.title}</h1>
             <p className="text-sm text-neutral-600 mt-1">
-              Tạo, sửa, ẩn/hiện danh mục. Danh mục đang được sản phẩm tham chiếu được bảo vệ toàn vẹn (không xóa).
+              {c.lead}
             </p>
           </div>
           <div className="flex space-x-2">
@@ -185,14 +188,14 @@ export default function AdminCategoriesPage() {
               onClick={triggerReload}
               className="px-3 py-2 border border-black rounded text-sm font-medium hover:bg-neutral-100"
             >
-              Tải lại
+              {a.common.reload}
             </button>
             <button
               type="button"
               onClick={() => setIsCreating((prev) => !prev)}
               className="px-4 py-2 bg-black text-white rounded text-sm font-semibold hover:bg-neutral-800"
             >
-              {isCreating ? "Đóng biểu mẫu" : "+ Tạo danh mục"}
+              {isCreating ? c.close : c.create}
             </button>
           </div>
         </div>
@@ -202,7 +205,7 @@ export default function AdminCategoriesPage() {
             role="alert"
             className="p-4 mb-6 bg-white border-2 border-black text-black rounded text-sm font-medium"
           >
-            Lỗi: {error}
+            {a.common.error(error)}
           </div>
         )}
         {successMsg && (
@@ -219,17 +222,17 @@ export default function AdminCategoriesPage() {
             onSubmit={handleCreate}
             className="bg-white p-6 rounded border border-black mb-8 space-y-4"
           >
-            <h2 className="text-base font-bold">Thêm danh mục mới</h2>
+            <h2 className="text-base font-bold">{c.newTitle}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label htmlFor="create-name" className="block text-xs font-semibold mb-1">
-                  Tên danh mục *
+                  {c.name}
                 </label>
                 <input
                   id="create-name"
                   type="text"
                   maxLength={100}
-                  placeholder="Ví dụ: Bàn phím cơ"
+                  placeholder={c.namePlaceholder}
                   value={name}
                   onChange={(e) => handleNameChange(e.target.value)}
                   required
@@ -238,7 +241,7 @@ export default function AdminCategoriesPage() {
               </div>
               <div>
                 <label htmlFor="create-slug" className="block text-xs font-semibold mb-1">
-                  Slug định danh URL *
+                  {c.slug}
                 </label>
                 <input
                   id="create-slug"
@@ -255,12 +258,12 @@ export default function AdminCategoriesPage() {
 
             <div>
               <label htmlFor="create-desc" className="block text-xs font-semibold mb-1">
-                Mô tả
+                {a.common.description}
               </label>
               <textarea
                 id="create-desc"
                 rows={2}
-                placeholder="Mô tả danh mục..."
+                placeholder={c.descriptionPlaceholder}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 className="w-full border border-neutral-400 rounded px-3 py-1.5 text-sm focus:border-black focus:outline-none"
@@ -276,7 +279,7 @@ export default function AdminCategoriesPage() {
                 className="h-4 w-4 rounded border-neutral-400"
               />
               <label htmlFor="create-visible" className="text-sm font-medium">
-                Hiển thị trên điều hướng công khai
+                {c.visibleInNav}
               </label>
             </div>
 
@@ -286,14 +289,14 @@ export default function AdminCategoriesPage() {
                 onClick={() => setIsCreating(false)}
                 className="px-4 py-1.5 text-sm text-neutral-600 hover:text-black underline"
               >
-                Hủy
+                {a.common.cancel}
               </button>
               <button
                 type="submit"
                 disabled={actionLoading}
                 className="px-5 py-1.5 text-sm font-semibold bg-black text-white rounded hover:bg-neutral-800 disabled:opacity-50"
               >
-                {actionLoading ? "Đang lưu..." : "Tạo danh mục"}
+                {actionLoading ? a.common.saving : c.submit}
               </button>
             </div>
           </form>
@@ -301,22 +304,22 @@ export default function AdminCategoriesPage() {
 
         {loading ? (
           <div className="py-16 text-center text-neutral-600 text-sm font-medium">
-            Đang tải danh mục...
+            {c.loading}
           </div>
         ) : categories.length === 0 ? (
           <div className="py-16 text-center bg-white rounded border border-neutral-300">
-            <p className="text-neutral-600 text-sm font-medium">Chưa có danh mục nào.</p>
+            <p className="text-neutral-600 text-sm font-medium">{c.empty}</p>
           </div>
         ) : (
           <div className="bg-white rounded border border-neutral-300 overflow-x-auto">
             <table className="min-w-full divide-y divide-neutral-200 text-sm">
               <thead className="bg-neutral-100 text-black font-semibold text-xs uppercase tracking-wider text-left">
                 <tr>
-                  <th className="px-6 py-3">Tên danh mục</th>
+                  <th className="px-6 py-3">{c.columnName}</th>
                   <th className="px-6 py-3">Slug</th>
-                  <th className="px-6 py-3">Mô tả</th>
-                  <th className="px-6 py-3">Hiển thị</th>
-                  <th className="px-6 py-3 text-right">Thao tác</th>
+                  <th className="px-6 py-3">{a.common.description}</th>
+                  <th className="px-6 py-3">{c.visible}</th>
+                  <th className="px-6 py-3 text-right">{a.common.actions}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200 bg-white">
@@ -328,7 +331,7 @@ export default function AdminCategoriesPage() {
                         <td className="px-6 py-3">
                           <input
                             type="text"
-                            aria-label="Tên danh mục chỉnh sửa"
+                            aria-label={c.editName}
                             value={editName}
                             onChange={(e) => setEditName(e.target.value)}
                             className="border border-black px-2 py-1 text-sm rounded w-full"
@@ -337,7 +340,7 @@ export default function AdminCategoriesPage() {
                         <td className="px-6 py-3">
                           <input
                             type="text"
-                            aria-label="Slug danh mục chỉnh sửa"
+                            aria-label={c.editSlug}
                             value={editSlug}
                             onChange={(e) => setEditSlug(e.target.value)}
                             className="border border-black px-2 py-1 text-xs rounded w-full font-mono"
@@ -346,7 +349,7 @@ export default function AdminCategoriesPage() {
                         <td className="px-6 py-3">
                           <input
                             type="text"
-                            aria-label="Mô tả danh mục chỉnh sửa"
+                            aria-label={c.editDescription}
                             value={editDesc}
                             onChange={(e) => setEditDesc(e.target.value)}
                             className="border border-black px-2 py-1 text-xs rounded w-full"
@@ -359,7 +362,7 @@ export default function AdminCategoriesPage() {
                               checked={editVisible}
                               onChange={(e) => setEditVisible(e.target.checked)}
                             />
-                            <span>Hiển thị</span>
+                            <span>{c.visible}</span>
                           </label>
                         </td>
                         <td className="px-6 py-3 text-right space-x-2 whitespace-nowrap">
@@ -369,14 +372,14 @@ export default function AdminCategoriesPage() {
                             onClick={() => handleUpdate(cat.id)}
                             className="px-3 py-1 bg-black text-white rounded text-xs font-semibold hover:bg-neutral-800"
                           >
-                            Lưu
+                            {a.common.save}
                           </button>
                           <button
                             type="button"
                             onClick={() => setEditingId(null)}
                             className="px-3 py-1 border border-neutral-400 rounded text-xs hover:bg-neutral-100"
                           >
-                            Hủy
+                            {a.common.cancel}
                           </button>
                         </td>
                       </tr>
@@ -398,7 +401,7 @@ export default function AdminCategoriesPage() {
                               : "bg-white text-neutral-700 border-neutral-400"
                           }`}
                         >
-                          {cat.isVisible ? "Hiển thị (VISIBLE)" : "Đang ẩn (HIDDEN)"}
+                          {cat.isVisible ? c.visibleBadge : c.hiddenBadge}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-right space-x-3 whitespace-nowrap">
@@ -408,14 +411,14 @@ export default function AdminCategoriesPage() {
                           onClick={() => toggleVisibility(cat)}
                           className="text-xs text-neutral-700 hover:text-black underline"
                         >
-                          {cat.isVisible ? "Ẩn danh mục" : "Hiện danh mục"}
+                          {cat.isVisible ? c.hide : c.show}
                         </button>
                         <button
                           type="button"
                           onClick={() => startEdit(cat)}
                           className="text-xs font-semibold text-black hover:underline"
                         >
-                          Chỉnh sửa
+                          {a.common.edit}
                         </button>
                       </td>
                     </tr>
@@ -437,10 +440,10 @@ export default function AdminCategoriesPage() {
               }}
               className="px-3 py-1.5 border border-black rounded disabled:opacity-40 hover:bg-neutral-100"
             >
-              Trước
+              {a.common.previous}
             </button>
             <span className="px-3 py-1.5 text-neutral-700">
-              Trang {page} / {totalPages}
+              {a.common.pageOf(page, totalPages)}
             </span>
             <button
               type="button"
@@ -451,7 +454,7 @@ export default function AdminCategoriesPage() {
               }}
               className="px-3 py-1.5 border border-black rounded disabled:opacity-40 hover:bg-neutral-100"
             >
-              Sau
+              {a.common.next}
             </button>
           </div>
         )}

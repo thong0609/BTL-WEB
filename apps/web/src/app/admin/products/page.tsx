@@ -15,8 +15,14 @@ import {
   formatVND,
   patchAdminProduct,
 } from "@/lib/catalog";
+import { useLocale, useMessages, useMessagesRef } from "@/i18n/client";
+import { adminErrorText } from "@/i18n/errors";
 
 export default function AdminProductsPage() {
+  const m = useMessages();
+  const latest = useMessagesRef();
+  const a = m.admin;
+  const locale = useLocale();
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [total, setTotal] = useState(0);
@@ -70,7 +76,7 @@ export default function AdminProductsPage() {
       })
       .catch((err: unknown) => {
         if (!controller.signal.aborted) {
-          setError(err instanceof ApiError ? err.message : "Không thể tải danh sách sản phẩm.");
+          setError(adminErrorText(err, latest.current.admin.products.loadFailed, latest.current));
           setLoading(false);
         }
       });
@@ -85,6 +91,7 @@ export default function AdminProductsPage() {
     appliedMaxPrice,
     sort,
     reloadTick,
+    latest,
   ]);
 
   const triggerReload = () => {
@@ -99,7 +106,7 @@ export default function AdminProductsPage() {
       maxPriceInput &&
       Number.parseInt(minPriceInput, 10) > Number.parseInt(maxPriceInput, 10)
     ) {
-      setError("Giá tối thiểu không được lớn hơn giá tối đa.");
+      setError(a.products.priceRange);
       return;
     }
     setLoading(true);
@@ -129,7 +136,7 @@ export default function AdminProductsPage() {
     if (product.status === newStatus) return;
     if (
       newStatus === "DISCONTINUED" &&
-      !window.confirm(`Xác nhận ngừng kinh doanh sản phẩm "${product.name}"?`)
+      !window.confirm(a.common.discontinueConfirm(product.name))
     ) {
       return;
     }
@@ -145,13 +152,13 @@ export default function AdminProductsPage() {
         },
         await getAdminToken()
       );
-      setSuccessMsg(`Đã chuyển trạng thái "${product.name}" sang ${newStatus}.`);
+      setSuccessMsg(a.products.statusChanged(product.name, newStatus));
       triggerReload();
     } catch (err: unknown) {
       if (err instanceof ApiError && err.status === 409) {
-        setError("Xung đột phiên bản (expectedVersion)! Vui lòng bấm Tải lại để lấy dữ liệu mới nhất.");
+        setError(a.common.versionConflict);
       } else {
-        setError(err instanceof ApiError ? err.message : "Lỗi khi cập nhật trạng thái.");
+        setError(adminErrorText(err, a.products.statusFailed, m));
       }
     } finally {
       setActionLoading(false);
@@ -166,9 +173,9 @@ export default function AdminProductsPage() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Quản trị sản phẩm</h1>
+            <h1 className="text-2xl font-bold tracking-tight">{a.products.title}</h1>
             <p className="text-sm text-neutral-600 mt-1">
-              Quản lý toàn bộ sản phẩm cửa hàng (DRAFT, ACTIVE, DISCONTINUED).
+              {a.products.lead}
             </p>
           </div>
           <div className="flex space-x-2">
@@ -177,13 +184,13 @@ export default function AdminProductsPage() {
               onClick={triggerReload}
               className="px-3 py-2 border border-black rounded text-sm font-medium hover:bg-neutral-100"
             >
-              Tải lại
+              {a.common.reload}
             </button>
             <Link
               href="/admin/products/new"
               className="px-4 py-2 bg-black text-white rounded text-sm font-semibold hover:bg-neutral-800"
             >
-              + Tạo sản phẩm mới
+              {a.products.create}
             </Link>
           </div>
         </div>
@@ -193,7 +200,7 @@ export default function AdminProductsPage() {
             role="alert"
             className="p-4 mb-6 bg-white border-2 border-black text-black rounded text-sm font-medium"
           >
-            Lỗi: {error}
+            {a.common.error(error)}
           </div>
         )}
         {successMsg && (
@@ -212,12 +219,12 @@ export default function AdminProductsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <div>
               <label htmlFor="search" className="block text-xs font-semibold mb-1">
-                Tìm kiếm
+                {a.products.search}
               </label>
               <input
                 id="search"
                 type="text"
-                placeholder="Tên, SKU..."
+                placeholder={a.products.searchPlaceholder}
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 className="w-full border border-neutral-300 rounded px-3 py-1.5 focus:border-black focus:outline-none"
@@ -226,7 +233,7 @@ export default function AdminProductsPage() {
 
             <div>
               <label htmlFor="category" className="block text-xs font-semibold mb-1">
-                Danh mục
+                {a.common.category}
               </label>
               <select
                 id="category"
@@ -238,7 +245,7 @@ export default function AdminProductsPage() {
                 }}
                 className="w-full border border-neutral-300 rounded px-3 py-1.5 focus:border-black focus:outline-none bg-white"
               >
-                <option value="">Tất cả danh mục</option>
+                <option value="">{a.products.allCategories}</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -249,7 +256,7 @@ export default function AdminProductsPage() {
 
             <div>
               <label htmlFor="status" className="block text-xs font-semibold mb-1">
-                Trạng thái
+                {a.common.status}
               </label>
               <select
                 id="status"
@@ -261,17 +268,17 @@ export default function AdminProductsPage() {
                 }}
                 className="w-full border border-neutral-300 rounded px-3 py-1.5 focus:border-black focus:outline-none bg-white"
               >
-                <option value="">Tất cả trạng thái</option>
-                <option value="DRAFT">DRAFT (Bản nháp)</option>
-                <option value="ACTIVE">ACTIVE (Đang bán)</option>
-                <option value="DISCONTINUED">DISCONTINUED (Ngừng bán)</option>
+                <option value="">{a.products.allStatuses}</option>
+                <option value="DRAFT">{a.productStatus.DRAFT}</option>
+                <option value="ACTIVE">{a.productStatus.ACTIVE}</option>
+                <option value="DISCONTINUED">{a.productStatus.DISCONTINUED}</option>
               </select>
             </div>
 
             <div className="flex space-x-1.5">
               <div className="w-1/2">
                 <label htmlFor="min-price" className="block text-xs font-semibold mb-1">
-                  Giá từ
+                  {a.products.priceFrom}
                 </label>
                 <input
                   id="min-price"
@@ -285,7 +292,7 @@ export default function AdminProductsPage() {
               </div>
               <div className="w-1/2">
                 <label htmlFor="max-price" className="block text-xs font-semibold mb-1">
-                  Đến
+                  {a.products.priceTo}
                 </label>
                 <input
                   id="max-price"
@@ -301,7 +308,7 @@ export default function AdminProductsPage() {
 
             <div>
               <label htmlFor="sort" className="block text-xs font-semibold mb-1">
-                Sắp xếp
+                {a.products.sort}
               </label>
               <select
                 id="sort"
@@ -313,9 +320,9 @@ export default function AdminProductsPage() {
                 }}
                 className="w-full border border-neutral-300 rounded px-3 py-1.5 focus:border-black focus:outline-none bg-white"
               >
-                <option value="NEWEST">Mới nhất</option>
-                <option value="PRICE_ASC">Giá tăng dần</option>
-                <option value="PRICE_DESC">Giá giảm dần</option>
+                <option value="NEWEST">{a.products.sorts.NEWEST}</option>
+                <option value="PRICE_ASC">{a.products.sorts.PRICE_ASC}</option>
+                <option value="PRICE_DESC">{a.products.sorts.PRICE_DESC}</option>
               </select>
             </div>
           </div>
@@ -326,38 +333,38 @@ export default function AdminProductsPage() {
               onClick={handleReset}
               className="px-3 py-1 text-neutral-600 hover:text-black underline"
             >
-              Đặt lại
+              {a.products.reset}
             </button>
             <button
               type="submit"
               className="px-4 py-1 font-semibold bg-black text-white rounded hover:bg-neutral-800"
             >
-              Lọc kết quả
+              {a.products.filter}
             </button>
           </div>
         </form>
 
         {loading ? (
           <div className="py-16 text-center text-neutral-600 font-medium text-sm">
-            Đang tải sản phẩm...
+            {a.products.loading}
           </div>
         ) : products.length === 0 ? (
           <div className="py-16 text-center bg-white rounded border border-neutral-300">
-            <p className="text-neutral-600 font-medium text-sm">Chưa có sản phẩm nào phù hợp.</p>
+            <p className="text-neutral-600 font-medium text-sm">{a.products.empty}</p>
           </div>
         ) : (
           <div className="bg-white rounded border border-neutral-300 overflow-x-auto">
             <table className="min-w-full divide-y divide-neutral-200 text-sm">
               <thead className="bg-neutral-100 text-black font-semibold text-xs uppercase tracking-wider text-left">
                 <tr>
-                  <th className="px-4 py-3">Ảnh</th>
-                  <th className="px-4 py-3">Tên sản phẩm</th>
+                  <th className="px-4 py-3">{a.products.columns.image}</th>
+                  <th className="px-4 py-3">{a.products.columns.name}</th>
                   <th className="px-4 py-3">SKU</th>
-                  <th className="px-4 py-3">Danh mục</th>
-                  <th className="px-4 py-3">Giá bán</th>
-                  <th className="px-4 py-3">Trạng thái</th>
+                  <th className="px-4 py-3">{a.common.category}</th>
+                  <th className="px-4 py-3">{a.products.columns.price}</th>
+                  <th className="px-4 py-3">{a.common.status}</th>
                   <th className="px-4 py-3">Ver</th>
-                  <th className="px-4 py-3 text-right">Thao tác</th>
+                  <th className="px-4 py-3 text-right">{a.common.actions}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200 bg-white">
@@ -378,7 +385,7 @@ export default function AdminProductsPage() {
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <span className="text-[10px] text-neutral-500">Trống</span>
+                            <span className="text-[10px] text-neutral-500">{a.products.noImage}</span>
                           )}
                         </div>
                       </td>
@@ -398,11 +405,11 @@ export default function AdminProductsPage() {
                         {cat ? cat.name : "—"}
                       </td>
                       <td className="px-4 py-3 font-bold whitespace-nowrap">
-                        {formatVND(p.priceAmount)}
+                        {formatVND(p.priceAmount, locale)}
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         <select
-                          aria-label={`Đổi trạng thái ${p.name}`}
+                          aria-label={a.products.changeStatus(p.name)}
                           value={p.status}
                           disabled={actionLoading}
                           onChange={(e) =>
@@ -425,13 +432,13 @@ export default function AdminProductsPage() {
                           href={`/admin/products/${p.id}`}
                           className="font-medium text-neutral-800 hover:text-black underline"
                         >
-                          Chi tiết & Ảnh ({p.images?.length || 0})
+                          {a.products.details(p.images?.length || 0)}
                         </Link>
                         <Link
                           href={`/admin/products/${p.id}/edit`}
                           className="px-2.5 py-1 bg-black text-white rounded font-semibold hover:bg-neutral-800 inline-block"
                         >
-                          Chỉnh sửa
+                          {a.common.edit}
                         </Link>
                       </td>
                     </tr>
@@ -453,10 +460,10 @@ export default function AdminProductsPage() {
               }}
               className="px-3 py-1.5 border border-black rounded disabled:opacity-40 hover:bg-neutral-100"
             >
-              Trước
+              {a.common.previous}
             </button>
             <span className="px-3 py-1.5 text-neutral-700">
-              Trang {page} / {totalPages} (Tổng {total})
+              {a.products.pageSummary(page, totalPages, total)}
             </span>
             <button
               type="button"
@@ -467,7 +474,7 @@ export default function AdminProductsPage() {
               }}
               className="px-3 py-1.5 border border-black rounded disabled:opacity-40 hover:bg-neutral-100"
             >
-              Sau
+              {a.common.next}
             </button>
           </div>
         )}

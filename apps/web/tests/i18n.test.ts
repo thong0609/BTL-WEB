@@ -70,21 +70,11 @@ const VIETNAMESE = /[ăâđêôơưĂÂĐÊÔƠƯàáảãạằắẳẵặầ�
 const SRC = fileURLToPath(new URL("../src", import.meta.url));
 // Not translated yet; each PR of the i18n work removes its pages from this list.
 const PENDING = new Set([
-  "app/admin/categories/page.tsx",
   "app/admin/inventory/page.tsx",
-  "app/admin/orders/[id]/page.tsx",
-  "app/admin/orders/page.tsx",
-  "app/admin/page.tsx",
-  "app/admin/products/[id]/edit/page.tsx",
-  "app/admin/products/[id]/page.tsx",
-  "app/admin/products/new/page.tsx",
-  "app/admin/products/page.tsx",
-  "components/connection-check.tsx",
   "components/inventory/dashboard.tsx",
   "components/inventory/history.tsx",
   "components/inventory/stock-form.tsx",
   "components/inventory/ui.tsx",
-  "lib/health.ts",
   "lib/inventory-preview.ts",
   "lib/inventory.ts",
 ]);

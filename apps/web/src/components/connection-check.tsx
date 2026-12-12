@@ -3,13 +3,20 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api-client";
 import { getCatalogHealth } from "@/lib/health";
+import { useLocale, useMessages } from "@/i18n/client";
+import { adminErrorText } from "@/i18n/errors";
+import { INTL_LOCALE } from "@/i18n/config";
+import type { Messages } from "@/i18n/messages";
 
 type State =
   | { kind: "idle" | "loading" }
-  | { kind: "success"; checkedAt: string }
-  | { kind: "error"; message: string; requestId?: string };
+  | { kind: "success"; checkedAt: Date }
+  | { kind: "error"; cause: unknown; requestId?: string };
 
 export function ConnectionCheck() {
+  const m: Messages = useMessages();
+  const t = m.admin.connection;
+  const locale = useLocale();
   const [state, setState] = useState<State>({ kind: "idle" });
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
@@ -22,25 +29,25 @@ export function ConnectionCheck() {
     try {
       await getCatalogHealth(controller.signal);
       if (!controller.signal.aborted) {
-        setState({ kind: "success", checkedAt: new Date().toLocaleTimeString("vi-VN") });
+        setState({ kind: "success", checkedAt: new Date() });
       }
     } catch (error) {
       if (!controller.signal.aborted) {
-        setState({ kind: "error", message: error instanceof ApiError ? error.message : "Không kiểm tra được kết nối.", requestId: error instanceof ApiError ? error.requestId : undefined });
+        setState({ kind: "error", cause: error, requestId: error instanceof ApiError ? error.requestId : undefined });
       }
     }
   }
 
   return (
-    <section aria-label="Kết quả kiểm tra" aria-busy={state.kind === "loading"} className="panel">
+    <section aria-label={t.result} aria-busy={state.kind === "loading"} className="panel">
       <div role="status" aria-live="polite" className="min-h-24">
-        {state.kind === "idle" && <><h2 className="font-semibold">Sẵn sàng kiểm tra</h2><p className="mt-2 text-sm text-ink-soft">Bấm nút bên dưới để gửi yêu cầu.</p></>}
-        {state.kind === "loading" && <p className="font-medium text-cobalt">Đang kiểm tra kết nối…</p>}
-        {state.kind === "success" && <><h2 className="font-semibold text-ok">Kết nối thành công</h2><p className="mt-2 text-sm text-ink-soft">Catalog đang hoạt động · Kiểm tra lúc {state.checkedAt}</p></>}
-        {state.kind === "error" && <><h2 className="font-semibold text-bad">Kiểm tra thất bại</h2><p className="mt-2 text-sm text-ink-soft">{state.message}</p>{state.requestId && <p className="mt-2 break-all text-xs text-muted">Mã yêu cầu: {state.requestId}</p>}</>}
+        {state.kind === "idle" && <><h2 className="font-semibold">{t.idle}</h2><p className="mt-2 text-sm text-ink-soft">{t.idleText}</p></>}
+        {state.kind === "loading" && <p className="font-medium text-cobalt">{t.checking}</p>}
+        {state.kind === "success" && <><h2 className="font-semibold text-ok">{t.ok}</h2><p className="mt-2 text-sm text-ink-soft">{t.okText(state.checkedAt.toLocaleTimeString(INTL_LOCALE[locale]))}</p></>}
+        {state.kind === "error" && <><h2 className="font-semibold text-bad">{t.failed}</h2><p className="mt-2 text-sm text-ink-soft">{adminErrorText(state.cause, t.failedText, m)}</p>{state.requestId && <p className="mt-2 break-all text-xs text-muted">{t.requestId(state.requestId)}</p>}</>}
       </div>
       <button type="button" onClick={check} disabled={state.kind === "loading"} className="btn-primary mt-5">
-        {state.kind === "loading" ? "Đang kiểm tra…" : state.kind === "idle" ? "Kiểm tra kết nối" : "Kiểm tra lại"}
+        {state.kind === "loading" ? t.busy : state.kind === "idle" ? t.check : t.again}
       </button>
     </section>
   );
