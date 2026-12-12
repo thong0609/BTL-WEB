@@ -3,6 +3,8 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { ApiError } from "@/lib/api-client";
 import { inventoryError } from "@/lib/inventory";
+import { INTL_LOCALE, type Locale } from "@/i18n/config";
+import { useMessages } from "@/i18n/client";
 
 export function Icon({
   name,
@@ -100,13 +102,14 @@ export function Icon({
 }
 
 export function ErrorNotice({ error }: { error: unknown }) {
+  const m = useMessages();
   return (
     <div className="inv-error" role="alert">
       <Icon name="alert" />
       <div>
-        <p>{inventoryError(error)}</p>
+        <p>{inventoryError(error, m)}</p>
         {error instanceof ApiError && error.requestId && (
-          <small>Mã yêu cầu: {error.requestId}</small>
+          <small>{m.inventory.errors.requestId(error.requestId)}</small>
         )}
       </div>
     </div>
@@ -128,6 +131,7 @@ export function Modal({
   locked?: boolean;
   wide?: boolean;
 }) {
+  const m = useMessages();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current!;
@@ -148,14 +152,14 @@ export function Modal({
     >
       <div className="inv-modal-heading">
         <div>
-          <p className="inv-eyebrow">QUẢN LÝ KHO</p>
+          <p className="inv-eyebrow">{m.inventory.dialog.eyebrow}</p>
           <h2 id="inv-dialog-title">{title}</h2>
           {subtitle && <p className="inv-muted">{subtitle}</p>}
         </div>
         <button
           type="button"
           className="inv-icon-button"
-          aria-label="Đóng cửa sổ"
+          aria-label={m.inventory.dialog.close}
           onClick={onClose}
           disabled={locked}
         >
@@ -167,10 +171,10 @@ export function Modal({
   );
 }
 
-export const number = (value: number) =>
-  new Intl.NumberFormat("vi-VN").format(value);
-export const dateTime = (value: string) =>
-  new Intl.DateTimeFormat("vi-VN", {
+export const number = (value: number, locale: Locale) =>
+  new Intl.NumberFormat(INTL_LOCALE[locale]).format(value);
+export const dateTime = (value: string, locale: Locale) =>
+  new Intl.DateTimeFormat(INTL_LOCALE[locale], {
     dateStyle: "short",
     timeStyle: "short",
     timeZone: "Asia/Bangkok",

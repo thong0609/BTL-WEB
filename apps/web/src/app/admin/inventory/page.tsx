@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { InventoryDashboard } from "@/components/inventory/dashboard";
+import { getMessages } from "@/i18n/server";
 import "./inventory.css";
 
-export const metadata: Metadata = {
-  title: "Quản lý tồn kho",
-  description: "Quản trị tồn kho, nhập hàng và lịch sử biến động.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return { ...(await getMessages()).inventory.meta };
+}
 
 export default async function InventoryPage({
   searchParams,

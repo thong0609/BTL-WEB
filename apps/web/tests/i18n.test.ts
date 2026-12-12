@@ -66,18 +66,10 @@ test("no text is left empty, and English is not Vietnamese copied over", () => {
 });
 
 // Vietnamese letters with a diacritic that English never uses.
-const VIETNAMESE = /[ăâđêôơưĂÂĐÊÔƠƯàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/;
+const VIETNAMESE = /[ăâđêôơưĂÂĐÊÔƠƯàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵÀÁẢÃẠẰẮẲẴẶẦẤẨẪẬÈÉẺẼẸỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌỒỐỔỖỘỜỚỞỠỢÙÚỦŨỤỪỨỬỮỰỲÝỶỸỴ]/;
 const SRC = fileURLToPath(new URL("../src", import.meta.url));
-// Not translated yet; each PR of the i18n work removes its pages from this list.
-const PENDING = new Set([
-  "app/admin/inventory/page.tsx",
-  "components/inventory/dashboard.tsx",
-  "components/inventory/history.tsx",
-  "components/inventory/stock-form.tsx",
-  "components/inventory/ui.tsx",
-  "lib/inventory-preview.ts",
-  "lib/inventory.ts",
-]);
+// Sample data shown in the inventory preview: product names and demo reasons, not interface text.
+const SAMPLE_DATA = new Set(["lib/inventory-preview.ts"]);
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -102,7 +94,5 @@ test("text shown to people comes from the dictionaries", () => {
     .map((path) => relative(SRC, path).split("\\").join("/"))
     .filter((path) => !path.startsWith("i18n/messages/"));
   const withVietnamese = files.filter((path) => VIETNAMESE.test(visibleText(readFileSync(join(SRC, path), "utf8"))));
-  assert.deepEqual(withVietnamese.filter((path) => !PENDING.has(path)), [], "move this text into src/i18n/messages");
-  // A translated page must leave the list, so the list only shrinks.
-  assert.deepEqual([...PENDING].filter((path) => !withVietnamese.includes(path)), [], "remove from PENDING");
+  assert.deepEqual(withVietnamese.filter((path) => !SAMPLE_DATA.has(path)), [], "move this text into src/i18n/messages");
 });

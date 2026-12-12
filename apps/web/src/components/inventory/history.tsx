@@ -3,15 +3,10 @@
 import { useEffect, useState } from "react";
 import type { InventoryApi, Movement, Page, Stock } from "@/lib/inventory";
 import { ErrorNotice, Icon, Modal, dateTime, number } from "./ui";
+import { useLocale, useMessages } from "@/i18n/client";
+import type { Locale } from "@/i18n/config";
 
-const labels: Record<string, string> = {
-  RECEIPT: "Nhập hàng",
-  ADJUSTMENT: "Điều chỉnh",
-  RESERVE: "Giữ hàng",
-  RELEASE: "Giải phóng",
-  COMMIT: "Xuất hàng",
-};
-const signed = (value: number) => `${value > 0 ? "+" : ""}${number(value)}`;
+const signed = (value: number, locale: Locale) => `${value > 0 ? "+" : ""}${number(value, locale)}`;
 
 export function History({
   stock,
@@ -24,6 +19,9 @@ export function History({
   api: InventoryApi;
   onClose: () => void;
 }) {
+  const m = useMessages();
+  const h = m.inventory.history;
+  const locale = useLocale();
   const [page, setPage] = useState(1);
   const [retry, setRetry] = useState(0);
   const [state, setState] = useState<{
@@ -48,15 +46,15 @@ export function History({
     setPage(next);
   }
   return (
-    <Modal title="Lịch sử biến động" subtitle={title} onClose={onClose} wide>
+    <Modal title={h.title} subtitle={title} onClose={onClose} wide>
       <div className="inv-history-body" aria-busy={state.loading}>
         <p className="inv-help inv-history-id">
-          Mã sản phẩm: {stock.productId}
+          {h.productId(stock.productId)}
         </p>
         {state.loading ? (
           <div className="inv-empty" role="status">
             <span className="inv-spinner" />
-            Đang tải lịch sử…
+            {h.loading}
           </div>
         ) : state.error ? (
           <>
@@ -68,30 +66,30 @@ export function History({
                 setRetry((x) => x + 1);
               }}
             >
-              Thử lại
+              {h.retry}
             </button>
           </>
         ) : !state.data?.items.length ? (
           <div className="inv-empty">
             <Icon name="history" size={32} />
-            <h3>Chưa có biến động</h3>
-            <p>Lịch sử sẽ xuất hiện sau khi nhập hàng hoặc xử lý đơn.</p>
+            <h3>{h.emptyTitle}</h3>
+            <p>{h.emptyText}</p>
           </div>
         ) : (
           <>
-            <div className="inv-table-scroll" tabIndex={0} role="region" aria-label="Lịch sử kho, cuộn ngang để xem đầy đủ">
+            <div className="inv-table-scroll" tabIndex={0} role="region" aria-label={h.tableAria}>
               <table className="inv-table inv-history-table">
-                <caption className="inv-sr-only">Nhật ký biến động kho</caption>
+                <caption className="inv-sr-only">{h.caption}</caption>
                 <thead>
                   <tr>
-                    <th>Thời gian / lý do</th>
-                    <th>Thao tác</th>
-                    <th>Tồn thực tế</th>
-                    <th>Đang giữ</th>
+                    <th>{h.when}</th>
+                    <th>{h.action}</th>
+                    <th>{h.onHand}</th>
+                    <th>{h.reserved}</th>
                     <th>
-                      Sau thao tác
+                      {h.after}
                       <br />
-                      <small>Thực tế / giữ</small>
+                      <small>{h.afterNote}</small>
                     </th>
                   </tr>
                 </thead>
@@ -99,22 +97,22 @@ export function History({
                   {state.data.items.map((row) => (
                     <tr key={row.id}>
                       <td>
-                        <strong>{dateTime(row.createdAt)}</strong>
+                        <strong>{dateTime(row.createdAt, locale)}</strong>
                         <span className="inv-history-reason">{row.reason}</span>
                       </td>
                       <td>
                         <span
                           className={`inv-badge ${row.movementType === "RECEIPT" ? "inv-badge-green" : "inv-badge-neutral"}`}
                         >
-                          {labels[row.movementType] ?? row.movementType}
+                          {Object.hasOwn(h.types, row.movementType) ? h.types[row.movementType as keyof typeof h.types] : row.movementType}
                         </span>
                       </td>
                       <td className={row.onHandDelta > 0 ? "inv-positive" : ""}>
-                        {signed(row.onHandDelta)}
+                        {signed(row.onHandDelta, locale)}
                       </td>
-                      <td>{signed(row.reservedDelta)}</td>
+                      <td>{signed(row.reservedDelta, locale)}</td>
                       <td>
-                        {number(row.onHandAfter)} / {number(row.reservedAfter)}
+                        {number(row.onHandAfter, locale)} / {number(row.reservedAfter, locale)}
                       </td>
                     </tr>
                   ))}
@@ -122,20 +120,20 @@ export function History({
               </table>
             </div>
             <div className="inv-pagination">
-              <span>{number(state.data.total)} biến động</span>
+              <span>{h.count(number(state.data.total, locale))}</span>
               <div>
                 <button
                   onClick={() => navigate(page - 1)}
                   disabled={page === 1}
                 >
-                  Trước
+                  {h.previous}
                 </button>
-                <span>Trang {page}</span>
+                <span>{h.page(page)}</span>
                 <button
                   onClick={() => navigate(page + 1)}
                   disabled={page * 10 >= state.data.total}
                 >
-                  Sau
+                  {h.next}
                 </button>
               </div>
             </div>
@@ -144,7 +142,7 @@ export function History({
       </div>
       <div className="inv-modal-actions">
         <button className="inv-button" onClick={onClose}>
-          Đóng lịch sử
+          {h.close}
         </button>
       </div>
     </Modal>
