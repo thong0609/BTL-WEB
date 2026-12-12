@@ -15,7 +15,7 @@ export async function getCatalogHealth(signal?: AbortSignal): Promise<CatalogHea
     !("checks" in value) || typeof value.checks !== "object" || value.checks === null ||
     Array.isArray(value.checks) || !Object.values(value.checks).every((item) => typeof item === "string")
   ) {
-    throw new ApiError("Dữ liệu kiểm tra kết nối không hợp lệ.", "INVALID_RESPONSE", 200);
+    throw new ApiError("Health check response is not valid", "INVALID_RESPONSE", 200);
   }
   return value as CatalogHealth;
 }

@@ -20,3 +20,13 @@ export function clientErrorText(error: unknown, m: Messages): string | null {
       return null;
   }
 }
+
+/**
+ * For admin pages: our own sentence in the page's language, followed by the server's detail when
+ * there is one. Admins need that detail (which SKU clashed, which rule failed); customers never see it.
+ */
+export function adminErrorText(error: unknown, fallback: string, m: Messages): string {
+  const client = clientErrorText(error, m);
+  if (client) return client;
+  return error instanceof ApiError && error.message ? `${fallback} ${m.errors.detail(error.message)}` : fallback;
+}

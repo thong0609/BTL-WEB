@@ -17,8 +17,15 @@ import {
   patchAdminProduct,
   uploadProductImage,
 } from "@/lib/catalog";
+import { useLocale, useMessages, useMessagesRef } from "@/i18n/client";
+import { adminErrorText } from "@/i18n/errors";
 
 export default function AdminProductDetailPage() {
+  const m = useMessages();
+  const latest = useMessagesRef();
+  const a = m.admin;
+  const d = a.productDetail;
+  const locale = useLocale();
   const params = useParams();
   const id = params?.id as string;
 
@@ -54,12 +61,12 @@ export default function AdminProductDetailPage() {
       })
       .catch((err: unknown) => {
         if (!controller.signal.aborted) {
-          setError(err instanceof ApiError ? err.message : "Không thể tải thông tin sản phẩm.");
+          setError(adminErrorText(err, latest.current.admin.editProduct.loadFailed, latest.current));
           setLoading(false);
         }
       });
     return () => controller.abort();
-  }, [id, reloadTick]);
+  }, [id, reloadTick, latest]);
 
   const triggerReload = () => {
     setLoading(true);
@@ -74,14 +81,14 @@ export default function AdminProductDetailPage() {
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setError("Dung lượng file vượt quá giới hạn tối đa 5 MiB.");
+      setError(d.tooLarge);
       e.target.value = "";
       setSelectedFile(null);
       setPreviewUrl(null);
       return;
     }
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setError("Chỉ nhận ảnh raster định dạng JPEG, PNG hoặc WebP.");
+      setError(d.wrongType);
       e.target.value = "";
       setSelectedFile(null);
       setPreviewUrl(null);
@@ -96,7 +103,7 @@ export default function AdminProductDetailPage() {
     e.preventDefault();
     if (!selectedFile || !product) return;
     if (product.images && product.images.length >= 5) {
-      setError("Sản phẩm đã đạt giới hạn tối đa 5 ảnh.");
+      setError(d.full);
       return;
     }
     setUploading(true);
@@ -109,14 +116,14 @@ export default function AdminProductDetailPage() {
         altText.trim() || undefined,
         await getAdminToken()
       );
-      setSuccessMsg("Tải ảnh lên thành công.");
+      setSuccessMsg(d.uploaded);
       setSelectedFile(null);
       setPreviewUrl(null);
       setAltText("");
       if (fileInputRef.current) fileInputRef.current.value = "";
       triggerReload();
     } catch (err: unknown) {
-      setError(err instanceof ApiError ? err.message : "Lỗi khi tải ảnh lên.");
+      setError(adminErrorText(err, d.uploadFailed, m));
     } finally {
       setUploading(false);
     }
@@ -124,17 +131,17 @@ export default function AdminProductDetailPage() {
 
   const handleDeleteImage = async (imageId: string) => {
     if (!product) return;
-    if (!window.confirm("Xác nhận xóa ảnh này khỏi sản phẩm?")) return;
+    if (!window.confirm(d.deleteConfirm)) return;
 
     setDeletingImageId(imageId);
     setError(null);
     setSuccessMsg(null);
     try {
       await deleteProductImage(product.id, imageId, await getAdminToken());
-      setSuccessMsg("Đã xóa ảnh.");
+      setSuccessMsg(d.deleted);
       triggerReload();
     } catch (err: unknown) {
-      setError(err instanceof ApiError ? err.message : "Lỗi khi xóa ảnh.");
+      setError(adminErrorText(err, d.deleteFailed, m));
     } finally {
       setDeletingImageId(null);
     }
@@ -162,13 +169,13 @@ export default function AdminProductDetailPage() {
         },
         await getAdminToken()
       );
-      setSuccessMsg("Đã cập nhật thứ tự hiển thị ảnh.");
+      setSuccessMsg(d.reordered);
       triggerReload();
     } catch (err: unknown) {
       if (err instanceof ApiError && err.status === 409) {
-        setError("Xung đột phiên bản (expectedVersion)! Vui lòng tải lại dữ liệu mới nhất.");
+        setError(a.common.versionConflict);
       } else {
-        setError(err instanceof ApiError ? err.message : "Lỗi khi đổi thứ tự ảnh.");
+        setError(adminErrorText(err, d.reorderFailed, m));
       }
     } finally {
       setSavingOrder(false);
@@ -179,7 +186,7 @@ export default function AdminProductDetailPage() {
     if (!product || product.status === newStatus) return;
     if (
       newStatus === "DISCONTINUED" &&
-      !window.confirm(`Xác nhận ngừng kinh doanh sản phẩm "${product.name}"?`)
+      !window.confirm(a.common.discontinueConfirm(product.name))
     ) {
       return;
     }
@@ -194,13 +201,13 @@ export default function AdminProductDetailPage() {
         },
         await getAdminToken()
       );
-      setSuccessMsg(`Đã chuyển trạng thái sang ${newStatus}.`);
+      setSuccessMsg(d.statusChanged(newStatus));
       triggerReload();
     } catch (err: unknown) {
       if (err instanceof ApiError && err.status === 409) {
-        setError("Xung đột phiên bản (expectedVersion)! Vui lòng bấm Tải lại.");
+        setError(a.common.versionConflict);
       } else {
-        setError(err instanceof ApiError ? err.message : "Lỗi khi cập nhật trạng thái.");
+        setError(adminErrorText(err, a.products.statusFailed, m));
       }
     }
   };
@@ -217,10 +224,10 @@ export default function AdminProductDetailPage() {
               href="/admin/products"
               className="text-xs font-semibold text-neutral-600 hover:text-black underline"
             >
-              ← Quay lại danh sách quản trị
+              {d.back}
             </Link>
             <h1 className="text-2xl font-bold tracking-tight mt-1">
-              Chi tiết sản phẩm: {product?.name || "..."}
+              {d.title(product?.name || "...")}
             </h1>
           </div>
           {product && (
@@ -230,19 +237,19 @@ export default function AdminProductDetailPage() {
                 onClick={triggerReload}
                 className="px-3 py-2 border border-black rounded text-sm font-medium hover:bg-neutral-100"
               >
-                Tải lại
+                {a.common.reload}
               </button>
               <Link
                 href={`/admin/products/${product.id}/edit`}
                 className="px-4 py-2 bg-black text-white rounded text-sm font-semibold hover:bg-neutral-800"
               >
-                Chỉnh sửa sản phẩm
+                {d.edit}
               </Link>
               <Link
                 href={`/products/${product.id}`}
                 className="px-4 py-2 border border-black rounded text-sm font-semibold hover:bg-neutral-100"
               >
-                Xem trang khách ↗
+                {d.storefront}
               </Link>
             </div>
           )}
@@ -253,7 +260,7 @@ export default function AdminProductDetailPage() {
             role="alert"
             className="p-4 mb-6 bg-white border-2 border-black text-black rounded text-sm font-medium"
           >
-            Lỗi: {error}
+            {a.common.error(error)}
           </div>
         )}
         {successMsg && (
@@ -267,32 +274,32 @@ export default function AdminProductDetailPage() {
 
         {loading ? (
           <div className="py-20 text-center text-neutral-600 font-medium text-sm">
-            Đang tải sản phẩm...
+            {d.loading}
           </div>
         ) : !product ? (
           <div className="bg-white p-8 rounded border border-neutral-300 text-center">
-            <p className="text-neutral-600 text-sm">Không tìm thấy sản phẩm.</p>
+            <p className="text-neutral-600 text-sm">{d.notFound}</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div className="lg:col-span-2 space-y-6">
               <div className="bg-white p-6 rounded border border-neutral-300 space-y-4">
                 <h2 className="text-base font-bold border-b border-neutral-200 pb-2">
-                  Thông tin định danh & Giá
+                  {d.identity}
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                   <div>
-                    <span className="text-xs text-neutral-500 block">Tên sản phẩm</span>
+                    <span className="text-xs text-neutral-500 block">{d.name}</span>
                     <strong className="text-base">{product.name}</strong>
                   </div>
                   <div>
-                    <span className="text-xs text-neutral-500 block">Giá niêm yết</span>
+                    <span className="text-xs text-neutral-500 block">{d.price}</span>
                     <strong className="text-base font-mono">
-                      {formatVND(product.priceAmount)} ({product.currency})
+                      {formatVND(product.priceAmount, locale)} ({product.currency})
                     </strong>
                   </div>
                   <div>
-                    <span className="text-xs text-neutral-500 block">Mã SKU</span>
+                    <span className="text-xs text-neutral-500 block">{d.sku}</span>
                     <code className="text-xs font-mono bg-neutral-100 px-2 py-0.5 rounded border border-neutral-300">
                       {product.sku}
                     </code>
@@ -304,12 +311,12 @@ export default function AdminProductDetailPage() {
                     </code>
                   </div>
                   <div>
-                    <span className="text-xs text-neutral-500 block">Danh mục</span>
+                    <span className="text-xs text-neutral-500 block">{a.common.category}</span>
                     <span>{category ? category.name : product.categoryId}</span>
                   </div>
                   <div>
                     <span className="text-xs text-neutral-500 block">
-                      Phiên bản dữ liệu (expectedVersion)
+                      {d.version}
                     </span>
                     <span className="font-mono font-bold">{product.version}</span>
                   </div>
@@ -317,7 +324,7 @@ export default function AdminProductDetailPage() {
 
                 <div className="pt-3 border-t border-neutral-200 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-neutral-600">
-                    Đổi trạng thái sản phẩm:
+                    {d.changeStatus}
                   </span>
                   <div className="space-x-2">
                     {(["DRAFT", "ACTIVE", "DISCONTINUED"] as ProductStatus[]).map((st) => (
@@ -340,12 +347,12 @@ export default function AdminProductDetailPage() {
 
               <div className="bg-white p-6 rounded border border-neutral-300 space-y-4">
                 <h2 className="text-base font-bold border-b border-neutral-200 pb-2">
-                  Mô tả & Thông số kỹ thuật
+                  {d.content}
                 </h2>
                 <div>
-                  <h3 className="text-xs font-semibold uppercase text-neutral-500 mb-1">Mô tả</h3>
+                  <h3 className="text-xs font-semibold uppercase text-neutral-500 mb-1">{a.common.description}</h3>
                   <p className="text-sm text-neutral-800 whitespace-pre-line leading-relaxed">
-                    {product.description || "Chưa có mô tả."}
+                    {product.description || d.noDescription}
                   </p>
                 </div>
 
@@ -353,7 +360,7 @@ export default function AdminProductDetailPage() {
                   Object.keys(product.specifications).length > 0 && (
                     <div className="pt-3 border-t border-neutral-200">
                       <h3 className="text-xs font-semibold uppercase text-neutral-500 mb-2">
-                        Thông số kỹ thuật
+                        {d.specs}
                       </h3>
                       <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                         {Object.entries(product.specifications).map(([k, v]) => (
@@ -375,9 +382,9 @@ export default function AdminProductDetailPage() {
               <div className="bg-white p-6 rounded border border-neutral-300 space-y-4">
                 <div className="flex justify-between items-center border-b border-neutral-200 pb-2">
                   <h2 className="text-base font-bold">
-                    Quản lý ảnh ({product.images?.length || 0}/5)
+                    {d.images(product.images?.length || 0)}
                   </h2>
-                  <span className="text-xs text-neutral-500">Tối đa 5 ảnh · ≤ 5MiB</span>
+                  <span className="text-xs text-neutral-500">{d.imageLimits}</span>
                 </div>
 
                 <form
@@ -389,7 +396,7 @@ export default function AdminProductDetailPage() {
                       htmlFor="image-upload-input"
                       className="block text-xs font-semibold mb-1"
                     >
-                      Chọn file ảnh (JPEG, PNG, WebP)
+                      {d.chooseFile}
                     </label>
                     <input
                       id="image-upload-input"
@@ -406,7 +413,7 @@ export default function AdminProductDetailPage() {
                     <div className="w-20 h-20 bg-neutral-200 rounded overflow-hidden border border-neutral-400">
                       <Image
                         src={previewUrl}
-                        alt="Xem trước ảnh"
+                        alt={d.preview}
                         width={80}
                         height={80}
                         unoptimized
@@ -419,7 +426,7 @@ export default function AdminProductDetailPage() {
                     <input
                       type="text"
                       maxLength={255}
-                      placeholder="Mô tả thay thế (altText)..."
+                      placeholder={d.altPlaceholder}
                       value={altText}
                       onChange={(e) => setAltText(e.target.value)}
                       disabled={uploading || !selectedFile}
@@ -436,14 +443,14 @@ export default function AdminProductDetailPage() {
                     }
                     className="w-full py-1.5 bg-black text-white rounded text-xs font-semibold hover:bg-neutral-800 disabled:opacity-40"
                   >
-                    {uploading ? "Đang tải lên..." : "Tải ảnh lên"}
+                    {uploading ? d.uploading : d.upload}
                   </button>
                 </form>
 
                 <div className="space-y-3 pt-2">
                   {!product.images || product.images.length === 0 ? (
                     <p className="text-xs text-neutral-500 text-center py-4">
-                      Sản phẩm chưa có hình ảnh.
+                      {d.noImages}
                     </p>
                   ) : (
                     product.images.map((img, idx) => (
@@ -454,7 +461,7 @@ export default function AdminProductDetailPage() {
                         <div className="w-14 h-14 bg-neutral-100 rounded overflow-hidden flex-shrink-0 border border-neutral-300">
                           <Image
                             src={img.url}
-                            alt={img.altText || `Ảnh ${idx + 1}`}
+                            alt={img.altText || m.product.image(idx + 1)}
                             width={56}
                             height={56}
                             unoptimized
@@ -463,11 +470,11 @@ export default function AdminProductDetailPage() {
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-semibold truncate">
-                            Thứ tự #{idx + 1}{" "}
-                            {idx === 0 && <span className="underline">(Ảnh đại diện)</span>}
+                            {d.position(idx + 1)}{" "}
+                            {idx === 0 && <span className="underline">{d.primary}</span>}
                           </p>
                           <p className="text-[11px] text-neutral-600 truncate">
-                            {img.altText || "Không có altText"}
+                            {img.altText || d.noAlt}
                           </p>
                           <div className="flex space-x-2 mt-1">
                             <button
@@ -476,7 +483,7 @@ export default function AdminProductDetailPage() {
                               onClick={() => handleMoveImage(idx, "up")}
                               className="text-[11px] text-black underline disabled:opacity-30"
                             >
-                              ↑ Lên
+                              {d.up}
                             </button>
                             <button
                               type="button"
@@ -486,7 +493,7 @@ export default function AdminProductDetailPage() {
                               onClick={() => handleMoveImage(idx, "down")}
                               className="text-[11px] text-black underline disabled:opacity-30"
                             >
-                              ↓ Xuống
+                              {d.down}
                             </button>
                           </div>
                         </div>
@@ -496,7 +503,7 @@ export default function AdminProductDetailPage() {
                           onClick={() => handleDeleteImage(img.id)}
                           className="text-xs text-black hover:underline font-semibold px-2 py-1 border border-black rounded"
                         >
-                          {deletingImageId === img.id ? "..." : "Xóa"}
+                          {deletingImageId === img.id ? "..." : a.common.remove}
                         </button>
                       </div>
                     ))
