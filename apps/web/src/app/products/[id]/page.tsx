@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { AddToCart } from "@/components/add-to-cart";
 import { AvailabilityBadge } from "@/components/shop/product-card";
 import { ProductVisual } from "@/components/shop/product-visual";
+import { useLocale, useMessages } from "@/i18n/client";
 import { ApiError } from "@/lib/api-client";
 import {
   Category,
@@ -17,6 +18,8 @@ import {
 } from "@/lib/catalog";
 
 export default function ProductDetailPage() {
+  const m = useMessages();
+  const locale = useLocale();
   const params = useParams();
   const id = params?.id as string;
 
@@ -44,7 +47,8 @@ export default function ProductDetailPage() {
       })
       .catch((err: unknown) => {
         if (!controller.signal.aborted) {
-          setError(err instanceof ApiError ? err.message : "Không thể tải thông tin sản phẩm.");
+          // "" stands for our own generic message, worded at render time.
+          setError(err instanceof ApiError ? err.message : "");
           setLoading(false);
         }
       });
@@ -60,10 +64,10 @@ export default function ProductDetailPage() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <nav aria-label="Đường dẫn" className="text-sm text-muted">
-        <Link href="/" className={crumb}>Trang chủ</Link>
+      <nav aria-label={m.nav.breadcrumb} className="text-sm text-muted">
+        <Link href="/" className={crumb}>{m.nav.home}</Link>
         <span aria-hidden="true" className="mx-2">/</span>
-        <Link href="/products" className={crumb}>Sản phẩm</Link>
+        <Link href="/products" className={crumb}>{m.nav.products}</Link>
         {category && (
           <>
             <span aria-hidden="true" className="mx-2">/</span>
@@ -81,11 +85,11 @@ export default function ProductDetailPage() {
             <div className="h-28 animate-pulse rounded bg-plate" />
           </div>
         </div>
-      ) : error || !product ? (
+      ) : error !== null || !product ? (
         <div className="mx-auto mt-12 max-w-lg rounded-[10px] border border-rule bg-white p-10 text-center">
-          <h1 className="text-2xl font-bold text-ink">Không tìm thấy sản phẩm</h1>
-          <p className="mt-2 text-sm text-ink-soft">{error || "Sản phẩm không tồn tại hoặc đã ngừng kinh doanh."}</p>
-          <Link href="/products" className="btn-primary mt-6">Xem sản phẩm khác</Link>
+          <h1 className="text-2xl font-bold text-ink">{m.product.notFound}</h1>
+          <p className="mt-2 text-sm text-ink-soft">{error === null ? m.product.notFoundText : error || m.product.loadFailed}</p>
+          <Link href="/products" className="btn-primary mt-6">{m.product.browseOthers}</Link>
         </div>
       ) : (
         <>
@@ -100,12 +104,12 @@ export default function ProductDetailPage() {
                     <button
                       key={img.id}
                       type="button"
-                      aria-label={`Xem ảnh ${idx + 1}`}
+                      aria-label={m.product.viewImage(idx + 1)}
                       aria-pressed={idx === activeImageIdx}
                       onClick={() => setActiveImageIdx(idx)}
                       className={`h-20 w-20 shrink-0 overflow-hidden rounded-lg border-2 bg-plate ${idx === activeImageIdx ? "border-ink" : "border-transparent opacity-70 hover:opacity-100"}`}
                     >
-                      <Image src={img.url} alt={img.altText || `Ảnh ${idx + 1}`} width={80} height={80} unoptimized className="h-full w-full object-cover" />
+                      <Image src={img.url} alt={img.altText || m.product.image(idx + 1)} width={80} height={80} unoptimized className="h-full w-full object-cover" />
                     </button>
                   ))}
                 </div>
@@ -116,18 +120,18 @@ export default function ProductDetailPage() {
               <h1 className="text-balance text-3xl font-bold text-ink sm:text-4xl">{product.name}</h1>
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
                 <AvailabilityBadge value={product.availability} />
-                <span>Mã {product.sku}</span>
+                <span>{m.product.sku(product.sku)}</span>
               </div>
-              <p className="mt-6 font-display text-4xl font-bold tabular-nums text-ink">{formatVND(product.priceAmount)}</p>
+              <p className="mt-6 font-display text-4xl font-bold tabular-nums text-ink">{formatVND(product.priceAmount, locale)}</p>
 
               <div className="mt-8 border-t border-rule pt-6">
                 <AddToCart
                   productId={product.id}
                   unavailableReason={
                     product.status !== "ACTIVE"
-                      ? "Sản phẩm này hiện không mở bán."
+                      ? m.product.notForSale
                       : product.availability === "OUT_OF_STOCK"
-                        ? "Sản phẩm tạm hết hàng."
+                        ? m.product.outOfStock
                         : null
                   }
                 />
@@ -135,12 +139,12 @@ export default function ProductDetailPage() {
 
               <dl className="mt-8 grid gap-4 rounded-[10px] bg-white p-5 text-sm ring-1 ring-rule sm:grid-cols-2">
                 <div>
-                  <dt className="font-semibold text-ink">Trả tiền khi nhận hàng</dt>
-                  <dd className="mt-1 text-ink-soft">Kiểm tra hàng trước khi thanh toán.</dd>
+                  <dt className="font-semibold text-ink">{m.product.codTitle}</dt>
+                  <dd className="mt-1 text-ink-soft">{m.product.codText}</dd>
                 </div>
                 <div>
-                  <dt className="font-semibold text-ink">Phí giao đồng giá</dt>
-                  <dd className="mt-1 text-ink-soft">Hiện rõ trước khi bạn đặt.</dd>
+                  <dt className="font-semibold text-ink">{m.product.feeTitle}</dt>
+                  <dd className="mt-1 text-ink-soft">{m.product.feeText}</dd>
                 </div>
               </dl>
             </div>
@@ -148,12 +152,12 @@ export default function ProductDetailPage() {
 
           <div className="mt-16 grid gap-12 border-t border-rule pt-10 lg:grid-cols-[7fr_5fr] lg:gap-14">
             <section>
-              <h2 className="text-2xl font-bold text-ink">Mô tả</h2>
-              <p className="mt-4 max-w-prose whitespace-pre-line leading-7 text-ink-soft">{product.description || "Cửa hàng chưa thêm mô tả cho sản phẩm này."}</p>
+              <h2 className="text-2xl font-bold text-ink">{m.product.description}</h2>
+              <p className="mt-4 max-w-prose whitespace-pre-line leading-7 text-ink-soft">{product.description || m.product.noDescription}</p>
             </section>
             {specs.length > 0 && (
               <section>
-                <h2 className="text-2xl font-bold text-ink">Thông số</h2>
+                <h2 className="text-2xl font-bold text-ink">{m.product.specifications}</h2>
                 <dl className="mt-4 divide-y divide-rule border-y border-rule text-sm">
                   {specs.map(([k, v]) => (
                     <div key={k} className="grid grid-cols-[2fr_3fr] gap-4 py-3">

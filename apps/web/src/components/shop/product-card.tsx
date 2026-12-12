@@ -1,22 +1,27 @@
+"use client";
+
 import Link from "next/link";
+import { useLocale, useMessages } from "@/i18n/client";
 import type { Product } from "@/lib/catalog";
 import { formatVND } from "@/lib/catalog";
 import { availabilityLabel } from "@/lib/site";
 import { ProductVisual } from "./product-visual";
 
 export function AvailabilityBadge({ value }: { value: string }) {
-  const { text, tone } = availabilityLabel(value);
+  const m = useMessages();
+  const { key, tone } = availabilityLabel(value);
   const dot = { ok: "bg-ok", out: "bg-bad", muted: "bg-key-edge" }[tone];
   const color = { ok: "text-ok", out: "text-bad", muted: "text-muted" }[tone];
   return (
     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium ${color}`}>
       <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${dot}`} />
-      {text}
+      {m.availability[key]}
     </span>
   );
 }
 
 export function ProductCard({ product, categoryName, categorySlug }: { product: Product; categoryName?: string; categorySlug?: string }) {
+  const locale = useLocale();
   const outOfStock = product.availability === "OUT_OF_STOCK";
   return (
     <Link href={`/products/${product.id}`} className="group flex flex-col rounded-xl">
@@ -27,7 +32,7 @@ export function ProductCard({ product, categoryName, categorySlug }: { product: 
         <h3 className="line-clamp-2 font-sans text-[0.9375rem] font-medium leading-snug tracking-normal text-ink group-hover:text-cobalt">{product.name}</h3>
         {categoryName && <p className="mt-0.5 text-sm text-muted">{categoryName}</p>}
         <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 pt-2">
-          <span className="text-base font-semibold tabular-nums text-ink">{formatVND(product.priceAmount)}</span>
+          <span className="text-base font-semibold tabular-nums text-ink">{formatVND(product.priceAmount, locale)}</span>
           <AvailabilityBadge value={product.availability} />
         </div>
       </div>
