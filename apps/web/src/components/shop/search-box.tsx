@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useLocale, useMessages } from "@/i18n/client";
 import { fetchSuggestions, formatVND, type ProductSuggestion } from "@/lib/catalog";
 import { highlightMatches } from "@/lib/search-text";
 import { ProductVisual } from "./product-visual";
@@ -23,6 +24,8 @@ function Highlighted({ text, query }: { text: string; query: string }) {
 
 /** Site search: suggestions while typing (accent-insensitive), Enter for the full list. */
 export function SearchBox({ className = "" }: { className?: string }) {
+  const m = useMessages();
+  const locale = useLocale();
   const router = useRouter();
   const params = useSearchParams();
   const pathname = usePathname();
@@ -122,7 +125,7 @@ export function SearchBox({ className = "" }: { className?: string }) {
 
   return (
     <form role="search" onSubmit={submit} className={`group relative ${className}`}>
-      <label htmlFor="site-search" className="sr-only">Tìm sản phẩm</label>
+      <label htmlFor="site-search" className="sr-only">{m.search.label}</label>
       <input
         ref={input}
         id="site-search"
@@ -141,7 +144,7 @@ export function SearchBox({ className = "" }: { className?: string }) {
         onFocus={() => setOpen(true)}
         onBlur={close}
         onKeyDown={onKeyDown}
-        placeholder="Tìm chuột, bàn phím, tai nghe…"
+        placeholder={m.search.placeholder}
         aria-keyshortcuts="/"
         className="peer h-11 w-full rounded-lg border border-rule bg-alu pl-10 pr-14 text-base md:pr-24 text-ink placeholder:text-muted focus:border-cobalt focus:bg-white focus:outline-2 focus:outline-cobalt sm:text-sm"
       />
@@ -151,18 +154,18 @@ export function SearchBox({ className = "" }: { className?: string }) {
       </svg>
       <span aria-hidden="true" className="kbd pointer-events-none absolute right-[4.25rem] top-1/2 hidden -translate-y-1/2 peer-focus:invisible md:inline-flex">/</span>
       <button type="submit" className="absolute right-1.5 top-1/2 h-8 -translate-y-1/2 rounded-md px-3 text-sm font-semibold text-cobalt hover:bg-cobalt-wash">
-        Tìm
+        {m.search.submit}
       </button>
 
       <p aria-live="polite" className="sr-only">
-        {shown ? (items.length ? `${items.length} gợi ý, dùng phím mũi tên để chọn` : "Không có gợi ý") : ""}
+        {shown ? (items.length ? m.search.suggestionCount(items.length) : m.search.noSuggestions) : ""}
       </p>
       {/* mousedown keeps focus in the input, so a click lands before the list closes on blur. */}
       <div hidden={!shown} onMouseDown={(event) => event.preventDefault()} className="absolute inset-x-0 top-full z-50 mt-1.5 overflow-hidden rounded-lg border border-rule bg-white shadow-lg">
         {shown && items.length === 0 && (
-          <p className="px-4 pt-3 text-sm text-muted">Không thấy sản phẩm khớp “{shown.query}”.</p>
+          <p className="px-4 pt-3 text-sm text-muted">{m.search.noMatch(shown.query)}</p>
         )}
-        <ul id={listId} role="listbox" aria-label="Gợi ý sản phẩm" className="py-1.5">
+        <ul id={listId} role="listbox" aria-label={m.search.suggestions} className="py-1.5">
           {items.map((item, index) => (
             <li
               key={item.id}
@@ -179,7 +182,7 @@ export function SearchBox({ className = "" }: { className?: string }) {
               <span className="min-w-0 flex-1 truncate text-sm text-ink-soft">
                 <Highlighted text={item.name} query={shown?.query ?? query} />
               </span>
-              <span className="shrink-0 text-sm font-semibold tabular-nums text-ink">{formatVND(item.priceAmount)}</span>
+              <span className="shrink-0 text-sm font-semibold tabular-nums text-ink">{formatVND(item.priceAmount, locale)}</span>
             </li>
           ))}
           {shown && (
@@ -191,7 +194,7 @@ export function SearchBox({ className = "" }: { className?: string }) {
               onMouseEnter={() => setActive({ query: shown.query, index: items.length })}
               className={`mt-1 cursor-pointer border-t border-rule px-4 py-2.5 text-sm font-semibold text-cobalt ${activeIndex === items.length ? "bg-cobalt-wash" : ""}`}
             >
-              Xem tất cả kết quả cho “{query}”
+              {m.search.seeAll(query)}
             </li>
           )}
         </ul>

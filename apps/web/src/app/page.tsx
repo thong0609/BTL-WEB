@@ -5,11 +5,13 @@ import { useEffect, useState } from "react";
 import { DeskMat } from "@/components/shop/desk-mat";
 import { ProductCard, ProductCardSkeleton } from "@/components/shop/product-card";
 import { useCategories } from "@/components/shop/use-categories";
+import { useMessages } from "@/i18n/client";
 import { fetchProducts, type Product } from "@/lib/catalog";
 
 const PER_SHELF = 4;
 
 export default function HomePage() {
+  const m = useMessages();
   const categories = useCategories();
   const [products, setProducts] = useState<Product[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -32,22 +34,22 @@ export default function HomePage() {
       <section className="border-b border-rule">
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:px-6 md:grid-cols-[5fr_7fr] md:gap-12 md:py-16">
           <div>
-            <h1 className="text-balance text-[2.75rem] font-bold leading-[1.02] text-ink [font-stretch:88%] sm:text-6xl">Nâng cấp góc làm việc</h1>
+            <h1 className="text-balance text-[2.75rem] font-bold leading-[1.02] text-ink [font-stretch:88%] sm:text-6xl">{m.home.title}</h1>
             <p className="mt-5 max-w-md text-lg leading-8 text-ink-soft">
-              Chuột, bàn phím, tai nghe, màn hình và ổ lưu trữ cho học tập, làm việc và chơi game.
+              {m.home.lead}
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
-              <Link href="/products" className="btn-primary px-6">Xem tất cả sản phẩm</Link>
-              <Link href="/orders" className="text-link text-sm">Theo dõi đơn hàng</Link>
+              <Link href="/products" className="btn-primary px-6">{m.home.browseAll}</Link>
+              <Link href="/orders" className="text-link text-sm">{m.home.trackOrders}</Link>
             </div>
             <ul className="mt-10 grid max-w-md grid-cols-2 gap-6 border-t border-rule pt-6 text-sm">
               <li>
-                <p className="font-semibold text-ink">Trả tiền khi nhận</p>
-                <p className="mt-1 leading-6 text-ink-soft">Mở hộp kiểm tra rồi mới thanh toán.</p>
+                <p className="font-semibold text-ink">{m.home.codTitle}</p>
+                <p className="mt-1 leading-6 text-ink-soft">{m.home.codText}</p>
               </li>
               <li>
-                <p className="font-semibold text-ink">Phí giao đồng giá</p>
-                <p className="mt-1 leading-6 text-ink-soft">Thấy tổng tiền trước khi đặt.</p>
+                <p className="font-semibold text-ink">{m.home.feeTitle}</p>
+                <p className="mt-1 leading-6 text-ink-soft">{m.home.feeText}</p>
               </li>
             </ul>
           </div>
@@ -58,7 +60,7 @@ export default function HomePage() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         {failed ? (
           <p role="alert" className="mt-12 rounded-[10px] border border-rule bg-white p-8 text-center text-sm text-ink-soft">
-            Chưa tải được sản phẩm. Kiểm tra kết nối rồi tải lại trang.
+            {m.home.loadFailed}
           </p>
         ) : products === null || categories.length === 0 ? (
           <section className="py-12" aria-busy="true">
@@ -73,7 +75,7 @@ export default function HomePage() {
               <div className="flex items-baseline justify-between gap-4">
                 <h2 id={`shelf-${category.id}`} className="text-2xl font-bold text-ink sm:text-[1.75rem]">{category.name}</h2>
                 <Link href={`/products?category=${category.id}`} className="text-link whitespace-nowrap text-sm">
-                  Xem tất cả<span className="sr-only"> {category.name}</span>
+                  {m.home.seeAll}<span className="sr-only"> {category.name}</span>
                 </Link>
               </div>
               <div className="mt-6 grid grid-cols-2 gap-x-5 gap-y-8 md:grid-cols-4">

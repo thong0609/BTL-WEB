@@ -5,16 +5,12 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { ProductCard, ProductCardSkeleton } from "@/components/shop/product-card";
 import { useCategories } from "@/components/shop/use-categories";
+import { useMessages } from "@/i18n/client";
 import { ApiError } from "@/lib/api-client";
 import { fetchProducts, type PageResponse, type Product, type SortOption } from "@/lib/catalog";
 
 const PAGE_SIZE = 16;
-const SORTS: { value: SortOption; label: string }[] = [
-  { value: "RELEVANCE", label: "Liên quan nhất" },
-  { value: "NEWEST", label: "Mới nhất" },
-  { value: "PRICE_ASC", label: "Giá thấp đến cao" },
-  { value: "PRICE_DESC", label: "Giá cao đến thấp" },
-];
+const SORTS: SortOption[] = ["RELEVANCE", "NEWEST", "PRICE_ASC", "PRICE_DESC"];
 const DIGITS = /^\d+$/;
 
 function readFilters(params: URLSearchParams) {
@@ -22,7 +18,7 @@ function readFilters(params: URLSearchParams) {
   // Relevance only means something for a search; it is then the default order.
   const defaultSort: SortOption = q ? "RELEVANCE" : "NEWEST";
   const sort = params.get("sort");
-  const known = SORTS.some((s) => s.value === sort) && (q || sort !== "RELEVANCE");
+  const known = SORTS.some((s) => s === sort) && (q || sort !== "RELEVANCE");
   const page = Number(params.get("page"));
   const price = (key: string) => {
     const value = params.get(key)?.trim() ?? "";
@@ -39,7 +35,10 @@ function readFilters(params: URLSearchParams) {
   };
 }
 
+type PriceError = "notInteger" | "range" | null;
+
 function ProductsView() {
+  const m = useMessages();
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -47,9 +46,10 @@ function ProductsView() {
   const filters = readFilters(params);
   const key = params.toString();
 
+  // error: the server's own message, or "" for our generic one (worded at render time).
   const [result, setResult] = useState<{ key: string; data?: PageResponse<Product>; error?: string } | null>(null);
   const [priceDraft, setPriceDraft] = useState<{ key: string; min: string; max: string } | null>(null);
-  const [priceError, setPriceError] = useState("");
+  const [priceError, setPriceError] = useState<PriceError>(null);
   const min = priceDraft?.key === key ? priceDraft.min : filters.min;
   const max = priceDraft?.key === key ? priceDraft.max : filters.max;
 
@@ -71,7 +71,7 @@ function ProductsView() {
       .then((data) => { if (!controller.signal.aborted) setResult({ key, data }); })
       .catch((err: unknown) => {
         if (!controller.signal.aborted) {
-          setResult({ key, error: err instanceof ApiError ? err.message : "Không thể tải danh sách sản phẩm." });
+          setResult({ key, error: err instanceof ApiError ? err.message : "" });
         }
       });
     return () => controller.abort();
@@ -92,9 +92,9 @@ function ProductsView() {
     event.preventDefault();
     const lo = min.trim();
     const hi = max.trim();
-    if ((lo && !DIGITS.test(lo)) || (hi && !DIGITS.test(hi))) { setPriceError("Giá phải là số nguyên không âm."); return; }
-    if (lo && hi && Number(lo) > Number(hi)) { setPriceError("Giá tối thiểu không được lớn hơn giá tối đa."); return; }
-    setPriceError("");
+    if ((lo && !DIGITS.test(lo)) || (hi && !DIGITS.test(hi))) { setPriceError("notInteger"); return; }
+    if (lo && hi && Number(lo) > Number(hi)) { setPriceError("range"); return; }
+    setPriceError(null);
     update({ min: lo, max: hi });
   }
 
@@ -103,60 +103,60 @@ function ProductsView() {
   const data = current?.data;
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
   const activeCategory = categories.find((c) => c.id === filters.category);
-  const title = filters.q ? `Kết quả cho “${filters.q}”` : activeCategory?.name ?? "Tất cả sản phẩm";
+  const title = filters.q ? m.products.resultsFor(filters.q) : activeCategory?.name ?? m.products.all;
   const hasFilters = Boolean(filters.q || filters.category || filters.min || filters.max);
 
   function clearAll() {
     setPriceDraft(null);
-    setPriceError("");
+    setPriceError(null);
     router.push(pathname);
   }
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <nav aria-label="Đường dẫn" className="text-sm text-muted">
-        <Link href="/" className="hover:text-cobalt">Trang chủ</Link>
+      <nav aria-label={m.nav.breadcrumb} className="text-sm text-muted">
+        <Link href="/" className="hover:text-cobalt">{m.nav.home}</Link>
         <span aria-hidden="true" className="mx-2">/</span>
-        <span className="text-ink-soft">Sản phẩm</span>
+        <span className="text-ink-soft">{m.nav.products}</span>
       </nav>
 
       <section aria-labelledby="products-title" className="mt-4">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
           <h1 id="products-title" className="text-3xl font-bold text-ink sm:text-4xl">{title}</h1>
-          <p className="text-sm tabular-nums text-muted">{data ? `${data.total} sản phẩm` : "\u00a0"}</p>
+          <p className="text-sm tabular-nums text-muted">{data ? m.products.count(data.total) : "\u00a0"}</p>
         </div>
 
         <div className="mt-6 flex flex-wrap items-end gap-x-6 gap-y-4 border-y border-rule py-4">
           <form onSubmit={applyPrice} className="flex flex-wrap items-end gap-2" aria-describedby={priceError ? "price-error" : undefined}>
             <fieldset className="flex items-end gap-2">
-              <legend className="mb-1.5 text-sm font-medium text-ink-soft">Khoảng giá (₫)</legend>
-              <label htmlFor="min-price" className="sr-only">Giá từ</label>
-              <input id="min-price" inputMode="numeric" placeholder="Từ" value={min} onChange={(e) => setPriceDraft({ key, min: e.target.value, max })} className="field mt-0 h-10 w-28 py-0 text-sm" />
+              <legend className="mb-1.5 text-sm font-medium text-ink-soft">{m.products.priceLegend}</legend>
+              <label htmlFor="min-price" className="sr-only">{m.products.priceFrom}</label>
+              <input id="min-price" inputMode="numeric" placeholder={m.products.from} value={min} onChange={(e) => setPriceDraft({ key, min: e.target.value, max })} className="field mt-0 h-10 w-28 py-0 text-sm" />
               <span aria-hidden="true" className="pb-2 text-muted">–</span>
-              <label htmlFor="max-price" className="sr-only">Giá đến</label>
-              <input id="max-price" inputMode="numeric" placeholder="Đến" value={max} onChange={(e) => setPriceDraft({ key, min, max: e.target.value })} className="field mt-0 h-10 w-28 py-0 text-sm" />
+              <label htmlFor="max-price" className="sr-only">{m.products.priceTo}</label>
+              <input id="max-price" inputMode="numeric" placeholder={m.products.to} value={max} onChange={(e) => setPriceDraft({ key, min, max: e.target.value })} className="field mt-0 h-10 w-28 py-0 text-sm" />
             </fieldset>
-            <button type="submit" className="btn-secondary h-10 py-0">Áp dụng</button>
+            <button type="submit" className="btn-secondary h-10 py-0">{m.products.apply}</button>
           </form>
           {hasFilters && (
-            <button type="button" onClick={clearAll} className="text-link h-10 text-sm">Xóa bộ lọc</button>
+            <button type="button" onClick={clearAll} className="text-link h-10 text-sm">{m.products.clearFilters}</button>
           )}
           <label className="ml-auto flex flex-col text-sm font-medium text-ink-soft">
-            Sắp xếp
+            {m.products.sort}
             <select value={filters.sort} onChange={(e) => update({ sort: e.target.value === filters.defaultSort ? "" : e.target.value })} className="field mt-1.5 h-10 w-48 py-0 text-sm">
-              {SORTS.filter((s) => filters.q || s.value !== "RELEVANCE").map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+              {SORTS.filter((s) => filters.q || s !== "RELEVANCE").map((s) => <option key={s} value={s}>{m.products.sorts[s]}</option>)}
             </select>
           </label>
-          {priceError && <p id="price-error" role="alert" className="w-full text-sm text-bad">{priceError}</p>}
+          {priceError && <p id="price-error" role="alert" className="w-full text-sm text-bad">{priceError === "range" ? m.products.priceRange : m.products.priceNotInteger}</p>}
         </div>
 
-        {current?.error ? (
-          <p role="alert" className="alert-error mt-8">{current.error}</p>
+        {current?.error !== undefined ? (
+          <p role="alert" className="alert-error mt-8">{current.error || m.products.loadFailed}</p>
         ) : !loading && data && data.items.length === 0 ? (
           <div className="mt-8 rounded-[10px] border border-dashed border-key-edge bg-white px-6 py-14 text-center">
-            <p className="font-display text-xl font-bold text-ink">Không có sản phẩm phù hợp</p>
-            <p className="mt-2 text-sm text-ink-soft">Thử từ khóa ngắn hơn hoặc nới khoảng giá.</p>
-            {hasFilters && <button type="button" onClick={clearAll} className="btn-secondary mt-6">Xóa bộ lọc</button>}
+            <p className="font-display text-xl font-bold text-ink">{m.products.emptyTitle}</p>
+            <p className="mt-2 text-sm text-ink-soft">{m.products.emptyText}</p>
+            {hasFilters && <button type="button" onClick={clearAll} className="btn-secondary mt-6">{m.products.clearFilters}</button>}
           </div>
         ) : (
           <div className="mt-8 grid grid-cols-2 gap-x-5 gap-y-10 md:grid-cols-3 lg:grid-cols-4">
@@ -170,10 +170,10 @@ function ProductsView() {
         )}
 
         {data && totalPages > 1 && (
-          <nav aria-label="Phân trang" className="mt-12 flex items-center justify-center gap-3 text-sm">
-            <button type="button" disabled={filters.page <= 1} onClick={() => update({ page: String(filters.page - 1) }, false)} className="btn-secondary py-2">Trang trước</button>
-            <span className="px-2 tabular-nums text-ink-soft">Trang {filters.page} / {totalPages}</span>
-            <button type="button" disabled={filters.page >= totalPages} onClick={() => update({ page: String(filters.page + 1) }, false)} className="btn-secondary py-2">Trang sau</button>
+          <nav aria-label={m.products.pagination} className="mt-12 flex items-center justify-center gap-3 text-sm">
+            <button type="button" disabled={filters.page <= 1} onClick={() => update({ page: String(filters.page - 1) }, false)} className="btn-secondary py-2">{m.products.previous}</button>
+            <span className="px-2 tabular-nums text-ink-soft">{m.products.pageOf(filters.page, totalPages)}</span>
+            <button type="button" disabled={filters.page >= totalPages} onClick={() => update({ page: String(filters.page + 1) }, false)} className="btn-secondary py-2">{m.products.next}</button>
           </nav>
         )}
       </section>

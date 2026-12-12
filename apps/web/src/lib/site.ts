@@ -1,19 +1,21 @@
-/** Storefront constants shared by the header, footer and home page. */
+/** Storefront constants shared by the header, footer and home page. Text lives in src/i18n. */
 export const SITE_NAME = "Commerce";
-export const SITE_TAGLINE = "Phụ kiện máy tính chính hãng";
 
 export const ADMIN_LINKS = [
-  { href: "/admin/orders", label: "Đơn hàng" },
-  { href: "/admin/products", label: "Sản phẩm" },
-  { href: "/admin/categories", label: "Danh mục" },
-  { href: "/admin/inventory", label: "Tồn kho" },
-  { href: "/admin", label: "Hệ thống" },
+  { href: "/admin/orders", key: "orders" },
+  { href: "/admin/products", key: "products" },
+  { href: "/admin/categories", key: "categories" },
+  { href: "/admin/inventory", key: "inventory" },
+  { href: "/admin", key: "system" },
 ] as const;
 
-export function availabilityLabel(value: string): { text: string; tone: "ok" | "out" | "muted" } {
-  if (value === "IN_STOCK") return { text: "Còn hàng", tone: "ok" };
-  if (value === "OUT_OF_STOCK") return { text: "Hết hàng", tone: "out" };
-  return { text: "Liên hệ", tone: "muted" };
+export type Availability = "IN_STOCK" | "OUT_OF_STOCK" | "unknown";
+
+/** Which availability text (src/i18n messages.availability) and colour a product gets. */
+export function availabilityLabel(value: string): { key: Availability; tone: "ok" | "out" | "muted" } {
+  if (value === "IN_STOCK") return { key: "IN_STOCK", tone: "ok" };
+  if (value === "OUT_OF_STOCK") return { key: "OUT_OF_STOCK", tone: "out" };
+  return { key: "unknown", tone: "muted" };
 }
 
 export type CategoryKind = "mouse" | "keyboard" | "headphones" | "monitor" | "storage" | "laptop" | "box";

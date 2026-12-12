@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { getAdminToken, setAccessTokenSource } from "../src/lib/auth/admin-token";
+import { MESSAGES } from "../src/i18n/messages";
 import { availabilityLabel, categoryKind } from "../src/lib/site";
 
 test("category illustrations follow the category slug", () => {
@@ -15,9 +16,12 @@ test("category illustrations follow the category slug", () => {
 });
 
 test("availability is shown in words, never as an enum", () => {
-  assert.equal(availabilityLabel("IN_STOCK").text, "Còn hàng");
-  assert.equal(availabilityLabel("OUT_OF_STOCK").text, "Hết hàng");
-  assert.equal(availabilityLabel("UNKNOWN").text, "Liên hệ");
+  const words = (value: string, locale: "vi" | "en") => MESSAGES[locale].availability[availabilityLabel(value).key];
+  assert.equal(words("IN_STOCK", "vi"), "Còn hàng");
+  assert.equal(words("OUT_OF_STOCK", "vi"), "Hết hàng");
+  assert.equal(words("UNKNOWN", "vi"), "Liên hệ");
+  assert.equal(words("OUT_OF_STOCK", "en"), "Out of stock");
+  assert.equal(availabilityLabel("IN_STOCK").tone, "ok");
 });
 
 test("admin pages get the session token, waiting for the provider to register", async () => {
