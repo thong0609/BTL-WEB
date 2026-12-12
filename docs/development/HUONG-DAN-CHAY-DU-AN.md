@@ -31,7 +31,7 @@ Chuẩn bị Git, Docker Desktop dùng Linux engine và bộ công cụ sau:
 
 | Công cụ | Phiên bản dự án |
 | --- | --- |
-| Node.js | 22.19.0, xem `.node-version` / `.nvmrc` |
+| Node.js | 22.24.0, xem `.node-version` / `.nvmrc` |
 | npm | 10.9.3, xem `apps/web/package.json` |
 | uv | 0.12.19, được kiểm tra trong `pyproject.toml` |
 | Python của dự án | 3.12.8; uv có thể cài giúp, không cần đổi Python hệ thống |
