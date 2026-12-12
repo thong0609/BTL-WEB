@@ -20,6 +20,7 @@ from commerce_order.domain.enums import (
     WorkflowState,
 )
 from commerce_order.domain.transitions import Actor, OrderRuleViolation, ensure_action_allowed
+from commerce_order.messaging.status_events import status_changed
 from commerce_order.models import (
     HistoryActorType,
     IdempotencyRequest,
@@ -152,6 +153,7 @@ class OrderPersistence:
             id=order_id,
             order_number=order_id.hex.upper(),
             customer_id=actor.user_id,
+            customer_email=actor.email,
             status=OrderStatus.PROCESSING,
             payment_method=request.payment_method,
             recipient_name=request.recipient.name,
@@ -202,6 +204,13 @@ class OrderPersistence:
                     to_status=OrderStatus.PROCESSING,
                     actor_type=HistoryActorType.CUSTOMER,
                     actor_id=actor.user_id,
+                    correlation_id=correlation_id,
+                ),
+                status_changed(
+                    order,
+                    None,
+                    OrderStatus.PROCESSING,
+                    reason=None,
                     correlation_id=correlation_id,
                 ),
                 IdempotencyRequest(

@@ -28,6 +28,7 @@ from commerce_order.messaging.schemas import (
     StockReservationFailed,
     StockReserved,
 )
+from commerce_order.messaging.status_events import status_changed
 from commerce_order.models import HistoryActorType, OrderStatusHistory, OutboxMessage
 from commerce_order.repositories.orders import LockedOrder, OrderRepository
 
@@ -338,6 +339,14 @@ class EventHandlers:
             locked.facts(), trigger, delivered=trigger == TransitionTrigger.DELIVERY_COMPLETED
         )
         locked.order.status = target
+        reason = (
+            locked.order.rejection_code
+            if trigger == TransitionTrigger.RESERVATION_FAILED
+            else locked.order.cancel_reason
+            if trigger
+            in {TransitionTrigger.PAYMENT_FAILED, TransitionTrigger.CANCELLATION_COMPLETED}
+            else None
+        )
         session.add(
             OrderStatusHistory(
                 order_id=locked.order.id,
@@ -345,14 +354,19 @@ class EventHandlers:
                 to_status=target,
                 actor_type=HistoryActorType.SYSTEM,
                 actor_id=None,
-                reason=locked.order.rejection_code
-                if trigger == TransitionTrigger.RESERVATION_FAILED
-                else locked.order.cancel_reason
-                if trigger
-                in {TransitionTrigger.PAYMENT_FAILED, TransitionTrigger.CANCELLATION_COMPLETED}
-                else None,
+                reason=reason,
                 correlation_id=event.envelope.correlation_id,
                 message_id=event.envelope.message_id,
+            )
+        )
+        session.add(
+            status_changed(
+                locked.order,
+                previous,
+                target,
+                reason=reason,
+                correlation_id=event.envelope.correlation_id,
+                causation_id=event.envelope.message_id,
             )
         )
 

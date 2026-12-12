@@ -51,6 +51,14 @@ async def accept(store, payload, quote_payload, actor=A, key="create-key"):
     )
 
 
+def commands_count(model):
+    """Rows of model; for the outbox only commands (status events are counted elsewhere)."""
+    query = select(func.count()).select_from(model)
+    if model is OutboxMessage:
+        query = query.where(OutboxMessage.exchange_name == "commerce.commands")
+    return query
+
+
 def test_creation_is_atomic_and_replay_does_not_call_catalog(
     order_runtime_store, create_payload, quote_payload
 ):
@@ -80,8 +88,10 @@ def test_creation_is_atomic_and_replay_does_not_call_catalog(
                 IdempotencyRequest,
                 OutboxMessage,
             ):
-                assert await session.scalar(select(func.count()).select_from(model)) == 1
-            message = await session.scalar(select(OutboxMessage))
+                assert await session.scalar(commands_count(model)) == 1
+            message = await session.scalar(
+                select(OutboxMessage).where(OutboxMessage.exchange_name == "commerce.commands")
+            )
             workflow = await session.get(OrderWorkflow, UUID(original.body["orderId"]))
             assert message.payload["operationId"] == str(workflow.reserve_operation_id)
             assert message.payload["items"][0]["quantity"] == 2
@@ -134,7 +144,7 @@ def test_concurrent_creations_rollback_the_unique_key_loser_completely(
                 IdempotencyRequest,
                 OutboxMessage,
             ):
-                assert await session.scalar(select(func.count()).select_from(model)) == 1
+                assert await session.scalar(commands_count(model)) == 1
 
     asyncio.run(exercise())
 

@@ -30,6 +30,7 @@ Tất cả ID UUID; occurredAt UTC; version là phiên bản schema, khác payme
 | commerce.commands | direct | payment.initialize-cod/process/collect-cod/cancel-cod/refund | payment.commands | Payment |
 | commerce.events | topic | inventory.stock-reserved/stock-reservation-failed/stock-released/stock-release-failed/stock-committed/stock-commit-failed | order.events | Order |
 | commerce.events | topic | payment.initialized/succeeded/failed/cod-collected/cod-cancelled/refunded/refund-failed/command-rejected | order.events | Order |
+| commerce.events | topic | order.status-changed | notification.events | Notification |
 
 Mỗi key trong ô có binding riêng; ký hiệu `/` rút gọn các lựa chọn, không phải một routing key chứa tất cả. Bổ sung exchange dead-letter và retry queues theo cấu hình triển khai. Consumer nhận các event riêng vào cùng order.events vẫn phải dispatch handler theo type.
 
@@ -72,6 +73,19 @@ Mọi event có orderId và operationId của command tương ứng. Event về 
 | PaymentCommandRejected | rejectedType, code | Lệnh không hợp lệ; có paymentId/version/status nếu đã tồn tại |
 
 Đối với PaymentCommandRejected khi payment chưa tồn tại, paymentId/version/status có thể NULL và phải giữ orderId/operationId để tra cứu. Lỗi kỹ thuật tạm thời không được đổi thành PaymentFailed nghiệp vụ. Message sai schema/unknown version đi DLQ sau ghi thông tin cần thiết, không tạo event có dữ liệu bịa.
+
+## 4A. Event của Order
+
+Order là producer và sở hữu contract này ([order_events.py](../../packages/backend-common/src/commerce_backend_common/order_events.py)). Mỗi lần đơn đổi trạng thái, Order ghi một dòng `OrderStatusHistory` và một dòng outbox `OrderStatusChanged` **trong cùng transaction**: có trạng thái mới thì chắc chắn có event, rollback thì không có. Không có event cho thao tác không đổi trạng thái (ghi ngoại lệ, cập nhật payment). `causationId` là event Inventory/Payment gây ra chuyển trạng thái, NULL khi bắt đầu từ HTTP.
+
+| type | Field payload | Ý nghĩa |
+| --- | --- | --- |
+| OrderStatusChanged | orderId, orderNumber, customerId, customerEmail, fromStatus, toStatus, reason, totalAmount, currency, paymentMethod | Đơn vừa chuyển từ `fromStatus` (NULL khi tạo đơn) sang `toStatus` |
+
+- `customerEmail`: email Identity trả về lúc khách đặt đơn, lưu ở `orders.customer_email`; NULL với đơn đặt trước khi có cột này. Chỉ có trong event vì Notification cần để gửi email; consumer không được ghi nó ra log.
+- `reason`: mã từ chối hoặc lý do hủy, giống `reason` trong lịch sử trạng thái; có thể NULL.
+- `totalAmount` là chuỗi số nguyên VND như các command. Event không có version của đơn: subscriber chống trùng theo `(orderId, toStatus)` và đọc trạng thái hiện tại qua API khi cần.
+- Order publish với `mandatory=True`, nên queue `notification.events` được khai báo cùng topology của Order (`declare_topology(..., "order-service")`); event nằm chờ trong queue durable khi Notification chưa chạy.
 
 ## 5. Thứ tự, trùng và độ bền
 
