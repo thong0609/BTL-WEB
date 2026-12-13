@@ -7,8 +7,11 @@ from urllib.parse import quote
 from uuid import uuid4
 
 import pytest
+from httpx import ASGITransport, AsyncClient
 from pydantic import SecretStr
 from sqlalchemy import select
+
+from commerce_payment.main import create_app
 
 from commerce_backend_common.database import Database
 from commerce_backend_common.messaging import MessageEnvelope
@@ -62,6 +65,35 @@ def _database_command(*arguments, env):
     return result
 
 
+def test_payos_webhook_signature_matches_payos_docs_sample():
+    checksum_key = "1a54716c8f0efb2744fb28b6e38b25da7f67a925d98bc1c18bd8faaecadd7675"
+    body = {
+        "code": "00",
+        "desc": "success",
+        "success": True,
+        "data": {
+            "orderCode": 123,
+            "amount": 3000,
+            "description": "VQRIO123",
+            "accountNumber": "12345678",
+            "reference": "TF230204212323",
+            "transactionDateTime": "2023-02-04 18:25:00",
+            "currency": "VND",
+            "paymentLinkId": "124c33293c43417ab7879e14c8d9eb18",
+            "code": "00",
+            "desc": "Thành công",
+            "counterAccountBankId": "",
+            "counterAccountBankName": "",
+            "counterAccountName": "",
+            "counterAccountNumber": "",
+            "virtualAccountName": "",
+            "virtualAccountNumber": "",
+        },
+        "signature": "412e915d2871504ed31be63c8f62a149a4410d34c4c42affc9006ef9917eaa03",
+    }
+    verify_webhook_signature(body, checksum_key)
+
+
 def test_payos_create_link_signature_matches_docs_order():
     signature = sign_create_payment_link(
         order_code=123,
@@ -100,6 +132,48 @@ def test_payos_webhook_rejects_bad_signature():
     with pytest.raises(PayOsError) as failure:
         verify_webhook_signature(body, CHECKSUM)
     assert failure.value.code == "INVALID_SIGNATURE"
+
+
+def test_payos_webhook_route_accepts_json_object_body():
+    settings = Settings(
+        payos_checksum_key=SecretStr(CHECKSUM),
+        database_enabled=False,
+        broker_enabled=False,
+        _env_file=None,
+    )
+    data = {
+        "orderCode": 99,
+        "amount": 1000,
+        "description": "P99",
+        "accountNumber": "",
+        "reference": "",
+        "transactionDateTime": "",
+        "currency": "VND",
+        "paymentLinkId": "",
+        "code": "00",
+        "desc": "",
+        "counterAccountBankId": "",
+        "counterAccountBankName": "",
+        "counterAccountName": "",
+        "counterAccountNumber": "",
+        "virtualAccountName": "",
+        "virtualAccountNumber": "",
+    }
+    body = {
+        "code": "00",
+        "desc": "success",
+        "data": data,
+        "signature": sign_webhook_data(data, CHECKSUM),
+    }
+    app = create_app(settings)
+
+    async def exercise() -> int:
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            response = await client.post("/webhooks/payos", json=body)
+        return response.status_code
+
+    assert asyncio.run(exercise()) == 200
 
 
 @pytest.mark.integration

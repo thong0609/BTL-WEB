@@ -22,7 +22,13 @@ from commerce_payment.contracts import (
     parse_command,
     payload_hash,
 )
-from commerce_payment.payos import PAYOS_FAILURE, PayOsError, create_payment_link, verify_webhook_signature
+from commerce_payment.payos import (
+    PAYOS_FAILURE,
+    PayOsError,
+    create_payment_link,
+    parse_webhook_payment,
+    verify_webhook_data,
+)
 from commerce_payment.settings import Settings
 from commerce_payment.models import (
     DemoConfiguration,
@@ -254,11 +260,12 @@ async def apply_payos_webhook(
 ) -> Literal["applied", "ignored", "duplicate"]:
     moment = now or datetime.now(UTC)
     async with session.begin():
-        try:
-            payload = verify_webhook_signature(body, settings.payos_checksum_key.get_secret_value())
-        except PayOsError:
-            raise
+        checksum = settings.payos_checksum_key.get_secret_value()
+        data = verify_webhook_data(body, checksum)
         if not body.get("success"):
+            return "ignored"
+        payload = parse_webhook_payment(data)
+        if payload is None:
             return "ignored"
         payment = await session.scalar(
             select(PaymentAttempt)

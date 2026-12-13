@@ -47,15 +47,27 @@ def _hmac_sha256_hex(data: str, checksum_key: str) -> str:
     return hmac.new(checksum_key.encode(), data.encode(), hashlib.sha256).hexdigest()
 
 
+def _payos_field_value(value: Any) -> str:
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    if isinstance(value, (int, float, bool)):
+        return str(value)
+    if value is None or value in ("null", "NULL"):
+        return ""
+    if isinstance(value, list):
+        return json.dumps(
+            [dict(sorted(item.items())) for item in value if isinstance(item, dict)],
+            ensure_ascii=False,
+            separators=(",", ":"),
+        ).replace("None", "null")
+    return str(value)
+
+
 def signature_data_string(fields: Mapping[str, Any]) -> str:
-    """Build payOS signing payload: keys sorted alphabetically, key=value joined by &."""
-    parts: list[str] = []
-    for key in sorted(fields):
-        value = fields[key]
-        if value is None:
-            continue
-        parts.append(f"{key}={value}")
-    return "&".join(parts)
+    """payOS HMAC payload: sorted keys, null/undefined become empty values (see payOS docs)."""
+    return "&".join(
+        f"{key}={_payos_field_value(fields[key])}" for key in sorted(fields.keys())
+    )
 
 
 def sign_create_payment_link(
@@ -84,7 +96,8 @@ def sign_webhook_data(data: Mapping[str, Any], checksum_key: str) -> str:
     return _hmac_sha256_hex(signature_data_string(data), checksum_key)
 
 
-def verify_webhook_signature(body: Mapping[str, Any], checksum_key: str) -> PayOsWebhookData:
+def verify_webhook_data(body: Mapping[str, Any], checksum_key: str) -> dict[str, Any]:
+    """Verify payOS HMAC on body.data; return the data object when valid."""
     signature = body.get("signature")
     if not isinstance(signature, str) or not signature:
         raise PayOsError("INVALID_SIGNATURE")
@@ -94,12 +107,16 @@ def verify_webhook_signature(body: Mapping[str, Any], checksum_key: str) -> PayO
     expected = _hmac_sha256_hex(signature_data_string(data), checksum_key)
     if not hmac.compare_digest(expected, signature):
         raise PayOsError("INVALID_SIGNATURE")
+    return data
+
+
+def parse_webhook_payment(data: Mapping[str, Any]) -> PayOsWebhookData | None:
     try:
         order_code = int(data["orderCode"])
         amount = int(data["amount"])
         description = str(data["description"])
-    except (KeyError, TypeError, ValueError) as exc:
-        raise PayOsError("INVALID_PAYLOAD") from exc
+    except (KeyError, TypeError, ValueError):
+        return None
     reference = data.get("reference")
     payment_link_id = data.get("paymentLinkId")
     return PayOsWebhookData(
@@ -109,6 +126,14 @@ def verify_webhook_signature(body: Mapping[str, Any], checksum_key: str) -> PayO
         reference=str(reference) if reference is not None else None,
         payment_link_id=str(payment_link_id) if payment_link_id is not None else None,
     )
+
+
+def verify_webhook_signature(body: Mapping[str, Any], checksum_key: str) -> PayOsWebhookData:
+    data = verify_webhook_data(body, checksum_key)
+    parsed = parse_webhook_payment(data)
+    if parsed is None:
+        raise PayOsError("INVALID_PAYLOAD")
+    return parsed
 
 
 def payos_description(order_id: UUID, order_code: int) -> str:

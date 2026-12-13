@@ -1,5 +1,6 @@
 """Payment-owned HTTP routes from docs/contracts/HTTP-API.md."""
 
+import json
 from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID, uuid4
@@ -17,14 +18,17 @@ from commerce_payment.models import (
     RefundAttempt,
 )
 from commerce_payment.handling import apply_payos_webhook
-from commerce_payment.payos import PayOsError
+from commerce_payment.payos import PayOsError, verify_webhook_data
 from commerce_payment.security import CurrentUser, DemoAdmin, InternalCaller
 from commerce_payment.settings import Settings
 from commerce_payment.views import DemoScenario, PayOsCheckoutView, PaymentView, RefundView
 
 router = APIRouter()
 SessionDep = Annotated[AsyncSession, Depends(session_dependency)]
-SettingsDep = Annotated[Settings, Depends(Settings)]
+
+
+def settings_from_app(request: Request) -> Settings:
+    return request.app.state.settings
 
 
 @router.get("/api/v1/payments/{payment_id}", response_model=PaymentView)
@@ -100,20 +104,33 @@ async def put_demo_scenario(
 
 
 @router.post("/webhooks/payos", tags=["webhooks"])
-async def payos_webhook(request: Request, session: SessionDep, settings: SettingsDep) -> Response:
+async def payos_webhook(request: Request, settings: Annotated[Settings, Depends(settings_from_app)]) -> Response:
     if settings.payos_checksum_key is None:
         raise ServiceError(503, "DEPENDENCY_UNAVAILABLE", "payOS webhook is not configured")
+    raw = await request.body()
+    if not raw:
+        raise ServiceError(400, "VALIDATION_ERROR", "Empty request body")
     try:
-        body = await request.json()
-    except Exception as exc:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as exc:
         raise ServiceError(400, "VALIDATION_ERROR", "Invalid JSON body") from exc
-    if not isinstance(body, dict):
+    if not isinstance(parsed, dict):
         raise ServiceError(400, "VALIDATION_ERROR", "Invalid JSON body")
+    body = parsed
+    checksum_key = settings.payos_checksum_key.get_secret_value()
     try:
-        outcome = await apply_payos_webhook(session, body, settings=settings)
+        verify_webhook_data(body, checksum_key)
     except PayOsError as failure:
         if failure.code == "INVALID_SIGNATURE":
             raise ServiceError(401, "UNAUTHORIZED", "Invalid payOS signature") from failure
+        raise ServiceError(400, "VALIDATION_ERROR", "Invalid payOS payload") from failure
+    database = getattr(request.app.state, "database", None)
+    if database is None:
+        return Response(status_code=200, content="OK")
+    try:
+        async with database.session() as session:
+            outcome = await apply_payos_webhook(session, body, settings=settings)
+    except PayOsError as failure:
         if failure.code == "AMOUNT_MISMATCH":
             raise ServiceError(409, "CONFLICT", "Payment amount mismatch") from failure
         raise ServiceError(400, "VALIDATION_ERROR", "Invalid payOS payload") from failure
