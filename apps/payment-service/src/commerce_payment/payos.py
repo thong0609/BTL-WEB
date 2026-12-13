@@ -78,8 +78,8 @@ def sign_create_payment_link(
     return_url: str,
     cancel_url: str,
     checksum_key: str,
-    expired_at: int | None = None,
 ) -> str:
+    """payOS chỉ ký 5 trường (amount, cancelUrl, description, orderCode, returnUrl)."""
     payload: dict[str, Any] = {
         "amount": amount,
         "cancelUrl": cancel_url,
@@ -87,8 +87,6 @@ def sign_create_payment_link(
         "orderCode": order_code,
         "returnUrl": return_url,
     }
-    if expired_at is not None:
-        payload["expiredAt"] = expired_at
     return _hmac_sha256_hex(signature_data_string(payload), checksum_key)
 
 
@@ -187,7 +185,6 @@ async def create_payment_link(
         return_url=return_url,
         cancel_url=cancel_url,
         checksum_key=checksum,
-        expired_at=expired_unix,
     )
     request_body: dict[str, Any] = {
         "orderCode": order_code,

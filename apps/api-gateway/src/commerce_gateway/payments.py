@@ -45,3 +45,4 @@ async def _forward(request: Request, path: str) -> JSONResponse:
 @router.get("/payments/{payment_id}")
 async def get_payment(payment_id: str, request: Request) -> JSONResponse:
     return await _forward(request, f"/api/v1/payments/{payment_id}")
+

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { fetchPayment, type Payment } from "@/lib/payments";
 import { formatMoney, isUuid, orderGet, parseOrder, userError, type Order } from "@/lib/orders";
 import { SessionGate, type Session } from "./order-session";
+import { PayOsQr } from "@/components/payos-qr";
 
 export function OrderPayOs({ id }: { id: string }) {
   if (!isUuid(id)) return <p role="alert" className="order-card">Mã đơn không hợp lệ.</p>;
@@ -93,8 +94,8 @@ function PayPanel({ session, orderId }: { session: Session; orderId: string }) {
             <div className="mt-6 space-y-4">
               <p className="text-sm">Quét mã hoặc mở cổng payOS để chuyển khoản. Sau khi thành công, trạng thái cập nhật trong vài giây.</p>
               {payment?.payos?.qrCode && (
-                <img
-                  src={payment.payos.qrCode.startsWith("data:") ? payment.payos.qrCode : `data:image/png;base64,${payment.payos.qrCode}`}
+                <PayOsQr
+                  value={payment.payos.qrCode}
                   alt="Mã QR thanh toán payOS"
                   className="mx-auto max-w-[240px] rounded-lg border border-slate-200"
                 />
