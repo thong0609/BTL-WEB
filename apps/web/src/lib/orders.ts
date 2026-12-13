@@ -11,11 +11,12 @@ export type CartItem = { productId: string; quantity: number };
 export type QuoteItem = CartItem & { sku: string; name: string; unitPriceAmount: string; lineTotalAmount: string; catalogVersion: number };
 export type Quote = { items: QuoteItem[]; subtotalAmount: string; shippingFeeAmount: string; totalAmount: string; currency: "VND"; quotedAt: string };
 export type Recipient = { name: string; phone: string; address: string };
-export type CreateOrder = { items: (CartItem & { expectedUnitPriceAmount: string; expectedCatalogVersion: number })[]; expectedShippingFeeAmount: string; recipient: Recipient; paymentMethod: "COD" | "SIMULATED"; note: string };
+export type PaymentMethod = "COD" | "SIMULATED" | "PAYOS";
+export type CreateOrder = { items: (CartItem & { expectedUnitPriceAmount: string; expectedCatalogVersion: number })[]; expectedShippingFeeAmount: string; recipient: Recipient; paymentMethod: PaymentMethod; note: string };
 export type OrderSummary = { id: string; orderNumber: string; status: OrderStatus; paymentStatus: string | null; totalAmount: string; currency: "VND"; createdAt: string };
 export type OrderPage = { items: OrderSummary[]; page: number; pageSize: number; total: number };
 export type Order = Omit<Quote, "quotedAt"> & OrderSummary & {
-  customerId: string; paymentMethod: "COD" | "SIMULATED"; paymentId: string | null; recipient: Recipient; note: string | null;
+  customerId: string; paymentMethod: PaymentMethod; paymentId: string | null; recipient: Recipient; note: string | null;
   workflow: { phase: string; state: string; requiresAttention: boolean };
   history: { fromStatus: OrderStatus | null; toStatus: OrderStatus; reason: string | null; createdAt: string }[];
   allowedActions: OrderAction[];
@@ -72,7 +73,7 @@ export function parsePage(v: unknown): OrderPage {
 export function parseOrder(v: unknown): Order {
   const row = priced(v); summary(row);
   const who = object(row.recipient), flow = object(row.workflow);
-  if (!isUuid(row.customerId) || (row.paymentId !== null && !isUuid(row.paymentId)) || !["COD", "SIMULATED"].includes(row.paymentMethod as string) || !text(who.name) || !text(who.phone) || !text(who.address) || (row.note !== null && !text(row.note)) || !["CHECKOUT", "IDLE", "CANCELLATION", "DISPATCH", "COMPLETION"].includes(flow.phase as string) || !["RUNNING", "WAITING", "DONE", "NEEDS_ATTENTION"].includes(flow.state as string) || typeof flow.requiresAttention !== "boolean" || !Array.isArray(row.allowedActions) || !row.allowedActions.every((a) => text(a) && Object.hasOwn(actionLabels, a)) || !Array.isArray(row.history)) return invalid();
+  if (!isUuid(row.customerId) || (row.paymentId !== null && !isUuid(row.paymentId)) || !["COD", "SIMULATED", "PAYOS"].includes(row.paymentMethod as string) || !text(who.name) || !text(who.phone) || !text(who.address) || (row.note !== null && !text(row.note)) || !["CHECKOUT", "IDLE", "CANCELLATION", "DISPATCH", "COMPLETION"].includes(flow.phase as string) || !["RUNNING", "WAITING", "DONE", "NEEDS_ATTENTION"].includes(flow.state as string) || typeof flow.requiresAttention !== "boolean" || !Array.isArray(row.allowedActions) || !row.allowedActions.every((a) => text(a) && Object.hasOwn(actionLabels, a)) || !Array.isArray(row.history)) return invalid();
   for (const raw of row.history) {
     const h = object(raw);
     if ((h.fromStatus !== null && !status(h.fromStatus)) || !status(h.toStatus) || (h.reason !== null && !text(h.reason)) || !date(h.createdAt)) return invalid();
@@ -82,7 +83,13 @@ export function parseOrder(v: unknown): Order {
 export function parseAccepted(v: unknown): Accepted { const row = object(v); if (!isUuid(row.orderId) || !text(row.orderNumber) || !status(row.status)) return invalid(); return row as Accepted; }
 export function parseAction(v: unknown): ActionResult { const row = object(v); if (!isUuid(row.orderId) || !status(row.status) || !["RUNNING", "WAITING", "DONE", "NEEDS_ATTENTION"].includes(row.workflowState as string)) return invalid(); return row as ActionResult; }
 export function formatMoney(amount: string) { if (!money(amount)) return "—"; return `${new Intl.NumberFormat("vi-VN").format(BigInt(amount))} ₫`; }
-export function createPayload(quote: Quote, recipient: Recipient, paymentMethod: "COD" | "SIMULATED", note: string): CreateOrder {
+export function paymentMethodLabel(method: PaymentMethod): string {
+  if (method === "COD") return "Trả tiền khi nhận hàng";
+  if (method === "PAYOS") return "Thanh toán payOS (QR / chuyển khoản)";
+  return "Thanh toán mô phỏng";
+}
+
+export function createPayload(quote: Quote, recipient: Recipient, paymentMethod: PaymentMethod, note: string): CreateOrder {
   return { items: quote.items.map((i) => ({ productId: i.productId, quantity: i.quantity, expectedUnitPriceAmount: i.unitPriceAmount, expectedCatalogVersion: i.catalogVersion })), expectedShippingFeeAmount: quote.shippingFeeAmount, recipient, paymentMethod, note };
 }
 export function orderBase(admin: boolean) { return admin ? "/admin/orders" : "/orders"; }

@@ -50,7 +50,8 @@ function Checkout({ session }: { session: Session }) {
       accepted = true;
       setPending(null);
       try { saveCart([]); } catch { /* Accepted order remains navigable if storage becomes full. */ }
-      router.push(`/orders/${result.orderId}`);
+      const method = (body as CreateOrder).paymentMethod;
+      router.push(method === "PAYOS" ? `/orders/${result.orderId}/pay` : `/orders/${result.orderId}`);
     } catch (e) {
       try { setPending(readPending(sessionStorage, session.user.id, "/orders")); } catch { /* Keep original error. */ }
       if (e instanceof ApiError && e.code === "PRICE_CHANGED") {
@@ -73,7 +74,10 @@ function Checkout({ session }: { session: Session }) {
     const invalid = recipientErrors(recipient);
     showFieldErrors(invalid);
     if (Object.keys(invalid).length) { setError(""); return; }
-    const body: CreateOrder = createPayload(quote, recipient, data.get("paymentMethod") === "SIMULATED" ? "SIMULATED" : "COD", String(data.get("note")).trim());
+    const selected = String(data.get("paymentMethod") ?? "COD");
+    const method: CreateOrder["paymentMethod"] =
+      selected === "SIMULATED" ? "SIMULATED" : selected === "PAYOS" ? "PAYOS" : "COD";
+    const body: CreateOrder = createPayload(quote, recipient, method, String(data.get("note")).trim());
     await send(body);
   }
   function clearField(field: RecipientField) {
@@ -97,7 +101,7 @@ function Checkout({ session }: { session: Session }) {
           <div><label className="order-label">Họ tên người nhận<input name="name" className={fieldClass("name")} autoComplete="shipping name" required maxLength={150} aria-invalid={!!fieldErrors.name} aria-describedby={fieldErrors.name ? "name-error" : undefined} onInput={() => clearField("name")} /></label><FieldError id="name-error" text={fieldErrors.name} /></div>
           <div><label className="order-label">Số điện thoại<input name="phone" className={fieldClass("phone")} type="tel" inputMode="tel" autoComplete="shipping tel" required placeholder="0912 345 678" aria-invalid={!!fieldErrors.phone} aria-describedby={fieldErrors.phone ? "phone-error" : undefined} onInput={() => clearField("phone")} /></label><FieldError id="phone-error" text={fieldErrors.phone} /></div>
           <div><label className="order-label">Địa chỉ giao hàng<textarea name="address" className={fieldClass("address")} autoComplete="shipping street-address" required minLength={10} maxLength={1000} rows={3} placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành" aria-invalid={!!fieldErrors.address} aria-describedby={fieldErrors.address ? "address-error" : "address-hint"} onInput={() => clearField("address")} /></label>{fieldErrors.address ? <FieldError id="address-error" text={fieldErrors.address} /> : <p id="address-hint" className="mt-1 text-xs text-slate-500">Tối thiểu 10 ký tự.</p>}</div>
-          <label className="order-label">Thanh toán<select name="paymentMethod" className="order-input"><option value="COD">Trả tiền khi nhận hàng (COD)</option><option value="SIMULATED">Thanh toán mô phỏng</option></select></label>
+          <label className="order-label">Thanh toán<select name="paymentMethod" className="order-input"><option value="COD">Trả tiền khi nhận hàng (COD)</option><option value="PAYOS">Thanh toán payOS (QR / chuyển khoản)</option><option value="SIMULATED">Thanh toán mô phỏng</option></select></label>
           <label className="order-label">Ghi chú (không bắt buộc)<textarea name="note" className="order-input" rows={2} maxLength={1000} /></label>
         </fieldset>
         {quote && <button className="order-button w-full" disabled={busy || !!pending}>{busy ? "Đang gửi yêu cầu…" : `Đặt hàng · ${formatMoney(quote.totalAmount)}`}</button>}
