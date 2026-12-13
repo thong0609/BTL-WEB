@@ -74,10 +74,9 @@ TRANSITIONS = MappingProxyType(
 def payment_ready(order: OrderFacts) -> bool:
     if order.payment_method == PaymentMethod.COD:
         return order.payment_status == PaymentStatus.AWAITING_COLLECTION
-    return (
-        order.payment_method == PaymentMethod.SIMULATED
-        and order.payment_status == PaymentStatus.SUCCEEDED
-    )
+    if order.payment_method in {PaymentMethod.SIMULATED, PaymentMethod.PAYOS}:
+        return order.payment_status == PaymentStatus.SUCCEEDED
+    return False
 
 
 def _idle(order: OrderFacts) -> bool:
@@ -177,7 +176,7 @@ def transition_target(
     elif trigger == TransitionTrigger.PAYMENT_FAILED:
         valid = (
             _active(order, WorkflowPhase.CHECKOUT)
-            and order.payment_method == PaymentMethod.SIMULATED
+            and order.payment_method in {PaymentMethod.SIMULATED, PaymentMethod.PAYOS}
             and order.stock_step == StockStep.RESERVED
             and order.payment_status == PaymentStatus.FAILED
         )
@@ -189,7 +188,7 @@ def transition_target(
         )
     elif trigger == TransitionTrigger.DELIVERY_COMPLETED:
         phase_valid = _active(order, WorkflowPhase.COMPLETION) or (
-            order.payment_method == PaymentMethod.SIMULATED and _idle(order)
+            order.payment_method in {PaymentMethod.SIMULATED, PaymentMethod.PAYOS} and _idle(order)
         )
         valid = (
             delivered is True

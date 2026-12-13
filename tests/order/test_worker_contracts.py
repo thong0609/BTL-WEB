@@ -32,7 +32,7 @@ def test_all_existing_message_fixtures_match_typed_payloads(example):
 
 
 def test_every_contract_event_is_routed_and_has_a_use_case():
-    assert len(EVENTS) == 14 and len(COMMANDS) == 8
+    assert len(EVENTS) == 14 and len(COMMANDS) == 9
     assert set(route for route, _ in EVENTS.values()) == set(EVENT_ROUTES)
     assert set(OPERATIONS) | {"PaymentCommandRejected"} == set(EVENTS)
 

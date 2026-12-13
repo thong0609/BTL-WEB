@@ -84,15 +84,20 @@ async def emit(store, order_id, command_kind, event_kind, **extra):
         if event_kind.startswith("Stock"):
             payload = {"reservationId": str(flow.reservation_id)}
         else:
-            status = {
-                "PaymentInitialized": "AWAITING_COLLECTION",
+            status_by_kind = {
+                "PaymentInitialized": (
+                    "AWAITING_COLLECTION"
+                    if order.payment_method.value == "COD"
+                    else "PENDING"
+                ),
                 "PaymentSucceeded": "SUCCEEDED",
                 "PaymentFailed": "FAILED",
                 "CodCollected": "SUCCEEDED",
                 "CodPaymentCancelled": "CANCELLED",
                 "PaymentRefunded": "REFUNDED",
                 "PaymentRefundFailed": "REFUND_PENDING",
-            }[event_kind]
+            }
+            status = status_by_kind[event_kind]
             payload = {
                 "paymentId": str(order.payment_id or uuid4()),
                 "paymentVersion": (order.payment_version or 0) + 1,
@@ -117,8 +122,14 @@ async def emit(store, order_id, command_kind, event_kind, **extra):
 
 async def ready(store, payload, quote):
     initial, payment, _ = await reserve(store, payload, quote)
-    kind = "PaymentInitialized" if payload["paymentMethod"] == "COD" else "PaymentSucceeded"
-    await emit(store, initial.aggregate_id, payment.message_type, kind)
+    method = payload["paymentMethod"]
+    if method == "COD":
+        await emit(store, initial.aggregate_id, payment.message_type, "PaymentInitialized")
+    elif method == "PAYOS":
+        await emit(store, initial.aggregate_id, payment.message_type, "PaymentInitialized")
+        await emit(store, initial.aggregate_id, payment.message_type, "PaymentSucceeded")
+    else:
+        await emit(store, initial.aggregate_id, payment.message_type, "PaymentSucceeded")
     return initial.aggregate_id
 
 

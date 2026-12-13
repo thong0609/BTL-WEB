@@ -322,11 +322,14 @@ async def scenario(store, payload, quote, kind):
         return response(command, kind, **values), command.aggregate_id
     initial, payment, _ = await reserve(store, payload, quote)
     if kind in {"PaymentInitialized", "PaymentSucceeded", "PaymentFailed"}:
-        status = {
-            "PaymentInitialized": "AWAITING_COLLECTION",
-            "PaymentSucceeded": "SUCCEEDED",
-            "PaymentFailed": "FAILED",
-        }[kind]
+        if kind == "PaymentInitialized":
+            status = (
+                "AWAITING_COLLECTION"
+                if payload["paymentMethod"] == "COD"
+                else "PENDING"
+            )
+        else:
+            status = {"PaymentSucceeded": "SUCCEEDED", "PaymentFailed": "FAILED"}[kind]
         values = {
             "paymentId": str(uuid4()),
             "paymentVersion": 1,

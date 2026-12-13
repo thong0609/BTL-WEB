@@ -63,8 +63,8 @@ Mọi event có orderId và operationId của command tương ứng. Event về 
 | StockReleaseFailed | reservationId, code | Trạng thái không hợp lệ, cần đối chiếu |
 | StockCommitted | reservationId | Đã xuất hàng đúng một lần |
 | StockCommitFailed | reservationId, code | Không xuất được, Order chưa chuyển SHIPPING |
-| PaymentInitialized | method=COD, amount, currency | Đã tạo nghĩa vụ AWAITING_COLLECTION |
-| PaymentSucceeded | method=SIMULATED, amount, currency | SUCCEEDED |
+| PaymentInitialized | method=COD hoặc PAYOS, amount, currency | COD: AWAITING_COLLECTION; PAYOS: PENDING, chờ webhook |
+| PaymentSucceeded | method=SIMULATED hoặc PAYOS, amount, currency | SUCCEEDED |
 | PaymentFailed | amount, currency, code | FAILED xác định; không dùng cho timeout |
 | CodCollected | amount, currency, collectedBy | SUCCEEDED, thu COD được ghi nhận |
 | CodPaymentCancelled | amount, currency | CANCELLED, không còn nghĩa vụ thu |

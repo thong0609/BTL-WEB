@@ -20,6 +20,7 @@ from commerce_order.messaging.schemas import (
     Event,
     EventRetryable,
     MessageInvalid,
+    Payload,
     Payment,
     PaymentAmount,
     PaymentCommandRejected,
@@ -52,6 +53,31 @@ OPERATIONS = {
     "PaymentRefundFailed": ("refund_operation_id", "RefundPayment", WorkflowPhase.CANCELLATION),
 }
 BY_COMMAND = {command: (field, phase) for field, command, phase in OPERATIONS.values()}
+BY_COMMAND["InitializePayOsPayment"] = ("payment_operation_id", WorkflowPhase.CHECKOUT)
+
+
+def checkout_payment_command(method: PaymentMethod) -> str:
+    if method == PaymentMethod.COD:
+        return "InitializeCodPayment"
+    if method == PaymentMethod.PAYOS:
+        return "InitializePayOsPayment"
+    return "ProcessPayment"
+
+
+def payment_result_command(method: PaymentMethod) -> str:
+    if method == PaymentMethod.PAYOS:
+        return "InitializePayOsPayment"
+    return "ProcessPayment"
+
+
+def event_command(kind: str, method: PaymentMethod, body: PaymentCommandRejected | Payload) -> str:
+    if isinstance(body, PaymentCommandRejected):
+        return body.rejected_type
+    if kind == "PaymentInitialized":
+        return checkout_payment_command(method)
+    if kind in {"PaymentSucceeded", "PaymentFailed"}:
+        return payment_result_command(method)
+    return OPERATIONS[kind][1]
 
 
 def require(condition: bool, code: str) -> None:
@@ -70,9 +96,7 @@ class EventHandlers:
     ) -> bool:
         order, flow, body = locked.order, locked.workflow, event.payload
         kind = event.envelope.message_type
-        command = (
-            body.rejected_type if isinstance(body, PaymentCommandRejected) else OPERATIONS[kind][1]
-        )
+        command = event_command(kind, order.payment_method, body)
         field, phase = BY_COMMAND[command]
         require(getattr(flow, field) == body.operation_id, "EVENT_OPERATION_MISMATCH")
         require(flow.correlation_id == event.envelope.correlation_id, "EVENT_CORRELATION_MISMATCH")
@@ -136,12 +160,17 @@ class EventHandlers:
             if kind == "StockCommitted" and flow.stock_step == StockStep.COMMITTED:
                 return False
         if isinstance(body, Payment):
-            expected_method = (
-                PaymentMethod.COD
-                if kind in {"PaymentInitialized", "CodCollected", "CodPaymentCancelled"}
-                else PaymentMethod.SIMULATED
-            )
-            require(order.payment_method == expected_method, "EVENT_METHOD_MISMATCH")
+            if kind == "PaymentInitialized":
+                require(order.payment_method == body.method, "EVENT_METHOD_MISMATCH")
+            elif kind in {"CodCollected", "CodPaymentCancelled"}:
+                require(order.payment_method == PaymentMethod.COD, "EVENT_METHOD_MISMATCH")
+            elif kind == "PaymentSucceeded":
+                require(order.payment_method == body.method, "EVENT_METHOD_MISMATCH")
+            elif kind == "PaymentFailed":
+                require(
+                    order.payment_method in {PaymentMethod.SIMULATED, PaymentMethod.PAYOS},
+                    "EVENT_METHOD_MISMATCH",
+                )
             require(order.payment_id in {None, body.payment_id}, "EVENT_PAYMENT_MISMATCH")
             if kind not in {"PaymentInitialized", "PaymentSucceeded", "PaymentFailed"}:
                 require(order.payment_id is not None, "EVENT_PAYMENT_UNKNOWN")
@@ -199,9 +228,7 @@ class EventHandlers:
                 session,
                 locked,
                 event,
-                "InitializeCodPayment"
-                if order.payment_method == PaymentMethod.COD
-                else "ProcessPayment",
+                checkout_payment_command(order.payment_method),
                 {
                     "operationId": str(flow.payment_operation_id),
                     "customerId": str(order.customer_id),
@@ -215,16 +242,28 @@ class EventHandlers:
             order.rejection_code = body.code
             self.change(session, locked, event, TransitionTrigger.RESERVATION_FAILED)
             self.idle(locked)
-        elif kind in {"PaymentInitialized", "PaymentSucceeded"}:
+        elif kind == "PaymentInitialized":
             assert isinstance(body, Payment)
             require(
                 flow.payment_step in {PaymentStep.INIT_PENDING, PaymentStep.PENDING},
                 "EVENT_STATE_MISMATCH",
             )
             self.payment(locked, body)
-            flow.payment_step = (
-                PaymentStep.COD_READY if kind == "PaymentInitialized" else PaymentStep.PAID
+            if order.payment_method == PaymentMethod.PAYOS:
+                flow.payment_step = PaymentStep.PENDING
+                flow.state = WorkflowState.WAITING
+            else:
+                flow.payment_step = PaymentStep.COD_READY
+                self.change(session, locked, event, TransitionTrigger.CHECKOUT_READY)
+                self.idle(locked)
+        elif kind == "PaymentSucceeded":
+            assert isinstance(body, Payment)
+            require(
+                flow.payment_step in {PaymentStep.INIT_PENDING, PaymentStep.PENDING},
+                "EVENT_STATE_MISMATCH",
             )
+            self.payment(locked, body)
+            flow.payment_step = PaymentStep.PAID
             self.change(session, locked, event, TransitionTrigger.CHECKOUT_READY)
             self.idle(locked)
         elif kind == "PaymentFailed":

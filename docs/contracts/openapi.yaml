@@ -2358,6 +2358,7 @@
           "enum":
             - "COD"
             - "SIMULATED"
+            - "PAYOS"
         "note":
           "type": "string"
           "maxLength": 1000
@@ -2469,6 +2470,7 @@
           "enum":
             - "COD"
             - "SIMULATED"
+            - "PAYOS"
         "items":
           "type": "array"
           "items":
