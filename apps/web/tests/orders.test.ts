@@ -4,7 +4,7 @@ import { afterEach, test } from "node:test";
 import { ApiError } from "../src/lib/api-client";
 import { createSessionManager } from "../src/lib/auth/session";
 import { addToCart, cartKey, clearOrderSession, mutate, readCart, readPending } from "../src/lib/order-intent";
-import { actionPath, createPayload, formatMoney, normalizeRecipient, recipientErrors, serverRecipientErrors, orderPost, orderWriteTimeoutMs, parseAccepted, parseCart, parseOrder, parseQuote, shouldPoll, userError } from "../src/lib/orders";
+import { actionPath, createPayload, formatMoney, normalizeRecipient, recipientErrors, serverRecipientErrors, orderPost, orderWriteTimeoutMs, parseAccepted, parseCart, parseOrder, parseQuote, parseStatusCounts, shouldPoll, userError } from "../src/lib/orders";
 import { MESSAGES } from "../src/i18n/messages";
 
 const fixture = JSON.parse(readFileSync(new URL("../../../docs/order/fixtures/http.json", import.meta.url), "utf-8"));
@@ -162,4 +162,19 @@ test("server validation errors are mapped back to the recipient fields", () => {
   assert.deepEqual(Object.keys(serverRecipientErrors(error)), ["address"]);
   assert.deepEqual(serverRecipientErrors(new ApiError("bad", "PRICE_CHANGED", 409)), {});
   assert.deepEqual(serverRecipientErrors(new ApiError("bad", "VALIDATION_ERROR", 400, "req", "not-an-object")), {});
+});
+
+test("order counts must cover every status and add up to the total", () => {
+  const byStatus = { PROCESSING: 1, AWAITING_CONFIRMATION: 2, PREPARING: 0, SHIPPING: 1, COMPLETED: 3, CANCELLING: 0, CANCELLED: 1, REJECTED: 0 };
+  const counts = parseStatusCounts({ byStatus: { ...byStatus, EXTRA: 9 }, requiresAttention: 1, total: 8 });
+  assert.deepEqual(counts, { byStatus, requiresAttention: 1, total: 8 });
+  const missing: Partial<typeof byStatus> = { ...byStatus };
+  delete missing.SHIPPING;
+  for (const bad of [
+    { byStatus: missing, requiresAttention: 0, total: 7 },
+    { byStatus, requiresAttention: 0, total: 9 },
+    { byStatus: { ...byStatus, PREPARING: -1 }, requiresAttention: 0, total: 7 },
+    { byStatus, requiresAttention: "1", total: 8 },
+    { byStatus: [], requiresAttention: 0, total: 0 },
+  ]) assert.throws(() => parseStatusCounts(bad), (e: unknown) => e instanceof ApiError && e.code === "INVALID_RESPONSE");
 });

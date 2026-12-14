@@ -10,8 +10,10 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function InventoryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ preview?: string }>;
+  searchParams: Promise<{ preview?: string; filter?: string }>;
 }) {
   const params = await searchParams;
-  return <InventoryDashboard initialPreview={params.preview === "1"} />;
+  const filter = params.filter === "low" ? "low" : "all";
+  // The key starts the dashboard afresh when only the filter in the address changes.
+  return <InventoryDashboard key={filter} initialPreview={params.preview === "1"} initialFilter={filter} />;
 }

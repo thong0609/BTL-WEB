@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMessages } from "@/i18n/client";
 import { useSiteSession } from "@/components/order-session";
+import { AdminCountsProvider, useAdminCounts } from "@/components/admin/admin-counts";
 import { LanguageSwitcher } from "@/components/shop/language-switcher";
 import { ADMIN_LINKS, SITE_NAME, isCurrentAdminLink, type AdminLink } from "@/lib/site";
 
@@ -20,6 +21,26 @@ const ICONS: Record<AdminLink["key"], ReactNode> = {
 
 function Icon({ name }: { name: AdminLink["key"] }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{ICONS[name]}</svg>;
+}
+
+/** A count beside a section, for the work waiting there; screen readers hear it as words. */
+function Badge({ name }: { name: AdminLink["key"] }) {
+  const m = useMessages();
+  const counts = useAdminCounts();
+  let count = 0;
+  let words = "";
+  if (name === "orders" && counts?.orders?.ok) {
+    count = counts.orders.value.byStatus.AWAITING_CONFIRMATION;
+    words = m.admin.overview.badge.orders(count);
+  } else if (name === "inventory" && counts?.lowStock?.ok) {
+    count = counts.lowStock.value;
+    words = m.admin.overview.badge.inventory(count);
+  }
+  if (count <= 0) return null;
+  return <>
+    <span aria-hidden="true" className="ml-auto min-w-6 rounded-full bg-enter px-1.5 text-center text-xs font-bold leading-5 text-ink">{count > 99 ? "99+" : count}</span>
+    <span className="sr-only">, {words}</span>
+  </>;
 }
 
 /**
@@ -70,6 +91,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const current = ADMIN_LINKS.find((link) => isCurrentAdminLink(link.href, pathname));
 
   return (
+    <AdminCountsProvider>
     <div className="min-h-screen lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
       <aside
         id="admin-sidebar"
@@ -89,6 +111,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                   >
                     <Icon name={link.key} />
                     {m.nav.adminLinks[link.key]}
+                    <Badge name={link.key} />
                   </Link>
                 </li>
               );
@@ -127,5 +150,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <div className="flex-1">{children}</div>
       </div>
     </div>
+    </AdminCountsProvider>
   );
 }
