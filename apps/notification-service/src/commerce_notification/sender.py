@@ -8,11 +8,11 @@ recognise the repeat.
 import asyncio
 import smtplib
 import ssl
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from email.message import EmailMessage
 from typing import Protocol
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from commerce_notification.models import DeliveryStatus, OrderNotification
@@ -73,11 +73,14 @@ async def send_due(
     counts = {"sent": 0, "retry": 0, "failed": 0}
     for _ in range(BATCH):
         async with sessions() as session, session.begin():
+            # The database's clock, the one that sets next_attempt_at on insert. The worker's
+            # own clock may run behind it (Docker's VM), which used to hide due emails.
+            now: datetime = (await session.execute(select(func.now()))).scalar_one()
             row = await session.scalar(
                 select(OrderNotification)
                 .where(
                     OrderNotification.status == DeliveryStatus.PENDING,
-                    OrderNotification.next_attempt_at <= datetime.now(UTC),
+                    OrderNotification.next_attempt_at <= now,
                 )
                 .order_by(OrderNotification.next_attempt_at, OrderNotification.id)
                 .limit(1)
@@ -95,12 +98,12 @@ async def send_due(
                     row.status = DeliveryStatus.FAILED
                     counts["failed"] += 1
                 else:
-                    row.next_attempt_at = datetime.now(UTC) + backoff(row.attempt_count)
+                    row.next_attempt_at = now + backoff(row.attempt_count)
                     counts["retry"] += 1
             else:
                 row.attempt_count += 1
                 row.status = DeliveryStatus.SENT
-                row.sent_at = datetime.now(UTC)
+                row.sent_at = now
                 row.last_error = None
                 counts["sent"] += 1
     return counts

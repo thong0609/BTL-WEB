@@ -155,6 +155,33 @@ services:
     depends_on:
       rabbitmq: {condition: service_healthy}
 
+  # Order emails: one per status change, read from RabbitMQ and sent over SMTP. In a
+  # container 127.0.0.1 is the container itself, so the env file points at Mailpit
+  # unless apps/notification-service/.env names a real mail server.
+  notification-worker:
+    <<: *backend
+    profiles: [order-workers]
+    build:
+      context: ..
+      dockerfile: apps/notification-service/Dockerfile
+    env_file:
+      - {path: ./.local/apps/notification-service.env, required: false, format: raw}
+    environment: {HTTP_HOST: 0.0.0.0, HTTP_PORT: 3006}
+    command: [/opt/venv/bin/python, -m, commerce_notification.worker, --consume]
+    healthcheck: {disable: true}
+    restart: on-failure
+    depends_on:
+      rabbitmq: {condition: service_healthy}
+      mailpit: {condition: service_started}
+
+  # Catches the shop's emails: open http://127.0.0.1:8025 to read them. Delivers none.
+  mailpit:
+    image: axllent/mailpit:v1.27
+    profiles: [order-workers]
+    labels: *labels
+    ports:
+      - 127.0.0.1:${LOCAL_MAILPIT_PORT:-8025}:8025
+
   payment-service:
     <<: *backend
     build:

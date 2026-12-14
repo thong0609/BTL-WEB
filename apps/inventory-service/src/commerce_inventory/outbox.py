@@ -1,9 +1,9 @@
 """Claim with a lease, publish outside the DB transaction, then confirm ownership."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from uuid import uuid4
 
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import and_, func, or_, select, update
 
 from commerce_backend_common.database import Database
 from commerce_backend_common.messaging import Broker, MessageEnvelope
@@ -13,7 +13,9 @@ from commerce_inventory.models import OutboxMessage
 async def publish_one(database: Database, broker: Broker) -> bool:
     owner = str(uuid4())
     async with database.session() as session, session.begin():
-        now = datetime.now(UTC)
+        # The database's clock: next_attempt_at of a new row is its now(). A worker clock even
+        # a moment behind it (Docker's VM drifts) left fresh rows "not due yet".
+        now: datetime = (await session.execute(select(func.now()))).scalar_one()
         row = await session.scalar(
             select(OutboxMessage)
             .where(
@@ -51,10 +53,10 @@ async def publish_one(database: Database, broker: Broker) -> bool:
         values.update(
             status="PENDING",
             last_error="Publication failed or confirmation was not received",
-            next_attempt_at=datetime.now(UTC) + timedelta(seconds=min(300, 2 ** min(attempt, 8))),
+            next_attempt_at=func.now() + timedelta(seconds=min(300, 2 ** min(attempt, 8))),
         )
     else:
-        values.update(status="PUBLISHED", published_at=datetime.now(UTC), last_error=None)
+        values.update(status="PUBLISHED", published_at=func.now(), last_error=None)
     async with database.session() as session, session.begin():
         # A stale worker must never overwrite a newer worker's claim/result.
         await session.execute(

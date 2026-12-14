@@ -156,6 +156,29 @@ def test_container_env_excludes_migration_and_bootstrap_credentials(
     assert "DATABASE_URL" not in (module.LOCAL / "apps/order-service.env").read_text()
 
 
+def test_container_notification_env_sends_to_mailpit_unless_a_real_server_is_set(
+    local_stack, monkeypatch, tmp_path
+):
+    module, _ = local_stack
+    monkeypatch.setattr(module, "ROOT", tmp_path)
+    path = tmp_path / "apps/notification-service/.env"
+    path.parent.mkdir(parents=True)
+    path.write_text("SMTP_HOST=127.0.0.1\nSMTP_PORT=1025\nSMTP_SECURITY=none\n")
+    stack = module.LocalStack("dev")
+    stack.env_file = tmp_path / "dev.env"
+    stack.init()
+    stack.write_apps_env(offline=False)
+    env = (module.LOCAL / "apps/notification-service.env").read_text()
+    assert "SMTP_HOST=mailpit" in env and "SMTP_PORT=1025" in env
+    assert "@rabbitmq:5672/commerce_dev" in env
+    path.write_text("SMTP_HOST=smtp.example.com\nSMTP_PORT=587\nSMTP_SECURITY=starttls\n")
+    stack.write_apps_env(offline=False)
+    env = (module.LOCAL / "apps/notification-service.env").read_text()
+    assert "SMTP_HOST=smtp.example.com" in env and "SMTP_PORT=587" in env
+    stack.write_apps_env(offline=True)
+    assert "SMTP_HOST=mailpit" in (module.LOCAL / "apps/notification-service.env").read_text()
+
+
 @pytest.fixture
 def dev_module(monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))

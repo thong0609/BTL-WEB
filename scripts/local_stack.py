@@ -442,6 +442,14 @@ class LocalStack:
                     values["DB_SSL_CA_FILE"] = f"/run/commerce-certs/{service}.crt"
             if service in MESSAGING:
                 values.update(self.broker_env(container=True))
+            if service == "notification-service" and values.get("SMTP_HOST", "127.0.0.1") in {
+                "127.0.0.1",
+                "localhost",
+                "::1",
+            }:
+                # The host's Mailpit address means the Mailpit container of compose.dev.
+                values["SMTP_HOST"] = "mailpit"
+                values["SMTP_PORT"] = "1025"
             write_env(LOCAL / f"apps/{service}.env", values)
 
     def manage(self, action: str, *, apply: bool = False, offline: bool = False) -> None:
