@@ -213,3 +213,50 @@ def rabbitmq_test(request):
         yield {"url": url, "container": container, "password": password}
     finally:
         subprocess.run(["docker", "stop", container], capture_output=True, timeout=30, check=False)
+
+
+# Modules that derive other module-level values from NOW when they load (CUTOFF, default
+# arguments). They issue no access tokens, so they keep the NOW of the start of the run.
+KEEP_LOAD_TIME_NOW = {"test_identity_purge_sessions"}
+
+
+@pytest.fixture(autouse=True, scope="module")
+def fresh_identity_now(request):
+    """Give each Identity test module a NOW taken when the module starts, not when it loaded.
+
+    ``test_identity_auth_api.NOW`` is the frozen clock of the Identity tests and must stay close
+    to real time: PyJWT checks token expiry against the real clock. All test modules load at the
+    start of a run, so in a run longer than an access token's 15 minutes the tokens of later
+    modules were already expired and the tests failed with 401. Modules read NOW at call time,
+    so setting it here is enough; it is set back afterwards. Every module sharing that NOW is
+    updated, not only the running one: tests also call helpers of other modules
+    (``test_identity_google_api``), which read their own module's NOW.
+    """
+    import datetime as dt
+    import sys
+
+    auth = sys.modules.get("test_identity_auth_api")
+    module = request.module
+    if (
+        auth is None
+        or module.__name__ in KEEP_LOAD_TIME_NOW
+        or getattr(module, "NOW", None) is not auth.NOW
+    ):
+        yield
+        return
+    previous = auth.NOW
+    sharing = [
+        loaded
+        for loaded in list(sys.modules.values())
+        # __dict__, not getattr: some loaded modules import lazily on attribute access.
+        if getattr(loaded, "__dict__", {}).get("NOW") is previous
+        and loaded.__name__ not in KEEP_LOAD_TIME_NOW
+    ]
+    fresh = dt.datetime.now(dt.UTC).replace(microsecond=0)
+    for loaded in sharing:
+        loaded.NOW = fresh
+    try:
+        yield
+    finally:
+        for loaded in sharing:
+            loaded.NOW = previous
