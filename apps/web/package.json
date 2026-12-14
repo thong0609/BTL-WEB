@@ -18,7 +18,7 @@
     "demo:orders": "tsx tools/order-demo.ts"
   },
   "dependencies": {
-    "next": "16.4.3",
+    "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-qr-code": "2.0.18"
@@ -30,7 +30,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "eslint": "9.39.5",
-    "eslint-config-next": "16.4.3",
+    "eslint-config-next": "16.5.1",
     "postcss": "8.5.32",
     "tailwindcss": "4.3.3",
     "tsx": "4.23.15",
