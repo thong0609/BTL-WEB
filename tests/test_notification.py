@@ -11,7 +11,7 @@ from uuid import uuid4
 import pytest
 import structlog
 from pydantic import ValidationError
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 
 from commerce_backend_common.database import Database
 from commerce_backend_common.messaging import MessageEnvelope
@@ -265,9 +265,8 @@ async def rows(database):
 async def make_due(database):
     async with database.session() as session, session.begin():
         await session.execute(
-            update(OrderNotification).values(
-                next_attempt_at=datetime.now(UTC) - timedelta(seconds=1)
-            )
+            # The database's clock, as the sender uses: the test machine's may differ from it.
+            update(OrderNotification).values(next_attempt_at=func.now() - timedelta(seconds=1))
         )
 
 
@@ -335,7 +334,8 @@ def test_smtp_failures_back_off_then_give_up(notification_runtime_url):
                 await record(session, envelope(payload()), WEB)
             transport = RecordingTransport(failures=5)
             settings = Settings(_env_file=None, notification_max_attempts=3)
-            before = datetime.now(UTC)
+            async with database.session() as session:
+                before = (await session.execute(select(func.now()))).scalar_one()
             assert (await send_due(database.session_factory, transport, settings))["retry"] == 1
             (row,) = await rows(database)
             assert row.status == DeliveryStatus.PENDING and row.attempt_count == 1
