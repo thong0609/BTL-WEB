@@ -1,0 +1,46 @@
+# Kế hoạch nâng cấp
+
+Danh sách để theo dõi việc gì đã làm, việc gì chưa. Mục tiêu là đưa website gần với các trang bán đồ công nghệ đang chạy ở Việt Nam (GearVN, Phong Vũ, CellphoneS, FPT Shop, Thế Giới Di Động). Chi tiết từng mục sẽ bàn khi bắt đầu làm.
+
+Ký hiệu: `[ ]` chưa làm · `[~]` đang làm · `[x]` xong (ghi số PR).
+Độ khó: **T** thấp · **TB** trung bình · **C** cao.
+
+## Đợt 1: Nên làm trước
+
+- [ ] **Quên mật khẩu** (T): gửi link đặt lại qua email, link có hạn dùng và chỉ dùng được một lần.
+- [ ] **Giá gốc / giá giảm** (T): hiện giá gạch ngang và phần trăm giảm.
+- [ ] **Mã giảm giá** (TB): admin tạo mã; khách nhập khi đặt hàng; có giới hạn lượt dùng và hạn dùng.
+- [ ] **Sổ địa chỉ, chọn Tỉnh → Phường/Xã** (TB): lưu nhiều địa chỉ, chọn một địa chỉ mặc định.
+- [ ] **Phí ship theo vùng** (TB): tính theo tỉnh; miễn phí từ một mức giá trị đơn.
+- [ ] **Đánh giá sản phẩm** (TB): chỉ người đã mua mới đánh giá được; điểm sao trung bình hiện ở thẻ sản phẩm.
+- [ ] **SEO** (T): đường dẫn sản phẩm đọc được, thẻ meta, sitemap, dữ liệu Product schema.
+- [ ] **Báo cáo doanh thu** (TB): doanh thu theo ngày/tháng và sản phẩm bán chạy trong khu admin.
+
+## Đợt 2: Làm trang giống thật hơn
+
+- [ ] **Trang chủ bán hàng** (T): banner, sản phẩm nổi bật, bán chạy, đã xem gần đây.
+- [ ] **Bảng thông số, lọc theo thông số** (TB): DPI, kiểu kết nối, hãng.
+- [ ] **Sản phẩm liên quan / mua kèm** (T).
+- [ ] **Hỏi đáp dưới sản phẩm** (TB).
+- [ ] **Tra cứu đơn không cần đăng nhập** (T): bằng số điện thoại và mã đơn.
+- [ ] **Xác minh email khi đăng ký** (T).
+- [ ] **Nút chat Zalo / Messenger** (T).
+- [ ] **Trang chính sách**: điều khoản, bảo mật, đổi trả, giao hàng; xin đồng ý xử lý dữ liệu cá nhân (T).
+
+## Đợt 3: Lớn, chỉ làm khi còn thời gian
+
+- [ ] **Biến thể sản phẩm** (C): màu, switch, phiên bản; phải sửa Catalog, Inventory và Order.
+- [ ] **Flash sale** (C): giá theo khung giờ, giới hạn số lượng, chịu tải.
+- [ ] **VNPay sandbox** (TB): thêm phương thức thẻ / ví.
+- [ ] **Nối GHN hoặc GHTK sandbox** (C): tính phí ship và tạo vận đơn thật.
+- [ ] **Phân quyền nhân viên** (TB): kho, bán hàng, kế toán.
+- [ ] **Đổi trả, bảo hành theo serial** (C).
+- [ ] **Hóa đơn VAT khi khách yêu cầu** (T): lưu thông tin xuất hóa đơn trên đơn.
+
+## Việc còn treo từ phạm vi hiện tại
+
+- [ ] Kịch bản demo chạy trên hệ thống thật.
+- [ ] Test giỏ hàng còn nguyên sau khi đăng nhập (AT-04).
+- [ ] Sao lưu, khôi phục các database còn lại và ảnh sản phẩm (AT-26).
+- [ ] Thử tay đăng nhập Google thật và payOS `live`.
+- [ ] Chọn nơi deploy nếu cần có link công khai.
