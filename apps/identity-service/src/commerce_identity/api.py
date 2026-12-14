@@ -119,16 +119,21 @@ async def login(
     session: SessionDep,
     auth: AuthDep,
     limits: LimitsDep,
+    request: Request,
     user_agent: Annotated[str | None, Header()] = None,
 ) -> TokenResponse:
     # Checked first, so nothing is hashed or stored when signing is not configured.
     access_tokens = _require_signing(auth)
     # The limit is checked before any password is hashed. Only a wrong email or password
     # counts (401); a disabled account (403) does not, and a sign-in clears the counter.
+    # A browser that signed in to this account before has a counter of its own, so wrong
+    # passwords sent by others (the shared email counter) cannot keep the owner out.
+    account = email_key(body.email)
+    device = limits.devices.device_for(request, account)
     async with rate_limited(
         limits.store,
-        limits.login,
-        email_key(body.email),
+        limits.login_device if device else limits.login,
+        device or account,
         counts=counts_invalid_credentials,
         reset_on_success=True,
     ):
@@ -143,6 +148,7 @@ async def login(
     _set_refresh_cookie(
         response, auth, token=result.refresh_token, expires_at=result.refresh_expires_at
     )
+    limits.devices.remember(response, account, device)
     response.headers["Cache-Control"] = "no-store"
     return _token_response(result)
 

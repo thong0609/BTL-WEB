@@ -19,7 +19,9 @@ from commerce_backend_common.errors import ServiceError
 router = APIRouter(prefix="/api/v1")
 
 # Only Identity's own cookies travel upstream; other cookies of the site stay in the browser.
-IDENTITY_COOKIES: Final = frozenset({"refreshToken", "googleOAuth", "googleLinkTicket"})
+IDENTITY_COOKIES: Final = frozenset(
+    {"refreshToken", "googleOAuth", "googleLinkTicket", "loginDevice"}
+)
 # Repeated values are kept: Identity refuses a request with two Origin or Referer headers.
 REQUEST_HEADERS: Final = ("authorization", "origin", "referer", "user-agent")
 RESPONSE_HEADERS: Final = (

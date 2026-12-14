@@ -7,7 +7,8 @@ deterministic and uses a fake clock for the limiter. The fakes raise exactly the
 
 import asyncio
 import base64
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -599,3 +600,94 @@ def test_only_the_subclass_gets_the_429_headers() -> None:
     with TestClient(app) as client:
         response = client.get("/probe-limited")
     assert_rate_limited(response, 12)
+
+
+# --- device cookies: someone else's wrong passwords cannot lock the owner out ------------
+
+
+@contextmanager
+def stranger(harness: Harness) -> Iterator[None]:
+    """Requests from another browser: no cookies, then the owner's jar comes back."""
+    owner = harness.client.cookies
+    harness.client.cookies = httpx.Cookies()
+    try:
+        yield
+    finally:
+        harness.client.cookies = owner
+
+
+def device_cookie(response) -> str:
+    cookies = response.headers.get_list("set-cookie")
+    found = [value for value in cookies if value.startswith("loginDevice=")]
+    assert len(found) == 1, cookies
+    return found[0]
+
+
+def test_a_browser_that_signed_in_before_is_not_locked_out_by_others(harness) -> None:
+    assert harness.login(password=PASSWORD).status_code == 200
+    with stranger(harness):
+        for _ in range(10):
+            assert harness.login().status_code == 401
+        assert harness.login(password=PASSWORD).status_code == 429
+    # The owner's browser has its own counter: the right password still signs in.
+    assert harness.login(password=PASSWORD).status_code == 200
+
+
+def test_a_known_browser_still_has_a_limit_of_its_own(harness) -> None:
+    assert harness.login(password=PASSWORD).status_code == 200
+    for _ in range(10):
+        assert harness.login().status_code == 401
+    assert_rate_limited(harness.login(), 900)
+    # Its wrong passwords went to its own counter, not to the shared one.
+    with stranger(harness):
+        assert harness.login().status_code == 401
+
+
+def test_the_device_cookie_is_ignored_for_another_account(harness) -> None:
+    harness.fake.users["second@example.com"] = (PASSWORD, "ACTIVE")
+    assert harness.login(password=PASSWORD).status_code == 200
+    with stranger(harness):
+        for _ in range(10):
+            harness.login("second@example.com")
+    # A cookie earned on user@ gives no way around the shared counter of second@.
+    assert harness.login("second@example.com", PASSWORD).status_code == 429
+
+
+def test_a_forged_or_foreign_device_cookie_counts_as_none(harness) -> None:
+    for _ in range(10):
+        harness.login()
+    for value in ("forged", "A" * 60):
+        harness.client.cookies.set("loginDevice", value, path=LOGIN)
+        assert harness.login(password=PASSWORD).status_code == 429
+        harness.client.cookies.clear()
+
+
+def test_the_device_cookie_is_sealed_http_only_and_kept_to_the_login_path(harness) -> None:
+    first = harness.login(password=PASSWORD)
+    cookie = device_cookie(first)
+    lowered = cookie.lower()
+    assert "httponly" in lowered and "samesite=lax" in lowered
+    assert "path=/api/v1/auth/login" in lowered and "max-age=15552000" in lowered
+    assert "user@example.com" not in cookie and "user%40example.com" not in cookie
+    devices = harness.client.app.state.rate_limits.devices
+    value = cookie.split(";", 1)[0].split("=", 1)[1]
+    payload = devices.cipher.unseal("loginDevice", value)
+    # A later sign-in from the same browser keeps its device id.
+    again = device_cookie(harness.login(password=PASSWORD)).split(";", 1)[0].split("=", 1)[1]
+    assert devices.cipher.unseal("loginDevice", again)["dev"] == payload["dev"]
+    assert harness.login().status_code == 401
+    assert "loginDevice" not in str(harness.login().headers.get_list("set-cookie"))
+
+
+def test_device_cookies_work_without_the_oauth_cookie_secret(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = Clock()
+    app = create_app(make_settings(oauth_cookie_secret=None), clock=clock)
+    install_fakes(monkeypatch, app)
+    with TestClient(app) as owner, TestClient(app) as attacker:
+        body = {"email": "user@example.com", "password": PASSWORD}
+        assert owner.post(LOGIN, json=body).status_code == 200
+        for _ in range(11):
+            attacker.post(LOGIN, json={**body, "password": "x" * 8})
+        assert owner.post(LOGIN, json=body).status_code == 200

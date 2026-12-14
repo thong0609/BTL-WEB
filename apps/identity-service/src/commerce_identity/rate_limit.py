@@ -11,7 +11,9 @@ Design choices (docs: TaskD, decisions D.1-D.10):
   count is given back (``release``), and a success clears the key (``reset``).
 * Keys are never an IP address. Login and register use the SHA-256 of the normalized email, so
   the counter is shared by every spelling of one address and holds no readable email. Link-begin
-  uses the user id from the access token.
+  uses the user id from the access token. A login from a browser that signed in to the account
+  before is counted under its device id instead (``login_devices``), so wrong passwords sent by
+  someone else cannot keep the owner out.
 * The counter lives in this process. ``RateLimitStore`` is the seam for a shared store later;
   its methods are ``async`` so a database implementation fits without changing callers.
 * Memory is bounded by ``max_keys``. A full store first drops expired entries, then the entry
@@ -36,6 +38,7 @@ from starlette.responses import JSONResponse
 
 from commerce_backend_common.errors import ServiceError, error_response
 from commerce_identity.emails import normalize_email
+from commerce_identity.login_devices import LoginDevices, build_login_devices
 from commerce_identity.settings import Settings
 
 RATE_LIMITED_CODE = "RATE_LIMITED"
@@ -181,6 +184,9 @@ class InMemoryRateLimitStore:
 class RateLimits:
     store: RateLimitStore
     login: RateRule
+    # Same limit as ``login``, counted per known browser rather than per email.
+    login_device: RateRule
+    devices: LoginDevices
     register: RateRule
     link_begin: RateRule
 
@@ -191,6 +197,12 @@ def build_rate_limits(settings: Settings, clock: Callable[[], datetime]) -> Rate
         login=RateRule(
             "login", settings.rate_limit_login_attempts, settings.rate_limit_login_window_seconds
         ),
+        login_device=RateRule(
+            "login-device",
+            settings.rate_limit_login_attempts,
+            settings.rate_limit_login_window_seconds,
+        ),
+        devices=build_login_devices(settings, clock),
         register=RateRule(
             "register",
             settings.rate_limit_register_attempts,

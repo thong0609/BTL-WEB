@@ -167,6 +167,8 @@ export const vi = {
     },
     loginRejected: "Email hoặc mật khẩu không đúng.",
     accountDisabled: "Tài khoản này đã bị khóa. Vui lòng liên hệ quản trị viên.",
+    tooManyAttempts: (minutes: number) => `Bạn đã thử quá nhiều lần. Vui lòng thử lại sau ${minutes} phút.`,
+    tooManyAttemptsLater: "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau ít phút.",
     emailTaken: "Email này đã được đăng ký.",
     registerInvalid: "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại các trường.",
     login: {

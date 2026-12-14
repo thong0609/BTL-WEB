@@ -265,6 +265,20 @@ test("A3e register: a failed attempt (409) can be retried", async ({ page, conte
   expect(api.count("POST", "/auth/register")).toBe(2);
 });
 
+test("A3f login and register: too many attempts (429) say how long to wait", async ({ page, context }) => {
+  const limited = (seconds: number) => ({ status: 429, headers: { "Retry-After": String(seconds) }, json: { code: "RATE_LIMITED", message: "Too many requests", requestId: "ui-test-request", details: { retryAfterSeconds: seconds } } });
+  const api = await installApi(context, { login: () => limited(840), register: () => limited(3600) });
+  await openLogin(page, api);
+  await fillLogin(page);
+  await page.getByRole("button", LOGIN_BUTTON).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau 14 phút." })).toBeVisible();
+  await expect(page.getByText(LOGIN_REJECTED, { exact: true })).toHaveCount(0);
+  await openRegister(page, api);
+  await fillRegister(page);
+  await page.getByRole("button", REGISTER_BUTTON).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau 60 phút." })).toBeVisible();
+});
+
 // ---------------------------------------------------------------------------------------------
 // R1 / R2: session checks made by the frontend (evidence, not a verdict)
 // ---------------------------------------------------------------------------------------------

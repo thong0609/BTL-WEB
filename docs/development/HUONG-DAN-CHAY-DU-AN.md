@@ -276,6 +276,8 @@ Identity cần `JWT_PRIVATE_KEY_PEM` (RSA ≥ 2048 bit, PEM trong dấu nháy k�
 | `RATE_LIMIT_LINK_BEGIN_WINDOW_SECONDS` | `900` | Độ dài cửa sổ của link/begin (giây) |
 | `RATE_LIMIT_MAX_KEYS` | `100000` | Số bộ đếm tối đa giữ trong bộ nhớ; đầy thì xóa mục hết hạn, rồi mục cập nhật cũ nhất |
 
+Trình duyệt đã từng đăng nhập thành công vào một tài khoản giữ cookie `loginDevice` và có bộ đếm riêng, nên người khác cố đoán mật khẩu không khóa được chủ tài khoản trên trình duyệt quen (IDN-24, sửa đổi D.5). Cookie được niêm phong bằng `OAUTH_COOKIE_SECRET` nếu có; không có thì cookie mất tác dụng mỗi lần Identity khởi động lại. Khi deploy nhiều instance Identity, ngưỡng thực tế nhân lên theo số instance cho tới khi chuyển bộ đếm sang Postgres (D.2).
+
 Giới hạn đã biết: kẻ tấn công gửi nhiều hơn `RATE_LIMIT_MAX_KEYS` email khác nhau trong một cửa sổ có thể đẩy bộ đếm của khóa khác ra khỏi bộ nhớ. `GET /users/me` và refresh/logout không bao giờ bị giới hạn.
 
 **Tạo ADMIN đầu tiên (Identity).** Đăng ký công khai chỉ tạo CUSTOMER. Muốn có ADMIN (ví dụ để vào trang quản trị Inventory), chạy một lần trong terminal thật, khi `apps/identity-service/.env` đã có `DATABASE_ENABLED=true` và runtime `DATABASE_URL`:

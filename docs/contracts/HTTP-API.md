@@ -115,7 +115,7 @@ Xác thực của Order: mỗi request có Bearer được Order kiểm bằng I
 | FORBIDDEN | 403 | Không thử lại cùng quyền |
 | CONFLICT | 409 của `/auth/register` | Email đã được đăng ký (không phân biệt hoa thường); báo lỗi ở ô email |
 | REAUTH_FAILED | 403 của `/auth/google/link/begin` | Mật khẩu xác thực lại sai hoặc tài khoản không có mật khẩu; không gọi refresh (đề xuất) |
-| RATE_LIMITED | 429 của `/auth/login`, `/auth/register`, `/auth/google/link/begin` | Message chung `Too many requests`; chờ `details.retryAfterSeconds` giây rồi thử lại; xem mục 5B (đề xuất, chưa triển khai) |
+| RATE_LIMITED | 429 của `/auth/login`, `/auth/register`, `/auth/google/link/begin` | Message chung `Too many requests`; chờ `details.retryAfterSeconds` giây rồi thử lại; xem mục 5B |
 | NOT_FOUND | 404 | Không lộ tài nguyên người khác |
 | PRICE_CHANGED | 409 trước tạo đơn | Xem quote mới, xác nhận lại |
 | IDEMPOTENCY_CONFLICT | 409 | Không dùng key cũ cho payload mới |
@@ -186,13 +186,13 @@ Các endpoint này chạy trong Identity và trình duyệt gọi qua Next rewri
 
 **Gateway và Identity (DEC-15).** Gateway có router riêng cho Identity ([identity.py](../../apps/api-gateway/src/commerce_gateway/identity.py), `IDENTITY_BASE_URL`), không dùng chung hàm forward JSON của Catalog, Inventory, Order:
 - Route cố định: `POST /auth/register|login|refresh|logout`, `GET /users/me`, `GET /users/me/identities`, `GET /auth/google/start|callback`, `POST /auth/google/link/begin`. Path khác không được mở.
-- Chiều vào: chuyển `Authorization`, `Origin`, `Referer`, `User-Agent` (giữ nguyên khi lặp, để Identity tự từ chối) và `X-Request-Id`. Header `Cookie` chỉ giữ `refreshToken`, `googleOAuth`, `googleLinkTicket`. Không chuyển `X-User-Id`, `X-Role`, `X-Forwarded-*`. Body chỉ nhận JSON. Query chỉ giữ `intent`, `display` (start) và `code`, `state`, `error` (callback).
+- Chiều vào: chuyển `Authorization`, `Origin`, `Referer`, `User-Agent` (giữ nguyên khi lặp, để Identity tự từ chối) và `X-Request-Id`. Header `Cookie` chỉ giữ `refreshToken`, `googleOAuth`, `googleLinkTicket`, `loginDevice`. Không chuyển `X-User-Id`, `X-Role`, `X-Forwarded-*`. Body chỉ nhận JSON. Query chỉ giữ `intent`, `display` (start) và `code`, `state`, `error` (callback).
 - Chiều ra: giữ mọi `Set-Cookie`, cùng `Cache-Control` (mặc định `no-store`), `Content-Security-Policy`, `Referrer-Policy`, `X-Content-Type-Options`, `Retry-After`. Nhận 200, 201, 204, 302, 400, 401, 403, 404, 409, 429, 503. `302` chỉ được tới một path trong site, riêng `/auth/google/start` được tới `https://accounts.google.com/`. HTML chỉ nhận từ `/auth/google/callback`. Lỗi JSON chỉ giữ `code`, `message`, `details` kèm `requestId` của Gateway. Trường hợp khác trả 502 `UPSTREAM_INVALID_RESPONSE`; không gọi được Identity trả 503 `DEPENDENCY_UNAVAILABLE`.
 
 | Endpoint | Thành công | Lỗi |
 | --- | --- | --- |
-| `POST /auth/register` | 201 `User` (CUSTOMER, ACTIVE); không đăng nhập, không đặt cookie | 400 `VALIDATION_ERROR`; 409 `CONFLICT` (email đã có); 429 `RATE_LIMITED` (đề xuất); 503 |
-| `POST /auth/login` | 200 `Token` kèm `Set-Cookie` refresh | 400 `VALIDATION_ERROR`; 401 `AUTH_INVALID`; 403 `FORBIDDEN`; 429 `RATE_LIMITED` (đề xuất); 503 |
+| `POST /auth/register` | 201 `User` (CUSTOMER, ACTIVE); không đăng nhập, không đặt cookie | 400 `VALIDATION_ERROR`; 409 `CONFLICT` (email đã có); 429 `RATE_LIMITED`; 503 |
+| `POST /auth/login` | 200 `Token` kèm `Set-Cookie` refresh và `loginDevice` | 400 `VALIDATION_ERROR`; 401 `AUTH_INVALID`; 403 `FORBIDDEN`; 429 `RATE_LIMITED`; 503 |
 | `POST /auth/refresh` | 200 `Token` kèm `Set-Cookie` refresh mới | 401 `AUTH_INVALID` / `SESSION_EXPIRED`; 403 `FORBIDDEN` (sai Origin); 503 |
 | `POST /auth/logout` | 204 kèm `Set-Cookie` xóa cookie | 403 `FORBIDDEN` (sai Origin); 503 |
 | `GET /users/me` | 200 `User` | 401 `AUTH_INVALID`; 503 |
@@ -206,9 +206,10 @@ Các endpoint này chạy trong Identity và trình duyệt gọi qua Next rewri
 - **Logout:** thu hồi cả family của token trong cookie rồi xóa cookie (`Max-Age=0`, cùng Path/HttpOnly/SameSite/Secure). Luôn trả 204, kể cả khi thiếu cookie, cookie sai dạng hoặc token không tồn tại, để logout không dùng được để dò token. Access Token đã cấp vẫn dùng được đến khi hết hạn (tối đa 15 phút).
 - **Kiểm tra nguồn gốc (DEC-17, vẫn PROPOSED):** `/auth/refresh` và `/auth/logout` chỉ nhận request có `Origin` khớp một origin trong `AUTH_TRUSTED_ORIGINS` (danh sách phân tách dấu phẩy, ví dụ `http://localhost:3100`); thiếu `Origin` thì dùng origin của `Referer`. `Origin: null`, `Origin` sai, nhiều header `Origin`/`Referer`, hoặc thiếu cả hai đều trả 403 `FORBIDDEN` và không đọc cookie hay database. `Origin` sai không được thay bằng `Referer`. Để trống `AUTH_TRUSTED_ORIGINS` thì hai endpoint này từ chối mọi request. Giá trị sai (không phải `scheme://host[:port]`, có path hoặc `*`) làm service không khởi động.
 - **`GET /users/me`:** cần header `Authorization: Bearer <Access Token>`; mọi lỗi về token (thiếu, sai dạng, sai chữ ký hoặc issuer, hết hạn, user không còn tồn tại) trả 401 `AUTH_INVALID`. User DISABLED vẫn nhận 200 với `status: "DISABLED"`: người gọi (như Inventory) tự kiểm `status`. Role và status lấy từ database mỗi lần gọi, không lấy từ token. Có `Cache-Control: no-store`.
-- **Giới hạn tần suất (429 `RATE_LIMITED`), đề xuất, chưa triển khai:**
+- **Giới hạn tần suất (429 `RATE_LIMITED`):**
   - Chỉ ba endpoint có thể trả 429: `POST /auth/login`, `POST /auth/register` và `POST /auth/google/link/begin`. `GET /users/me` và `GET /users/me/identities` không bao giờ trả 429 (Inventory, Catalog, Payment gọi từ cùng một địa chỉ, giới hạn sẽ chặn nhầm cả hệ thống). `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/google/start` và `GET /auth/google/callback` chưa có 429 ở giai đoạn đầu; việc thêm sau này là thay đổi contract riêng.
   - `POST /auth/login` chỉ tính các lần trả 401 `AUTH_INVALID`; lần trả 403 `FORBIDDEN` (tài khoản DISABLED, mật khẩu đúng) không được tính.
+  - Đăng nhập thành công đặt thêm cookie `loginDevice` (HttpOnly, SameSite=Lax, path `/api/v1/auth/login`, 180 ngày, nội dung niêm phong, không đọc được). Lần đăng nhập sau gửi kèm cookie này cho đúng email đó được đếm riêng theo trình duyệt, nên người khác đoán sai mật khẩu không khóa được chủ tài khoản trên trình duyệt quen (IDN-24). Client không cần làm gì thêm: trình duyệt tự gửi cookie.
   - Response: HTTP 429, body theo Error envelope với `code` = `RATE_LIMITED`, `message` = `Too many requests` và `details.retryAfterSeconds` (số nguyên >= 1, số giây cần chờ). Header `Retry-After` (số nguyên giây) và `Cache-Control: no-store` đi kèm.
   - Giới hạn áp cho mọi email như nhau, kể cả email chưa đăng ký, nên response 429 không cho biết email có tồn tại hay không.
   - Gateway chuyển tiếp `Retry-After` (DEC-15), nhưng kênh đáng tin cậy vẫn là `details.retryAfterSeconds` trong body; client không được chỉ dựa vào header.

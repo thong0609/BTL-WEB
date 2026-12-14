@@ -82,7 +82,9 @@ def test_request_keeps_auth_headers_and_only_identity_cookies():
                 "Origin": ORIGIN,
                 "Referer": f"{ORIGIN}/account",
                 "User-Agent": "Browser/1.0",
-                "Cookie": "refreshToken=abc; theme=dark; googleOAuth=sealed; analytics=1",
+                "Cookie": (
+                    "refreshToken=abc; theme=dark; googleOAuth=sealed; loginDevice=dev; analytics=1"
+                ),
                 "X-User-Id": str(uuid4()),
                 "X-Role": "ADMIN",
                 "X-Forwarded-For": "10.0.0.1",
@@ -93,7 +95,7 @@ def test_request_keeps_auth_headers_and_only_identity_cookies():
     assert sent["authorization"] == "Bearer token"
     assert sent["origin"] == ORIGIN and sent["referer"] == f"{ORIGIN}/account"
     assert sent["user-agent"] == "Browser/1.0"
-    assert sent["cookie"] == "refreshToken=abc; googleOAuth=sealed"
+    assert sent["cookie"] == "refreshToken=abc; googleOAuth=sealed; loginDevice=dev"
     assert sent["x-request-id"]
     for name in ("x-user-id", "x-role", "x-forwarded-for", "x-forwarded-proto"):
         assert name not in sent
