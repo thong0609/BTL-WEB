@@ -1,15 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { ApiError } from "@/lib/api-client";
-import {
-  createInventoryApi,
-  loginInventory,
-  type AdminAccount,
-  type Page,
-  type Stock,
-} from "@/lib/inventory";
+import { useEffect, useMemo, useState } from "react";
+import { useSiteSession } from "@/components/order-session";
+import { loginUrl } from "@/lib/auth/guard";
+import { useAuth } from "@/lib/auth/provider";
+import { createInventoryApi, type Page, type Stock } from "@/lib/inventory";
 import {
   createPreviewInventory,
   previewProducts,
@@ -29,37 +25,11 @@ type ListState = {
   updatedAt?: Date;
 };
 
-function SignIn({
-  onSuccess,
-  onPreview,
-}: {
-  onSuccess: (session: { accessToken: string; user: AdminAccount }) => void;
-  onPreview: () => void;
-}) {
+/** Live data needs an admin session of the site; sample data works for anyone. */
+function NeedsAdmin({ onPreview }: { onPreview: () => void }) {
   const m = useMessages();
   const t = m.inventory.signIn;
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>();
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy) return;
-    const form = event.currentTarget;
-    const fields = new FormData(form);
-    setBusy(true);
-    setError(undefined);
-    try {
-      const session = await loginInventory(
-        String(fields.get("email")).trim(),
-        String(fields.get("password")),
-      );
-      form.reset();
-      onSuccess(session);
-    } catch (cause) {
-      setError(cause);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { user, anonymous } = useSiteSession();
   return (
     <div className="inv-signin">
       <div className="inv-gate-icon">
@@ -67,39 +37,12 @@ function SignIn({
       </div>
       <p className="inv-eyebrow">{t.eyebrow}</p>
       <h2>{t.title}</h2>
-      <p className="inv-muted">{t.lead}</p>
-      <form className="inv-form" onSubmit={submit}>
-        <fieldset disabled={busy}>
-          <label>
-            Email
-            <input
-              name="email"
-              type="email"
-              autoComplete="username"
-              placeholder={t.emailPlaceholder}
-              required
-            />
-          </label>
-          <label>
-            {m.auth.password}
-            <input
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              placeholder={t.passwordPlaceholder}
-              required
-            />
-          </label>
-        </fieldset>
-        {error !== undefined && <ErrorNotice error={error} />}
-        <button
-          type="submit"
-          className="inv-button inv-button-primary"
-          disabled={busy}
-        >
-          {busy ? t.submitting : t.submit}
-        </button>
-      </form>
+      <p className="inv-muted">{user ? m.session.adminOnly : anonymous ? t.lead : m.session.checking}</p>
+      {anonymous && (
+        <Link href={loginUrl("/admin/inventory")} className="inv-button inv-button-primary">
+          {t.submit}
+        </Link>
+      )}
       <div className="inv-signin-preview">
         <span>{t.previewPrompt}</span>
         <button type="button" onClick={onPreview}>
@@ -123,11 +66,10 @@ export function InventoryDashboard({
     initialPreview ? "preview" : "live",
   );
   const [previewApi] = useState(createPreviewInventory);
-  const [session, setSession] = useState<{
-    accessToken: string;
-    user: AdminAccount;
-  } | null>(null);
-  const [state, setState] = useState<ListState>({ loading: initialPreview });
+  const { user } = useSiteSession();
+  const { authorizedRequest } = useAuth();
+  const isAdmin = user?.role === "ADMIN";
+  const [state, setState] = useState<ListState>({ loading: true });
   const [filter, setFilter] = useState("all");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -135,15 +77,14 @@ export function InventoryDashboard({
   const [revision, setRevision] = useState(0);
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [toast, setToast] = useState("");
-  const [menuOpen, setMenuOpen] = useState(false);
   const api = useMemo(
     () =>
       mode === "preview"
         ? previewApi
-        : session
-          ? createInventoryApi(session.accessToken)
+        : isAdmin
+          ? createInventoryApi(authorizedRequest)
           : null,
-    [mode, previewApi, session],
+    [mode, previewApi, isAdmin, authorizedRequest],
   );
   const preview = mode === "preview";
   const labels = useMemo(
@@ -198,7 +139,7 @@ export function InventoryDashboard({
     setPage(1);
     setFilter("all");
     setToast("");
-    setState({ loading: next === "preview" || !!session });
+    setState({ loading: next === "preview" || isAdmin });
   }
   function changeFilter(next: string) {
     setFilter(next);
@@ -249,114 +190,10 @@ export function InventoryDashboard({
       help: inv.stats.lowHelp,
     },
   ];
-  const expired = state.error instanceof ApiError && state.error.status === 401;
 
   return (
     <div className="inv-app">
-      <a href="#inventory-main" className="inv-skip">
-        {inv.shell.skip}
-      </a>
-      <aside className={`inv-sidebar ${menuOpen ? "inv-sidebar-open" : ""}`}>
-        <Link href="/" className="inv-brand">
-          <span className="inv-brand-icon">
-            <Icon name="box" size={25} />
-          </span>
-          <span>
-            commerce<span className="inv-brand-sub">{inv.shell.brand}</span>
-          </span>
-        </Link>
-        <div className="inv-store">
-          <span className="inv-store-avatar">C</span>
-          <div>
-            <strong>{inv.shell.store}</strong>
-            <small>{inv.shell.storeNote}</small>
-          </div>
-        </div>
-        <p className="inv-nav-label">{inv.shell.navLabel}</p>
-        <nav aria-label={inv.shell.nav}>
-          <a
-            href="/admin/inventory"
-            className="inv-nav-active"
-            aria-current="page"
-          >
-            <Icon name="box" /> {inv.shell.inventory}
-            <span className="inv-nav-mark" />
-          </a>
-        </nav>
-        <div className="inv-sidebar-note">
-          <Icon name="layers" size={27} />
-          <strong>{inv.shell.promoTitle}</strong>
-          <p>
-            {inv.shell.promoText}
-          </p>
-        </div>
-        <div className="inv-sidebar-bottom">
-          <Link href="/">{inv.shell.systemCheck}</Link>
-          <span>{inv.shell.footerBrand}</span>
-        </div>
-      </aside>
-      {menuOpen && (
-        <button
-          className="inv-mobile-backdrop"
-          aria-label={inv.shell.closeMenu}
-          onClick={() => setMenuOpen(false)}
-        />
-      )}
-      <div className="inv-workspace">
-        <header className="inv-topbar">
-          <div className="inv-breadcrumb">
-            <button
-              className="inv-icon-button inv-menu-toggle"
-              aria-label={inv.shell.openMenu}
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen(!menuOpen)}
-            >
-              <Icon name="menu" />
-            </button>
-            <Icon name="grid" size={17} />
-            <span>{inv.shell.admin}</span>
-            <span className="inv-breadcrumb-slash">/</span>
-            <strong>{inv.shell.inventory}</strong>
-          </div>
-          <div className="inv-account">
-            <span className="inv-account-avatar">
-              {preview
-                ? "M"
-                : (session?.user.name ?? session?.user.email ?? "Q")
-                    .charAt(0)
-                    .toUpperCase()}
-            </span>
-            <div>
-              <strong>
-                {preview
-                  ? inv.shell.demoAccount
-                  : (session?.user.name ??
-                    session?.user.email ??
-                    inv.shell.storeAdmin)}
-              </strong>
-              <small>
-                {preview
-                  ? inv.shell.previewMode
-                  : session
-                    ? inv.shell.administrator
-                    : inv.shell.signedOut}
-              </small>
-            </div>
-            {session && !preview && (
-              <button
-                className="inv-icon-button"
-                aria-label={inv.shell.endSession}
-                onClick={() => {
-                  setSession(null);
-                  setState({ loading: false });
-                }}
-              >
-                <Icon name="logout" size={18} />
-              </button>
-            )}
-          </div>
-        </header>
-        <main id="inventory-main" className="inv-main">
+      <main id="inventory-main" className="inv-main">
           <div className="inv-page-heading">
             <div>
               <p className="inv-eyebrow">{pg.eyebrow}</p>
@@ -415,13 +252,7 @@ export function InventoryDashboard({
             ))}
           </section>
           {!api ? (
-            <SignIn
-              onPreview={() => switchMode("preview")}
-              onSuccess={(result) => {
-                setSession(result);
-                setState({ loading: true });
-              }}
-            />
+            <NeedsAdmin onPreview={() => switchMode("preview")} />
           ) : (
             <section className="inv-panel" aria-labelledby="inv-stock-heading">
               <div className="inv-panel-heading">
@@ -501,18 +332,8 @@ export function InventoryDashboard({
                 ) : state.error ? (
                   <div className="inv-panel-message">
                     <ErrorNotice error={state.error} />
-                    <button
-                      className="inv-button"
-                      onClick={
-                        expired
-                          ? () => {
-                              setSession(null);
-                              setState({ loading: false });
-                            }
-                          : refresh
-                      }
-                    >
-                      {expired ? pg.signInAgain : pg.retry}
+                    <button className="inv-button" onClick={refresh}>
+                      {pg.retry}
                     </button>
                   </div>
                 ) : !visible.length ? (
@@ -712,8 +533,7 @@ export function InventoryDashboard({
                 : pg.statsNote}
             </span>
           </footer>
-        </main>
-      </div>
+      </main>
       {toast && (
         <div className="inv-toast" role="status">
           <Icon name="check" />

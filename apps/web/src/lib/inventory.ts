@@ -1,6 +1,6 @@
 import { adminErrorText } from "@/i18n/errors";
 import type { Messages } from "@/i18n/messages";
-import { ApiError, apiRequest } from "./api-client";
+import { ApiError } from "./api-client";
 
 export type Stock = {
   productId: string;
@@ -83,8 +83,10 @@ function stockResponse(value: Stock): Stock {
   return value;
 }
 
-export function createInventoryApi(accessToken: string): InventoryApi {
-  const headers = { Authorization: `Bearer ${accessToken}` };
+/** The site's signed-in request (bearer token, one refresh on 401), as `useAuth().authorizedRequest`. */
+export type AuthorizedRequest = <T>(path: string, init?: Omit<RequestInit, "signal"> & { signal?: AbortSignal }) => Promise<T>;
+
+export function createInventoryApi(send: AuthorizedRequest): InventoryApi {
   const root = "/admin/inventory";
   async function write(
     path: string,
@@ -92,10 +94,9 @@ export function createInventoryApi(accessToken: string): InventoryApi {
     key: string,
   ) {
     return stockResponse(
-      await apiRequest<Stock>(root + path, {
+      await send<Stock>(root + path, {
         method: "POST",
         headers: {
-          ...headers,
           "Content-Type": "application/json",
           "Idempotency-Key": key,
         },
@@ -111,56 +112,19 @@ export function createInventoryApi(accessToken: string): InventoryApi {
       });
       if (query.lowStock !== undefined)
         params.set("lowStock", String(query.lowStock));
-      const result = await apiRequest<Page<Stock>>(`${root}?${params}`, {
-        headers,
-        signal,
-      });
+      const result = await send<Page<Stock>>(`${root}?${params}`, { signal });
       return { ...result, items: result.items.map(stockResponse) };
     },
     movements(productId, page, signal) {
       if (!UUID_PATTERN.test(productId)) throw new Error("Invalid product ID");
-      return apiRequest<Page<Movement>>(
+      return send<Page<Movement>>(
         `${root}/${productId}/movements?page=${page}&pageSize=10`,
-        { headers, signal },
+        { signal },
       );
     },
     initialize: (body, key) => write("/items", body, key),
     adjust: (body, key) => write("/adjustments", body, key),
   };
-}
-
-export type AdminAccount = {
-  id: string;
-  name?: string;
-  email?: string;
-  role: string;
-  status: string;
-};
-export async function loginInventory(email: string, password: string) {
-  const result = await apiRequest<{ accessToken: string }>("/auth/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
-  });
-  if (typeof result.accessToken !== "string" || !result.accessToken) {
-    throw new ApiError(
-      "Login returned no access token",
-      "INVALID_RESPONSE",
-      502,
-    );
-  }
-  const user = await apiRequest<AdminAccount>("/users/me", {
-    headers: { Authorization: `Bearer ${result.accessToken}` },
-  });
-  if (user.role !== "ADMIN" || user.status !== "ACTIVE") {
-    throw new ApiError(
-      "Account is not an active administrator",
-      "FORBIDDEN",
-      403,
-    );
-  }
-  // Access tokens live only in React memory; never in localStorage or URLs.
-  return { accessToken: result.accessToken, user };
 }
 
 type InventoryCode = Exclude<keyof Messages["inventory"]["errors"], "generic" | "loginUnavailable" | "requestId">;
