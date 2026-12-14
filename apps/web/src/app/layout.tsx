@@ -3,6 +3,7 @@ import { Be_Vietnam_Pro, Bricolage_Grotesque } from "next/font/google";
 import { AuthProvider } from "@/lib/auth/provider";
 import { OrderSessionProvider } from "@/components/order-session";
 import { SiteFooter } from "@/components/shop/site-footer";
+import { StoreOnly } from "@/components/shop/store-only";
 import { LocaleProvider } from "@/i18n/client";
 import { getLocale, getMessages } from "@/i18n/server";
 import { SITE_NAME } from "@/lib/site";
@@ -41,7 +42,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <OrderSessionProvider>
               <div className="flex-1">{children}</div>
             </OrderSessionProvider>
-            <SiteFooter />
+            <StoreOnly><SiteFooter /></StoreOnly>
           </AuthProvider>
         </LocaleProvider>
       </body>
