@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ApiError } from "@/lib/api-client";
 import { mutate, readPending, type PendingRequest } from "@/lib/order-intent";
-import { ORDER_ACTIONS, actionPath, isUuid, orderBase, orderGet, orderPost, parseAction, parseOrder, shouldPoll, userError, type Order, type OrderAction } from "@/lib/orders";
+import { ORDER_ACTIONS, actionPath, awaitingTransfer, isUuid, orderBase, orderGet, orderPost, parseAction, parseOrder, shouldPoll, userError, type Order, type OrderAction } from "@/lib/orders";
 import { QuoteSummary } from "./order-checkout";
 import { StatusBadge } from "./order-list";
 import { SessionGate, type Session } from "./order-session";
@@ -98,7 +98,7 @@ function Detail({ session, id, admin }: { session: Session; id: string; admin: b
         <section className="panel"><h2 className="text-lg font-semibold">{m.orderDetail.history}</h2><ol className="mt-4 space-y-5">{order.history.map((history, index) => <li key={`${history.createdAt}-${index}`} className="border-l-2 border-rule pl-4"><p className="font-medium">{m.orders.status[history.toStatus]}</p><p className="mt-1 text-xs text-muted">{formatDateTime(history.createdAt, locale)}</p>{history.reason && <p className="mt-2 break-words text-sm">{history.reason}</p>}</li>)}</ol></section>
       </div>
       <div className="space-y-6">
-        <section className="panel"><h2 className="text-lg font-semibold">{m.orderDetail.recipient}</h2><address className="mt-4 space-y-2 break-words text-sm not-italic"><p>{order.recipient.name}</p><p>{order.recipient.phone}</p><p>{order.recipient.address}</p></address>{order.note && <p className="mt-4 break-words text-sm text-muted">{m.orderDetail.note(order.note)}</p>}<hr className="my-5 border-rule" /><h3 className="font-medium">{m.orderDetail.payment}</h3><p className="mt-2 text-sm">{m.orders.methods[order.paymentMethod]}</p><p className="mt-1 text-sm text-ink-soft">{order.paymentStatus ? m.orders.payment[order.paymentStatus] : m.orders.paymentStarting}</p></section>
+        <section className="panel"><h2 className="text-lg font-semibold">{m.orderDetail.recipient}</h2><address className="mt-4 space-y-2 break-words text-sm not-italic"><p>{order.recipient.name}</p><p>{order.recipient.phone}</p><p>{order.recipient.address}</p></address>{order.note && <p className="mt-4 break-words text-sm text-muted">{m.orderDetail.note(order.note)}</p>}<hr className="my-5 border-rule" /><h3 className="font-medium">{m.orderDetail.payment}</h3><p className="mt-2 text-sm">{m.orders.methods[order.paymentMethod]}</p><p className="mt-1 text-sm text-ink-soft">{order.paymentStatus ? m.orders.payment[order.paymentStatus] : m.orders.paymentStarting}</p>{!admin && awaitingTransfer(order) && <Link href={`/orders/${order.id}/pay`} className="btn-primary mt-4 inline-block">{m.orderDetail.payNow}</Link>}</section>
         <section className="panel"><h2 className="text-lg font-semibold">{m.orderDetail.actions}</h2>
           {!order.allowedActions.length && <p className="mt-4 text-sm text-muted">{m.orderDetail.noActions}</p>}
           <div className="mt-4 flex flex-wrap gap-2">{order.allowedActions.map((action) => <button key={action} disabled={busy || !!pending || needsRead} className={action === "CANCEL" ? "btn-secondary text-bad" : "btn-secondary"} onClick={() => setSelected(action)}>{m.orders.actions[action]}</button>)}</div>

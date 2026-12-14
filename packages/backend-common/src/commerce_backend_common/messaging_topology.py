@@ -11,6 +11,7 @@ COMMAND_ROUTES = {
     "inventory.commands": ("inventory.reserve", "inventory.release", "inventory.commit"),
     "payment.commands": (
         "payment.initialize-cod",
+        "payment.initialize-payos",
         "payment.process",
         "payment.collect-cod",
         "payment.cancel-cod",

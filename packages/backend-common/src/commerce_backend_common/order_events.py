@@ -43,6 +43,6 @@ class OrderStatusChanged(ApiModel):
     reason: Annotated[str, Field(max_length=1000)] | None
     total_amount: Annotated[str, StringConstraints(pattern=r"^[0-9]{1,19}$")]
     currency: Literal["VND"]
-    payment_method: Literal["COD", "SIMULATED"]
+    payment_method: Literal["COD", "SIMULATED", "PAYOS"]
     # Added after version 1: events without it are older orders, all in Vietnamese.
     locale: CustomerLocale = "vi"

@@ -27,7 +27,7 @@ Tất cả ID UUID; occurredAt UTC; version là phiên bản schema, khác payme
 | Exchange durable | Loại | Routing key | Queue durable | Consumer |
 | --- | --- | --- | --- | --- |
 | commerce.commands | direct | inventory.reserve/release/commit | inventory.commands | Inventory |
-| commerce.commands | direct | payment.initialize-cod/process/collect-cod/cancel-cod/refund | payment.commands | Payment |
+| commerce.commands | direct | payment.initialize-cod/initialize-payos/process/collect-cod/cancel-cod/refund | payment.commands | Payment |
 | commerce.events | topic | inventory.stock-reserved/stock-reservation-failed/stock-released/stock-release-failed/stock-committed/stock-commit-failed | order.events | Order |
 | commerce.events | topic | payment.initialized/succeeded/failed/cod-collected/cod-cancelled/refunded/refund-failed/command-rejected | order.events | Order |
 | commerce.events | topic | order.status-changed | notification.events | Notification |
@@ -44,6 +44,7 @@ Mọi command có orderId và operationId. Các số tiền là chuỗi nguyên 
 | ReleaseStock | Order → Inventory | reservationId, reason | RESERVED; RELEASED trả kết quả đã hoàn tất; COMMITTED từ chối |
 | CommitStock | Order → Inventory | reservationId | RESERVED; COMMITTED trả kết quả cũ; RELEASED từ chối |
 | InitializeCodPayment | Order → Payment | customerId, amount, currency | Một payment/order, chờ thu |
+| InitializePayOsPayment | Order → Payment | customerId, amount, currency | Một payment/order, link QR payOS PENDING |
 | ProcessPayment | Order → Payment | customerId, amount, currency | Kịch bản do Payment đọc config demo, không nằm trong command khách |
 | RecordCodCollection | Order → Payment | paymentId, collectedBy | COD AWAITING_COLLECTION; actor ADMIN đã được Order kiểm tra |
 | CancelCodPayment | Order → Payment | paymentId, reason | COD chưa thu |
@@ -63,9 +64,9 @@ Mọi event có orderId và operationId của command tương ứng. Event về 
 | StockReleaseFailed | reservationId, code | Trạng thái không hợp lệ, cần đối chiếu |
 | StockCommitted | reservationId | Đã xuất hàng đúng một lần |
 | StockCommitFailed | reservationId, code | Không xuất được, Order chưa chuyển SHIPPING |
-| PaymentInitialized | method=COD, amount, currency | Đã tạo nghĩa vụ AWAITING_COLLECTION |
-| PaymentSucceeded | method=SIMULATED, amount, currency | SUCCEEDED |
-| PaymentFailed | amount, currency, code | FAILED xác định; không dùng cho timeout |
+| PaymentInitialized | method=COD hoặc PAYOS, amount, currency | COD: AWAITING_COLLECTION; PAYOS: PENDING, chờ webhook |
+| PaymentSucceeded | method=SIMULATED hoặc PAYOS, amount, currency | SUCCEEDED. PAYOS: phát khi webhook payOS hợp lệ đến, với correlationId và causationId của lệnh `InitializePayOsPayment` |
+| PaymentFailed | amount, currency, code | FAILED xác định; không dùng cho timeout kỹ thuật. PAYOS: `PAYOS_LINK_FAILED` (payOS từ chối tạo link) hoặc `PAYOS_LINK_EXPIRED` (khách không chuyển khoản kịp) |
 | CodCollected | amount, currency, collectedBy | SUCCEEDED, thu COD được ghi nhận |
 | CodPaymentCancelled | amount, currency | CANCELLED, không còn nghĩa vụ thu |
 | PaymentRefunded | refundId, amount, currency | REFUNDED toàn bộ |

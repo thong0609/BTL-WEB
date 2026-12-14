@@ -87,7 +87,7 @@ def test_both_languages_word_every_status_reason_and_payment():
     vi, en = WORDING["vi"], WORDING["en"]
     for words in (vi, en):
         assert set(words.subject) == set(words.message) == EMAIL_STATUSES
-        assert set(words.payment) == {"COD", "SIMULATED"}
+        assert set(words.payment) == {"COD", "SIMULATED", "PAYOS"}
     assert set(vi.reasons) == set(en.reasons)
 
 

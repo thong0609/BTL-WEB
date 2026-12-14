@@ -7,7 +7,7 @@ import { fetchProductDetail, formatVND, type Product } from "@/lib/catalog";
 import { ProductVisual } from "./shop/product-visual";
 import { ApiError } from "@/lib/api-client";
 import { cartKey, mutate, readPending, saveCart, type PendingRequest } from "@/lib/order-intent";
-import { createPayload, formatMoney, normalizeRecipient, object, orderPost, parseAccepted, parseCart, parseQuote, recipientErrors, serverRecipientErrors, userError, type CartItem, type CreateOrder, type Quote, type RecipientErrors, type RecipientField } from "@/lib/orders";
+import { createPayload, formatMoney, paymentMethodOf, normalizeRecipient, object, orderPost, parseAccepted, parseCart, parseQuote, recipientErrors, serverRecipientErrors, userError, type CartItem, type CreateOrder, type Quote, type RecipientErrors, type RecipientField } from "@/lib/orders";
 import { SessionGate, type Session } from "./order-session";
 import { useLocale, useMessages } from "@/i18n/client";
 import type { Messages } from "@/i18n/messages";
@@ -78,7 +78,8 @@ function Checkout({ session }: { session: Session }) {
       accepted = true;
       setPending(null);
       try { saveCart([]); } catch { /* Accepted order remains navigable if storage becomes full. */ }
-      router.push(`/orders/${result.orderId}`);
+      // payOS orders go straight to the QR code; the others to the order page.
+      router.push(paymentMethodOf((body as Partial<CreateOrder>).paymentMethod) === "PAYOS" ? `/orders/${result.orderId}/pay` : `/orders/${result.orderId}`);
     } catch (e) {
       try { setPending(readPending(sessionStorage, session.user.id, "/orders")); } catch { /* Keep original error. */ }
       if (e instanceof ApiError && e.code === "PRICE_CHANGED") {
@@ -101,7 +102,7 @@ function Checkout({ session }: { session: Session }) {
     const invalid = recipientErrors(recipient);
     showFieldErrors(invalid);
     if (Object.keys(invalid).length) { setError(null); return; }
-    const body: CreateOrder = createPayload(quote, recipient, data.get("paymentMethod") === "SIMULATED" ? "SIMULATED" : "COD", String(data.get("note")).trim(), locale);
+    const body: CreateOrder = createPayload(quote, recipient, paymentMethodOf(data.get("paymentMethod")), String(data.get("note")).trim(), locale);
     await send(body);
   }
   function clearField(field: RecipientField) {
@@ -125,7 +126,7 @@ function Checkout({ session }: { session: Session }) {
           <div><label className="field-label">{m.checkout.name}<input name="name" className={fieldClass("name")} autoComplete="shipping name" required maxLength={150} aria-invalid={!!fieldErrors.name} aria-describedby={fieldErrors.name ? "name-error" : undefined} onInput={() => clearField("name")} /></label><FieldError id="name-error" text={fieldErrors.name && m.orders.recipient.name} /></div>
           <div><label className="field-label">{m.checkout.phone}<input name="phone" className={fieldClass("phone")} type="tel" inputMode="tel" autoComplete="shipping tel" required placeholder="0912 345 678" aria-invalid={!!fieldErrors.phone} aria-describedby={fieldErrors.phone ? "phone-error" : undefined} onInput={() => clearField("phone")} /></label><FieldError id="phone-error" text={fieldErrors.phone && m.orders.recipient.phone} /></div>
           <div><label className="field-label">{m.checkout.address}<textarea name="address" className={fieldClass("address")} autoComplete="shipping street-address" required minLength={10} maxLength={1000} rows={3} placeholder={m.checkout.addressPlaceholder} aria-invalid={!!fieldErrors.address} aria-describedby={fieldErrors.address ? "address-error" : "address-hint"} onInput={() => clearField("address")} /></label>{fieldErrors.address ? <FieldError id="address-error" text={m.orders.recipient.address} /> : <p id="address-hint" className="mt-1 text-xs text-muted">{m.checkout.addressHint}</p>}</div>
-          <label className="field-label">{m.checkout.payment}<select name="paymentMethod" className="field"><option value="COD">{m.checkout.cod}</option><option value="SIMULATED">{m.checkout.simulated}</option></select></label>
+          <label className="field-label">{m.checkout.payment}<select name="paymentMethod" className="field"><option value="COD">{m.checkout.cod}</option><option value="PAYOS">{m.checkout.payos}</option><option value="SIMULATED">{m.checkout.simulated}</option></select></label>
           <label className="field-label">{m.checkout.note}<textarea name="note" className="field" rows={2} maxLength={1000} /></label>
         </fieldset>
         {quote && <button className="btn-primary w-full" disabled={busy || !!pending}>{busy ? m.checkout.sending : m.checkout.place(formatMoney(quote.totalAmount, locale))}</button>}

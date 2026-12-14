@@ -71,7 +71,8 @@ Caller Catalog đang theo [OpenAPI internal dự thảo](catalog-internal.openap
 | POST | `/orders` | Order CUSTOMER | 202 + orderId |
 | GET | `/orders`, `/orders/{id}` | Order chủ đơn | Kể cả PROCESSING/REJECTED |
 | POST | `/orders/{id}/cancel` | Order chủ đơn | 202, hoặc trạng thái hiện có nếu đã hủy |
-| GET | `/payments/{id}` | Payment chủ sở hữu | Payment và refund tóm tắt, không secret |
+| GET | `/payments/{id}` | Payment chủ sở hữu (qua Gateway) | Payment và refund tóm tắt; khi có link payOS thì có thêm `payos` (`checkoutUrl`, `orderCode`, `qrCode`, `expiresAt`), không secret cổng |
+| POST | `/webhooks/payos` | payOS (chữ ký HMAC), gọi thẳng payment-service | Ghi nhận chuyển khoản, xem mục 5C |
 | GET/POST/PATCH | `/admin/products`, `/admin/products/{id}` | Catalog ADMIN | Sản phẩm gồm DRAFT/ngừng bán |
 | POST/DELETE | `/admin/products/{id}/images`, `/admin/products/{id}/images/{imageId}` | Catalog ADMIN | Upload ảnh/loại ảnh |
 | GET/POST/PATCH | `/admin/categories`, `/admin/categories/{id}` | Catalog ADMIN | Danh mục |
@@ -212,6 +213,18 @@ Các endpoint này chạy trong Identity và trình duyệt gọi qua Next rewri
   - Gateway chuyển tiếp `Retry-After` (DEC-15), nhưng kênh đáng tin cậy vẫn là `details.retryAfterSeconds` trong body; client không được chỉ dựa vào header.
   - Ngưỡng, cửa sổ thời gian và cách đếm là cấu hình của Identity, không thuộc contract này.
 - Đăng nhập Google, liên kết tài khoản và `GET /users/me/identities` nằm ở mục 5A.
+
+## 5C. Thanh toán chuyển khoản qua payOS
+
+- **Luồng:** đơn `paymentMethod=PAYOS` giữ hàng xong thì Order gửi `InitializePayOsPayment`. Payment tạo link payOS (`PAYOS_MODE=live`) hoặc link giả (`stub`, mặc định), lưu `checkoutUrl`, `qrCode` và `expiresAt = lúc tạo + PAYOS_LINK_TTL_SECONDS` (mặc định 900 giây). Đơn ở PROCESSING; web mở `/orders/{id}/pay`, vẽ mã VietQR và hỏi lại trạng thái mỗi 4 giây.
+- **Webhook `POST /webhooks/payos`:** nằm trên payment-service (cổng 3005), không qua Gateway, vì chỉ payOS gọi và chữ ký HMAC-SHA256 bằng `PAYOS_CHECKSUM_KEY` là cách xác thực duy nhất. Khi chạy ở máy, mở cổng 3005 ra Internet bằng một tunnel và khai báo URL `https://<tunnel>/webhooks/payos` trong trang quản lý payOS.
+  - Sai chữ ký: 401 `AUTH_INVALID`. Chưa cấu hình khóa hoặc DB không sẵn sàng: 503.
+  - Hợp lệ: 200 `{"outcome": "applied" | "duplicate" | "ignored"}`. `duplicate` khi payment đã `SUCCEEDED`. `ignored` khi `success` không phải `true`, `data.code` khác `"00"`, hoặc `orderCode` không thuộc payment PAYOS nào (ví dụ dữ liệu thử payOS gửi lúc đăng ký webhook).
+  - Số tiền khác số tiền của payment: 409 `AMOUNT_MISMATCH`, payment giữ PENDING để người kiểm tra.
+  - Tiền về khi payment đã hết hạn: trả `ignored` và ghi log lỗi `payos_paid_after_close`; khoản này phải hoàn tay.
+- **Hết hạn:** worker của Payment chuyển payment còn PENDING sang FAILED (`PAYOS_LINK_EXPIRED`) sau `expiresAt + PAYOS_LATE_WEBHOOK_SECONDS` (mặc định 120 giây, để webhook đến muộn vẫn được nhận). Order nhận `PaymentFailed`, hủy đơn và trả hàng về kho.
+- **payOS lỗi:** không gọi được payOS, payOS trả 429/5xx hoặc trả dữ liệu hỏng thì lệnh được xử lý lại sau 5 giây, đơn vẫn chờ. payOS từ chối hẳn (4xx, `code` khác `"00"`) thì payment FAILED (`PAYOS_LINK_FAILED`) và đơn bị hủy.
+- **Hoàn tiền:** payOS không có API hoàn tiền, nên đơn PAYOS không có thao tác CANCEL sau khi đã thanh toán; cửa hàng giao đơn như bình thường.
 
 ## 6. API nội bộ
 

@@ -83,12 +83,20 @@ class PaymentAmount(Payment):
 
 
 class PaymentInitialized(PaymentAmount):
-    method: Literal["COD"]
-    payment_status: Literal[PaymentStatus.AWAITING_COLLECTION]
+    method: Literal["COD", "PAYOS"]
+    payment_status: Literal[PaymentStatus.AWAITING_COLLECTION, PaymentStatus.PENDING]
+
+    @model_validator(mode="after")
+    def method_matches_status(self) -> Self:
+        if self.method == "COD" and self.payment_status != PaymentStatus.AWAITING_COLLECTION:
+            raise ValueError("COD payment must await collection")
+        if self.method == "PAYOS" and self.payment_status != PaymentStatus.PENDING:
+            raise ValueError("payOS payment must be pending until webhook succeeds")
+        return self
 
 
 class PaymentSucceeded(PaymentAmount):
-    method: Literal["SIMULATED"]
+    method: Literal["SIMULATED", "PAYOS"]
     payment_status: Literal[PaymentStatus.SUCCEEDED]
 
 
@@ -121,6 +129,7 @@ class PaymentRefundFailed(Payment):
 class PaymentCommandRejected(Payload):
     rejected_type: Literal[
         "InitializeCodPayment",
+        "InitializePayOsPayment",
         "ProcessPayment",
         "RecordCodCollection",
         "CancelCodPayment",
@@ -188,6 +197,7 @@ COMMANDS: dict[str, tuple[str, type[Payload]]] = {
     "ReleaseStock": ("inventory.release", ReasonReservation),
     "CommitStock": ("inventory.commit", Reservation),
     "InitializeCodPayment": ("payment.initialize-cod", InitiatePayment),
+    "InitializePayOsPayment": ("payment.initialize-payos", InitiatePayment),
     "ProcessPayment": ("payment.process", InitiatePayment),
     "RecordCodCollection": ("payment.collect-cod", CollectCod),
     "CancelCodPayment": ("payment.cancel-cod", CancelCod),

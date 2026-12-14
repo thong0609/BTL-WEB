@@ -110,6 +110,29 @@ def test_catalog_forwarding(method, path, status, expects_auth):
     assert request.headers["x-request-id"] == response.headers["x-request-id"]
 
 
+def test_payment_forwarding():
+    payment_id = uuid4()
+    seen = []
+
+    def upstream(request):
+        seen.append(request)
+        return httpx.Response(200, json={"id": str(payment_id), "method": "PAYOS"})
+
+    app = create_app(Settings(_env_file=None), transport=httpx.MockTransport(upstream))
+    with TestClient(app) as client:
+        response = client.get(
+            f"/api/v1/payments/{payment_id}",
+            headers={"Authorization": "Bearer customer"},
+        )
+        assert response.status_code == 200
+        assert response.json()["method"] == "PAYOS"
+    assert app.state.payment_client.is_closed
+    assert len(seen) == 1
+    assert seen[0].url.host == "127.0.0.1" and seen[0].url.port == 3005
+    assert seen[0].url.path == f"/api/v1/payments/{payment_id}"
+    assert seen[0].headers["authorization"] == "Bearer customer"
+
+
 def test_fixed_upstream_and_client_cleanup():
     request_id = str(uuid4())
     seen = []

@@ -32,7 +32,9 @@ class PaymentAttempt(Base):
         CheckConstraint("version >= 1", name=conv("ck_payment_attempts_version")),
         CheckConstraint(
             "("
-            "method = 'COD' AND simulation_scenario IS NULL AND ("
+            "method = 'COD' AND simulation_scenario IS NULL AND payos_order_code IS NULL "
+            "AND payos_payment_link_id IS NULL AND payos_checkout_url IS NULL "
+            "AND payos_qr_code IS NULL AND payos_expires_at IS NULL AND ("
             "(status = 'AWAITING_COLLECTION' AND collection_operation_id IS NULL "
             "AND cancel_operation_id IS NULL AND collected_by IS NULL "
             "AND succeeded_at IS NULL AND failed_at IS NULL AND cancelled_at IS NULL "
@@ -47,7 +49,10 @@ class PaymentAttempt(Base):
             "AND failure_code IS NULL AND resolve_after IS NULL)"
             ")"
             ") OR ("
-            "method = 'SIMULATED' AND collected_by IS NULL AND collection_operation_id IS NULL "
+            "method = 'SIMULATED' AND payos_order_code IS NULL "
+            "AND payos_payment_link_id IS NULL AND payos_checkout_url IS NULL "
+            "AND payos_qr_code IS NULL AND payos_expires_at IS NULL AND collected_by IS NULL "
+            "AND collection_operation_id IS NULL "
             "AND cancel_operation_id IS NULL AND cancelled_at IS NULL "
             "AND simulation_scenario IS NOT NULL AND ("
             "(status = 'PENDING' AND simulation_scenario IN ('DELAYED_SUCCESS', 'DELAYED_FAILURE') "
@@ -61,9 +66,28 @@ class PaymentAttempt(Base):
             "AND failed_at IS NOT NULL AND failure_code IS NOT NULL AND succeeded_at IS NULL "
             "AND resolve_after IS NULL)"
             ")"
+            ") OR ("
+            "method = 'PAYOS' AND simulation_scenario IS NULL AND collected_by IS NULL "
+            "AND collection_operation_id IS NULL AND cancel_operation_id IS NULL AND ("
+            "(status = 'PENDING' AND payos_order_code IS NOT NULL "
+            "AND payos_checkout_url IS NOT NULL AND payos_expires_at IS NOT NULL "
+            "AND succeeded_at IS NULL AND failed_at IS NULL AND cancelled_at IS NULL "
+            "AND failure_code IS NULL AND resolve_after IS NULL) "
+            "OR (status = 'SUCCEEDED' AND payos_order_code IS NOT NULL "
+            "AND succeeded_at IS NOT NULL "
+            "AND failed_at IS NULL AND cancelled_at IS NULL AND failure_code IS NULL "
+            "AND resolve_after IS NULL) "
+            "OR (status = 'FAILED' AND payos_order_code IS NOT NULL "
+            "AND failed_at IS NOT NULL "
+            "AND failure_code IS NOT NULL AND succeeded_at IS NULL AND cancelled_at IS NULL "
+            "AND resolve_after IS NULL)"
+            ")"
             ")",
             name=conv("ck_payment_attempts_state"),
         ),
+        Index("uq_payment_attempts_payos_order_code", "payos_order_code", unique=True),
+        # The worker looks for unpaid payOS attempts whose time ran out.
+        Index("ix_payment_attempts_status_payos_expires_at", "status", "payos_expires_at"),
         Index("ix_payment_attempts_status_resolve_after", "status", "resolve_after"),
         Index("ix_payment_attempts_customer_id_created_at", "customer_id", "created_at"),
     )
@@ -89,6 +113,11 @@ class PaymentAttempt(Base):
     succeeded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     failed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    payos_order_code: Mapped[int | None] = mapped_column(BigInteger)
+    payos_payment_link_id: Mapped[str | None] = mapped_column(String(64))
+    payos_checkout_url: Mapped[str | None] = mapped_column(Text)
+    payos_qr_code: Mapped[str | None] = mapped_column(Text)
+    payos_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class RefundAttempt(Base):
