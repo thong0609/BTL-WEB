@@ -42,6 +42,10 @@ Khách chưa đăng nhập được xem hàng và dùng giỏ trên cùng trình
 | UC-ADM-02 | Xác nhận/bàn giao | ADMIN | UI-A05 | AT-13 |
 | UC-ADM-03 | Hoàn thành/thu COD | ADMIN | UI-A05 | AT-14 |
 | UC-ADM-04 | Ghi ngoại lệ giao hàng | ADMIN | UI-A05 | AT-15 |
+| UC-ORD-05 | Đặt chuyển khoản payOS (thêm sau MVP) | CUSTOMER | UI-05, trang mã QR | AT-29 |
+| UC-NOTI-01 | Email trạng thái đơn (thêm sau MVP) | Hệ thống → khách | Email | AT-30 |
+| UC-ADM-05 | Tổng quan quản trị (thêm sau MVP) | ADMIN | UI-A01 | AT-31 |
+| UC-ID-05 | Giới hạn đăng nhập/đăng ký sai (thêm sau MVP) | Mọi người | UI-04 | AT-32 |
 
 ## 3. Đặc tả từng use case
 
@@ -112,6 +116,22 @@ AWAITING_CONFIRMATION → xác nhận → PREPARING, không giữ lần nữa. B
 ### UC-ADM-04 — Ngoại lệ giao hàng
 
 ADMIN ghi lý do giao không thành công/thiếu thông tin bằng note, đánh requires_attention. Giữ SHIPPING; không báo COMPLETED, không tự hoàn tiền/hoàn tồn. Quy trình nhận lại hàng và đổi trả sau giao ngoài MVP, phải hiển thị rõ giới hạn này trong demo. AT-15.
+
+### UC-ORD-05 — Đặt chuyển khoản payOS
+
+Giống UC-ORD-01 đến giữ hàng, sau đó Payment tạo link payOS (chế độ `stub` mặc định, `live` khi cửa hàng có tài khoản). Đơn ở PROCESSING/PENDING; khách mở trang mã VietQR. Webhook payOS có chữ ký HMAC đúng và đúng số tiền → payment SUCCEEDED → AWAITING_CONFIRMATION. Sai chữ ký trả 401; sai số tiền trả 409 và giữ PENDING để người kiểm tra. Hết hạn link cộng thời gian chờ webhook muộn → PAYOS_LINK_EXPIRED → giải phóng hàng → CANCELLED. payOS lỗi tạm thời thì thử lại, không hủy đơn. Đơn đã trả không có thao tác hủy vì payOS không có API hoàn tiền. AT-29.
+
+### UC-NOTI-01 — Email trạng thái đơn
+
+Mỗi lần đơn sang chờ xác nhận, đã xác nhận, đang giao, đã giao, đã hủy hoặc bị từ chối, notification-service gửi một email tới email tài khoản khách, theo ngôn ngữ khách dùng khi đặt. Mỗi trạng thái của một đơn chỉ gửi một lần, kể cả khi message lặp hoặc hai worker chạy song song. SMTP lỗi thì thử lại giãn dần, quá số lần thì đánh FAILED; lỗi gửi email không ảnh hưởng đơn. AT-30.
+
+### UC-ADM-05 — Tổng quan quản trị
+
+ADMIN vào `/admin` thấy số đơn chờ xác nhận, cần xử lý, chuẩn bị hàng, đang giao và số mặt hàng sắp hết; mỗi thẻ mở danh sách đã lọc. Số đơn theo trạng thái lấy từ `GET /admin/orders/summary`. Order hoặc Inventory lỗi thì phần của service đó báo lỗi, phần còn lại vẫn hiện. Người không phải ADMIN không thấy sidebar quản trị. AT-31.
+
+### UC-ID-05 — Giới hạn đăng nhập và đăng ký sai
+
+Đăng nhập sai quá 10 lần trong 15 phút, đăng ký quá 5 lần trong 1 giờ cho một email trả 429 kèm số giây phải chờ; web hiện "thử lại sau N phút". Trình duyệt đã từng đăng nhập thành công có bộ đếm riêng (cookie `loginDevice`), nên người khác cố đoán mật khẩu không khóa được chủ tài khoản trên trình duyệt quen. `GET /users/me` không bao giờ bị giới hạn. AT-32.
 
 ## 4. Giới hạn và điểm phải review
 

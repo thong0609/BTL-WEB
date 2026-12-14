@@ -53,6 +53,16 @@ Khách chỉ được xem và thao tác với đơn hàng của chính mình. Kh
 - Xác nhận, chuẩn bị, cập nhật giao hàng và hoàn thành đơn.
 - Tổng quan đơn mới, đơn cần xử lý và sản phẩm sắp hết hàng.
 
+Đã thêm sau phạm vi ban đầu (đều đã chạy được và có test):
+
+- Đăng nhập bằng Google và liên kết tài khoản Google với tài khoản email đã có.
+- Thanh toán chuyển khoản qua payOS bằng mã VietQR (mục 8.2).
+- Email báo trạng thái đơn hàng cho khách (notification-service; ở máy dùng Mailpit để xem, không gửi ra ngoài).
+- Giao diện hai ngôn ngữ, tiếng Việt và tiếng Anh, chuyển bằng nút VI/EN.
+- Gợi ý tìm kiếm không phân biệt dấu tiếng Việt.
+- Giới hạn số lần đăng nhập, đăng ký sai (429) mà người khác không lợi dụng để khóa tài khoản của chủ.
+- Khu quản trị riêng có sidebar, trang tổng quan và số việc chờ cạnh từng mục.
+
 ### 4.2. Giới hạn để phù hợp 8 tuần
 
 - Một cửa hàng, một kho, một loại tiền là VND.
@@ -60,13 +70,13 @@ Khách chỉ được xem và thao tác với đơn hàng của chính mình. Kh
 - Một đơn được giao toàn bộ, chưa hỗ trợ giao nhiều lần hoặc giao một phần.
 - Phí giao hàng cố định theo cấu hình cửa hàng; hiển thị rõ trước khi xác nhận mua.
 - Nhân viên cập nhật trạng thái giao hàng thủ công.
-- MVP có COD và thanh toán mô phỏng qua Payment Service riêng. Đây là phạm vi đã chốt; không kết nối cổng thật hoặc dùng thẻ thật.
+- MVP có COD và thanh toán mô phỏng qua Payment Service riêng. Sau MVP có thêm chuyển khoản qua payOS (mặc định chạy chế độ giả `stub`; chế độ `live` cần tài khoản payOS của cửa hàng). Không thu thập hay xử lý thông tin thẻ.
 - Giỏ hàng không giữ hàng; chỉ đơn đã được hệ thống tiếp nhận mới giữ lượng hàng tương ứng.
 
 ### 4.3. Ngoài phạm vi
 
 - Nhiều người bán, đăng ký gian hàng, hoa hồng và đối soát cho nhà bán hàng.
-- Thanh toán thật, kết nối vận chuyển thật và theo dõi vị trí giao hàng.
+- Thanh toán thẻ, ví điện tử; hoàn tiền tự động cho đơn chuyển khoản payOS (payOS không có API hoàn tiền). Kết nối vận chuyển thật và theo dõi vị trí giao hàng.
 - Voucher, tích điểm, flash sale, livestream, chat và gợi ý sản phẩm bằng AI.
 - Đánh giá sản phẩm, yêu thích và so sánh sản phẩm.
 - Đổi trả sau khi nhận, bảo hành và hoàn tiền thật. Hoàn tiền mô phỏng khi hủy trước giao nằm trong MVP.
@@ -184,10 +194,12 @@ MVP không hỗ trợ sửa sản phẩm hoặc địa chỉ trực tiếp trên
 
 ### 7.1. Tổng quan
 
-- Số đơn mới và số đơn cần chuẩn bị.
-- Số đơn đang giao.
-- Danh sách sản phẩm sắp hết hàng theo ngưỡng đã quy định.
-- Có thể bổ sung tổng giá trị đơn hoàn thành theo khoảng thời gian; cần ghi rõ đây là giá trị bán hàng, không phải lợi nhuận.
+Đã triển khai ở `/admin`:
+
+- Năm thẻ việc cần làm: chờ xác nhận, cần xử lý, chuẩn bị hàng, đang giao, sắp hết hàng. Bấm thẻ mở danh sách đã lọc sẵn.
+- Số đơn theo từng trạng thái, 5 đơn mới nhất và 5 mặt hàng sắp hết (kèm tên sản phẩm).
+- Sidebar hiện số đơn chờ xác nhận cạnh "Đơn hàng" và số mặt hàng sắp hết cạnh "Tồn kho".
+- Chưa làm: tổng giá trị đơn hoàn thành theo khoảng thời gian (nếu thêm, ghi rõ là giá trị bán hàng, không phải lợi nhuận).
 
 ### 7.2. Quản lý danh mục
 
@@ -241,10 +253,12 @@ Không cho chuyển ngược tùy tiện hoặc bỏ qua bước. Trường hợ
 
 ### 8.2. Thanh toán
 
-MVP có hai phương thức do Payment Service quản lý:
+Payment Service quản lý ba phương thức: hai phương thức của MVP và chuyển khoản payOS thêm sau:
 
 - **COD:** chờ thu khi đặt; khi giao thành công và nhân viên xác nhận thu tiền, Payment ghi nhận Đã thanh toán. Hủy trước khi giao thì hủy nghĩa vụ thu.
 - **Thanh toán mô phỏng:** sau khi giữ hàng, xử lý kết quả thành công, thất bại hoặc chậm. Thành công thì đơn chờ xác nhận; thất bại thì giải phóng hàng và hủy đơn với lý do rõ ràng. Chưa rõ kết quả thì tiếp tục hiển thị đang xử lý, không tự coi thất bại.
+
+- **Chuyển khoản payOS:** sau khi giữ hàng, website mở trang có mã VietQR và tự cập nhật khi tiền về. Tiền về đúng số thì đơn chờ xác nhận. Hết hạn mà chưa trả (mặc định 15 phút) thì giải phóng hàng và hủy đơn. Đơn đã trả qua payOS không hủy được trên website vì payOS không có API hoàn tiền; cửa hàng giao như bình thường. Chi tiết ở [HTTP-API mục 5C](../contracts/HTTP-API.md#5c-thanh-toán-chuyển-khoản-qua-payos).
 
 Khi hủy đơn đã thanh toán mô phỏng, website hiển thị Đang hoàn tiền cho đến khi xử lý xong. Đơn chỉ hoàn tất hủy khi đã giải phóng hàng và hoàn tiền mô phỏng. Không thu thập thông tin thẻ thật; luôn ghi rõ đây là thanh toán mô phỏng.
 
