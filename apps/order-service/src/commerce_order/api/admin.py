@@ -13,7 +13,14 @@ from commerce_order.api.dependencies import (
     no_action_body,
     private_response,
 )
-from commerce_order.api.schemas import ActionResult, Complete, Order, OrderPage, Reason
+from commerce_order.api.schemas import (
+    ActionResult,
+    Complete,
+    Order,
+    OrderPage,
+    OrderStatusCounts,
+    Reason,
+)
 from commerce_order.domain.enums import OrderAction, OrderStatus
 from commerce_order.services.queries import OrderQueries
 
@@ -30,10 +37,25 @@ async def admin_orders(
     page_size: Annotated[int, Query(alias="pageSize", ge=1, le=100)] = 20,
     status: OrderStatus | None = None,
     q: str | None = None,
+    attention: bool = False,
 ) -> OrderPage:
     return await OrderQueries(session).page(
-        actor, admin=True, page=page, page_size=page_size, status=status, q=q
+        actor,
+        admin=True,
+        page=page,
+        page_size=page_size,
+        status=status,
+        q=q,
+        attention=attention,
     )
+
+
+# Declared before /{id}: "summary" is not a UUID and must not reach that route.
+@router.get("/summary", response_model=OrderStatusCounts)
+async def admin_order_counts(
+    actor: ActorDependency, session: SessionDependency
+) -> OrderStatusCounts:
+    return await OrderQueries(session).status_counts(actor)
 
 
 @router.get("/{id}", response_model=Order)

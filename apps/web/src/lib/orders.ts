@@ -20,6 +20,7 @@ export type Recipient = { name: string; phone: string; address: string };
 export type CreateOrder = { items: (CartItem & { expectedUnitPriceAmount: string; expectedCatalogVersion: number })[]; expectedShippingFeeAmount: string; recipient: Recipient; paymentMethod: PaymentMethod; note: string; locale: Locale };
 export type OrderSummary = { id: string; orderNumber: string; status: OrderStatus; paymentStatus: PaymentStatus | null; totalAmount: string; currency: "VND"; createdAt: string };
 export type OrderPage = { items: OrderSummary[]; page: number; pageSize: number; total: number };
+export type OrderStatusCounts = { byStatus: Record<OrderStatus, number>; requiresAttention: number; total: number };
 export type Order = Omit<Quote, "quotedAt"> & OrderSummary & {
   customerId: string; paymentMethod: PaymentMethod; paymentId: string | null; recipient: Recipient; note: string | null;
   workflow: { phase: string; state: string; requiresAttention: boolean };
@@ -73,6 +74,13 @@ export function parsePage(v: unknown): OrderPage {
   const row = object(v);
   if (!Array.isArray(row.items) || !integer(row.page, 1) || !integer(row.pageSize, 1) || row.pageSize > 100 || !integer(row.total) || row.items.length > row.pageSize || row.items.length > row.total) return invalid();
   row.items.forEach(summary); return row as OrderPage;
+}
+export function parseStatusCounts(v: unknown): OrderStatusCounts {
+  const row = object(v);
+  const byStatus = object(row.byStatus);
+  if (!integer(row.requiresAttention) || !integer(row.total) || !ORDER_STATUSES.every((s) => integer(byStatus[s]))) return invalid();
+  if (ORDER_STATUSES.reduce((sum, s) => sum + (byStatus[s] as number), 0) !== row.total) return invalid();
+  return { byStatus: Object.fromEntries(ORDER_STATUSES.map((s) => [s, byStatus[s]])) as Record<OrderStatus, number>, requiresAttention: row.requiresAttention, total: row.total };
 }
 export function parseOrder(v: unknown): Order {
   const row = priced(v); summary(row);

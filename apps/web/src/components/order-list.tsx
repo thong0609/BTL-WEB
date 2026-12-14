@@ -7,14 +7,15 @@ import { SessionGate, type Session } from "./order-session";
 import { useLocale, useMessages } from "@/i18n/client";
 import { formatDate } from "@/i18n/format";
 
-export function OrderList({ admin = false }: { admin?: boolean }) { return <SessionGate admin={admin}>{(session) => <List session={session} admin={admin} />}</SessionGate>; }
-function List({ session, admin }: { session: Session; admin: boolean }) {
+type Filters = { initialStatus?: OrderStatus | ""; initialAttention?: boolean };
+export function OrderList({ admin = false, ...filters }: { admin?: boolean } & Filters) { return <SessionGate admin={admin}>{(session) => <List session={session} admin={admin} {...filters} />}</SessionGate>; }
+function List({ session, admin, initialStatus = "", initialAttention = false }: { session: Session; admin: boolean } & Filters) {
   const m = useMessages();
   const locale = useLocale();
-  const [filter, setFilter] = useState(""), [query, setQuery] = useState(""), [page, setPage] = useState(1), [reload, setReload] = useState(0);
+  const [filter, setFilter] = useState<string>(initialStatus), [attention, setAttention] = useState(admin && initialAttention), [query, setQuery] = useState(""), [page, setPage] = useState(1), [reload, setReload] = useState(0);
   // The failure is kept, not its text, so it is worded in the language shown at render time.
   const [state, setState] = useState<{ data?: OrderPage; error?: { cause: unknown }; key?: string }>({});
-  const params = new URLSearchParams({ page: String(page), pageSize: "20", ...(filter ? { status: filter } : {}), ...(admin && query ? { q: query } : {}) });
+  const params = new URLSearchParams({ page: String(page), pageSize: "20", ...(filter ? { status: filter } : {}), ...(admin && query ? { q: query } : {}), ...(attention ? { attention: "true" } : {}) });
   const path = `${orderBase(admin)}?${params}`;
   const key = `${path}:${reload}`;
   const loading = state.key !== key;
@@ -29,6 +30,7 @@ function List({ session, admin }: { session: Session; admin: boolean }) {
     <div className="flex flex-wrap items-end gap-4">
       <label className="field-label">{m.orderList.status}<select className="field" value={filter} onChange={(e) => { setFilter(e.target.value); setPage(1); }}><option value="">{m.orderList.all}</option>{ORDER_STATUSES.map((value) => <option key={value} value={value}>{m.orders.status[value]}</option>)}</select></label>
       {admin && <form onSubmit={(e) => { e.preventDefault(); setQuery(String(new FormData(e.currentTarget).get("q")).trim()); setPage(1); }} className="flex items-end gap-2"><label className="field-label">{m.orderList.searchLabel}<input name="q" className="field" maxLength={100} type="search" /></label><button className="btn-secondary">{m.orderList.search}</button></form>}
+      {admin && <label className="flex items-center gap-2 pb-2.5 text-sm text-ink"><input type="checkbox" className="h-4 w-4 accent-bad" checked={attention} onChange={(e) => { setAttention(e.target.checked); setPage(1); }} />{m.orderList.attentionOnly}</label>}
       <button className="btn-secondary ml-auto" disabled={loading} onClick={() => setReload((n) => n + 1)}>{m.orderList.reload}</button>
     </div>
     <div role="status" aria-live="polite" className="mt-6">{loading && m.orderList.loading}</div>

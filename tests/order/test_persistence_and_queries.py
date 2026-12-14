@@ -431,6 +431,25 @@ def test_real_order_reads_and_gateway_enforce_scope_pagination_and_safe_views(
                     headers={"Authorization": "Bearer admin"},
                 )
                 assert searched.json()["total"] == 1
+                admin = {"Authorization": "Bearer admin"}
+                summary = await client.get("/api/v1/admin/orders/summary", headers=admin)
+                assert summary.status_code == 200
+                assert summary.headers["cache-control"] == "no-store"
+                counts = summary.json()
+                assert counts["total"] == 3 and counts["requiresAttention"] == 0
+                assert counts["byStatus"]["REJECTED"] == 1
+                assert set(counts["byStatus"]) == {status.value for status in OrderStatus}
+                assert sum(counts["byStatus"].values()) == 3
+                assert (
+                    await client.get("/api/v1/admin/orders/summary", headers=headers)
+                ).status_code == 403
+                async with order_runtime_store["sessions"].begin() as session:
+                    flagged_row = await session.get(OrderRecord, UUID(b.body["orderId"]))
+                    flagged_row.requires_attention = True
+                flagged = (await client.get("/api/v1/admin/orders/summary", headers=admin)).json()
+                assert flagged["requiresAttention"] == 1
+                attention = await client.get("/api/v1/admin/orders?attention=true", headers=admin)
+                assert [item["id"] for item in attention.json()["items"]] == [b.body["orderId"]]
                 for query in ("page=0", "pageSize=101", "page=x", "status=UNKNOWN"):
                     invalid = await client.get("/api/v1/orders?" + query, headers=headers)
                     assert (

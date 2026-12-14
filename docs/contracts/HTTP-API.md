@@ -80,6 +80,7 @@ Caller Catalog đang theo [OpenAPI internal dự thảo](catalog-internal.openap
 | POST | `/admin/inventory/items` | Inventory ADMIN | Khởi tạo tồn 0, xác minh sản phẩm Catalog |
 | POST | `/admin/inventory/adjustments` | Inventory ADMIN | Điều chỉnh onHand bằng delta + lý do + expectedVersion |
 | GET | `/admin/orders`, `/admin/orders/{id}` | Order ADMIN | Đơn toàn cửa hàng |
+| GET | `/admin/orders/summary` | Order ADMIN | Số đơn theo trạng thái và số đơn cần xử lý, cho trang tổng quan |
 | POST | `/admin/orders/{id}/confirm`, `/cancel`, `/dispatch`, `/complete` | Order ADMIN | Đồng bộ 200 hoặc tiếp nhận 202 tùy thao tác |
 | POST | `/admin/orders/{id}/exceptions` | Order ADMIN | Note và cờ cần xử lý |
 | GET | `/admin/overview` | Gateway ADMIN | Tổng hợp đếm đơn và sắp hết hàng, có generatedAt |
@@ -101,7 +102,7 @@ Order trả `status`, `paymentStatus`, snapshot, timeline và `workflow:{phase,s
 
 Không trả trực tiếp order_workflows với operationId, retry payload hay stack trace cho khách. Đơn của người khác trả 404. Phân trang sắp xếp ổn định theo createdAt + id; response không bao giờ là danh sách không giới hạn.
 
-Triển khai Order Step 6: danh sách dùng createdAt giảm dần rồi id giảm dần; count và items đọc trong cùng snapshot. `q` của `/admin/orders` tìm chuỗi con trong orderNumber, không phân biệt hoa/thường; khoảng trắng hai đầu được bỏ và ký tự `%`/`_` được hiểu theo nghĩa ký tự thường. Chưa tìm theo tên/điện thoại. API đọc đơn trả `Cache-Control: no-store`.
+Triển khai Order Step 6: danh sách dùng createdAt giảm dần rồi id giảm dần; count và items đọc trong cùng snapshot. `q` của `/admin/orders` tìm chuỗi con trong orderNumber, không phân biệt hoa/thường; khoảng trắng hai đầu được bỏ và ký tự `%`/`_` được hiểu theo nghĩa ký tự thường. Chưa tìm theo tên/điện thoại. `attention=true` chỉ lấy đơn cần xử lý (cờ `requiresAttention` hoặc workflow `NEEDS_ATTENTION`). `/admin/orders/summary` trả `{byStatus, requiresAttention, total}`; `byStatus` luôn có đủ mọi trạng thái, kể cả trạng thái bằng 0. API đọc đơn trả `Cache-Control: no-store`.
 
 Xác thực của Order: mỗi request có Bearer được Order kiểm bằng Identity `GET /api/v1/users/me` (`IDENTITY_BASE_URL`), không cache. Thiếu Bearer hoặc Identity trả 401 thì Order trả 401 `AUTH_INVALID`; User không ACTIVE trả 403 `FORBIDDEN`; Identity không gọi được, trả mã khác hoặc body sai dạng thì trả 503 `AUTH_UNAVAILABLE` (đóng mặc định). Không lấy user/role từ X-User-Id/X-Role của client.
 

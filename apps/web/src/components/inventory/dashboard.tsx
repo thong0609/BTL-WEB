@@ -55,8 +55,10 @@ function NeedsAdmin({ onPreview }: { onPreview: () => void }) {
 
 export function InventoryDashboard({
   initialPreview = false,
+  initialFilter = "all",
 }: {
   initialPreview?: boolean;
+  initialFilter?: "all" | "low";
 }) {
   const m = useMessages();
   const inv = m.inventory;
@@ -70,7 +72,7 @@ export function InventoryDashboard({
   const { authorizedRequest } = useAuth();
   const isAdmin = user?.role === "ADMIN";
   const [state, setState] = useState<ListState>({ loading: true });
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState<string>(initialFilter);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [query, setQuery] = useState("");

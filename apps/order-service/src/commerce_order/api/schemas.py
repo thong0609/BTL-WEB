@@ -213,6 +213,12 @@ class OrderSummary(ApiModel):
     created_at: UtcDatetime
 
 
+class OrderStatusCounts(ApiModel):
+    by_status: dict[OrderStatus, NonnegativeInt]
+    requires_attention: NonnegativeInt
+    total: NonnegativeInt
+
+
 class OrderPage(ApiModel):
     items: list[OrderSummary]
     page: Annotated[int, Field(strict=True, ge=1)]

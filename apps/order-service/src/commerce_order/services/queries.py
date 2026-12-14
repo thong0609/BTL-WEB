@@ -8,6 +8,7 @@ from commerce_order.api.schemas import (
     History,
     Order,
     OrderPage,
+    OrderStatusCounts,
     OrderSummary,
     QuoteItem,
     Recipient,
@@ -39,6 +40,7 @@ class OrderQueries:
         page_size: int = 20,
         status: OrderStatus | None = None,
         q: str | None = None,
+        attention: bool = False,
     ) -> OrderPage:
         require_role(actor, admin=admin)
         if (
@@ -57,6 +59,7 @@ class OrderQueries:
                 page=page,
                 page_size=page_size,
                 q=q if admin else None,
+                attention=attention and admin,
             )
             return OrderPage(
                 items=[
@@ -74,6 +77,15 @@ class OrderQueries:
                 page=page,
                 page_size=page_size,
                 total=total,
+            )
+
+    async def status_counts(self, actor: Actor) -> OrderStatusCounts:
+        require_role(actor, admin=True)
+        async with self.session.begin():
+            await self.session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+            counts, attention = await self.orders.status_counts()
+            return OrderStatusCounts(
+                by_status=counts, requires_attention=attention, total=sum(counts.values())
             )
 
     async def detail(self, actor: Actor, order_id: UUID, *, admin: bool = False) -> Order:

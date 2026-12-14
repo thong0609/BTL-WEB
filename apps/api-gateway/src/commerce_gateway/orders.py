@@ -13,7 +13,9 @@ from commerce_backend_common.errors import ServiceError
 router = APIRouter(prefix="/api/v1")
 
 
-async def _forward(request: Request, path: str, *, admin_list: bool = False) -> JSONResponse:
+async def _forward(
+    request: Request, path: str, *, admin_list: bool = False, queries: bool = True
+) -> JSONResponse:
     authorization = request.headers.get("authorization", "")
     parts = authorization.split()
     if len(parts) != 2 or parts[0].lower() != "bearer":
@@ -30,9 +32,9 @@ async def _forward(request: Request, path: str, *, admin_list: bool = False) -> 
             raise ServiceError(400, "VALIDATION_ERROR", "Expected a JSON request body")
         headers["Content-Type"] = "application/json"
         content = await request.body()
-    allowed = {"page", "pageSize", "status"}
+    allowed = {"page", "pageSize", "status"} if queries else set()
     if admin_list:
-        allowed.add("q")
+        allowed.update({"q", "attention"})
     params = [(key, value) for key, value in request.query_params.multi_items() if key in allowed]
     client: httpx.AsyncClient = request.app.state.order_client
     try:
@@ -88,6 +90,11 @@ async def order_detail(id: UUID, request: Request) -> JSONResponse:
 @router.get("/admin/orders")
 async def admin_orders(request: Request) -> JSONResponse:
     return await _forward(request, "/api/v1/admin/orders", admin_list=True)
+
+
+@router.get("/admin/orders/summary")
+async def admin_order_counts(request: Request) -> JSONResponse:
+    return await _forward(request, "/api/v1/admin/orders/summary", queries=False)
 
 
 @router.get("/admin/orders/{id}")

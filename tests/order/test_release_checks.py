@@ -33,6 +33,7 @@ def test_public_order_contract_matches_runtime_request_response_fields_and_route
         "Order",
         "OrderSummary",
         "OrderPage",
+        "OrderStatusCounts",
         "Reason",
         "Complete",
     ):
@@ -46,7 +47,7 @@ def test_public_order_contract_matches_runtime_request_response_fields_and_route
         for path, value in document["paths"].items()
         if path == "/orders" or path.startswith(("/orders/", "/admin/orders"))
     }
-    assert sum(len(value) for value in order_paths.values()) == 12
+    assert sum(len(value) for value in order_paths.values()) == 13
     for path, methods in order_paths.items():
         for method, operation in methods.items():
             actual = runtime_paths[path][method]
