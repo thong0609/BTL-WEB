@@ -164,6 +164,8 @@ export const en: Messages = {
     },
     loginRejected: "Wrong email or password.",
     accountDisabled: "This account has been locked. Please contact an administrator.",
+    tooManyAttempts: (minutes: number) => `Too many attempts. Please try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`,
+    tooManyAttemptsLater: "Too many attempts. Please try again in a few minutes.",
     emailTaken: "This email is already registered.",
     registerInvalid: "Some details are not valid. Please check the fields.",
     login: {

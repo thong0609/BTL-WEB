@@ -233,3 +233,15 @@ test("unknown errors give a generic message and never leak server text", () => {
   assert.doesNotMatch(generic, /boom|stack/);
   assert.doesNotMatch(describeAuthError(apiError(409, "X", "secret detail"), "register", vi), /secret/);
 });
+
+test("429 asks to wait, in whole minutes rounded up, for login and register alike", () => {
+  const limited = (details?: unknown) => new ApiError("Too many requests", "RATE_LIMITED", 429, "req-1", details);
+  for (const action of ["login", "register"] as const) {
+    assert.equal(describeAuthError(limited({ retryAfterSeconds: 900 }), action, vi), "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau 15 phút.");
+    assert.equal(describeAuthError(limited({ retryAfterSeconds: 61 }), action, en), "Too many attempts. Please try again in 2 minutes.");
+    assert.equal(describeAuthError(limited({ retryAfterSeconds: 1 }), action, en), "Too many attempts. Please try again in 1 minute.");
+  }
+  for (const details of [undefined, null, {}, { retryAfterSeconds: "900" }, { retryAfterSeconds: 0 }, { retryAfterSeconds: 1.5 }]) {
+    assert.equal(describeAuthError(limited(details), "login", vi), "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau ít phút.");
+  }
+});

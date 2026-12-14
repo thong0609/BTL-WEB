@@ -14,6 +14,7 @@ from commerce_identity.access_tokens import AccessTokenService, load_private_key
 from commerce_identity.google_id_tokens import GoogleIdTokenVerifier
 from commerce_identity.google_oauth import DEFAULT_RESULT_PATH, GoogleOAuthClient
 from commerce_identity.oauth_cookies import CookieCipher, load_cookie_key
+from commerce_identity.rate_limit import RateLimits
 from commerce_identity.settings import Settings
 
 GOOGLE_HTTP_TIMEOUT_SECONDS = 5.0
@@ -100,3 +101,9 @@ def get_auth(request: Request) -> AuthComponents:
     if auth is None:
         raise ServiceError(503, "DEPENDENCY_UNAVAILABLE", "Authentication is not available")
     return auth
+
+
+def get_rate_limits(request: Request) -> RateLimits:
+    """The limiter built by ``create_app``; it exists even when the lifespan has not run."""
+    limits: RateLimits = request.app.state.rate_limits
+    return limits

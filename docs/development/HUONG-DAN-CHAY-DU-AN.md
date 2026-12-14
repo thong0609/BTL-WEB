@@ -264,6 +264,22 @@ Ngoài `DATABASE_ENABLED=true` cho cả năm service, luồng đặt hàng cần
 
 Identity cần `JWT_PRIVATE_KEY_PEM` (RSA ≥ 2048 bit, PEM trong dấu nháy kép) và `AUTH_TRUSTED_ORIGINS=http://localhost:3100`; Order cần `SHIPPING_FEE_AMOUNT`.
 
+**Giới hạn tần suất (Identity).** `POST /auth/login`, `POST /auth/register` và `POST /auth/google/link/begin` trả `429 RATE_LIMITED` khi một khóa vượt ngưỡng trong một cửa sổ (khóa là email đã chuẩn hóa với login/register, là `user_id` với link/begin; không theo IP). Các biến dưới đây không bí mật, đều có giá trị mặc định và phải là số nguyên ≥ 1 (giá trị 0 hoặc âm làm service không khởi động). Bộ đếm nằm trong bộ nhớ từng process: chạy nhiều instance thì mỗi instance đếm riêng, và khởi động lại thì bộ đếm về 0.
+
+| Biến | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `RATE_LIMIT_LOGIN_ATTEMPTS` | `10` | Số lần đăng nhập sai (401) tối đa mỗi email trong một cửa sổ; đăng nhập thành công xóa bộ đếm |
+| `RATE_LIMIT_LOGIN_WINDOW_SECONDS` | `900` | Độ dài cửa sổ của login (giây) |
+| `RATE_LIMIT_REGISTER_ATTEMPTS` | `5` | Số request đăng ký hợp lệ tối đa mỗi email (tính cả 409) |
+| `RATE_LIMIT_REGISTER_WINDOW_SECONDS` | `3600` | Độ dài cửa sổ của register (giây) |
+| `RATE_LIMIT_LINK_BEGIN_ATTEMPTS` | `5` | Số lần nhập sai mật khẩu (403 `REAUTH_FAILED`) tối đa mỗi tài khoản; liên kết thành công xóa bộ đếm |
+| `RATE_LIMIT_LINK_BEGIN_WINDOW_SECONDS` | `900` | Độ dài cửa sổ của link/begin (giây) |
+| `RATE_LIMIT_MAX_KEYS` | `100000` | Số bộ đếm tối đa giữ trong bộ nhớ; đầy thì xóa mục hết hạn, rồi mục cập nhật cũ nhất |
+
+Trình duyệt đã từng đăng nhập thành công vào một tài khoản giữ cookie `loginDevice` và có bộ đếm riêng, nên người khác cố đoán mật khẩu không khóa được chủ tài khoản trên trình duyệt quen (IDN-24, sửa đổi D.5). Cookie được niêm phong bằng `OAUTH_COOKIE_SECRET` nếu có; không có thì cookie mất tác dụng mỗi lần Identity khởi động lại. Khi deploy nhiều instance Identity, ngưỡng thực tế nhân lên theo số instance cho tới khi chuyển bộ đếm sang Postgres (D.2).
+
+Giới hạn đã biết: kẻ tấn công gửi nhiều hơn `RATE_LIMIT_MAX_KEYS` email khác nhau trong một cửa sổ có thể đẩy bộ đếm của khóa khác ra khỏi bộ nhớ. `GET /users/me` và refresh/logout không bao giờ bị giới hạn.
+
 **Tạo ADMIN đầu tiên (Identity).** Đăng ký công khai chỉ tạo CUSTOMER. Muốn có ADMIN (ví dụ để vào trang quản trị Inventory), chạy một lần trong terminal thật, khi `apps/identity-service/.env` đã có `DATABASE_ENABLED=true` và runtime `DATABASE_URL`:
 
 ```powershell

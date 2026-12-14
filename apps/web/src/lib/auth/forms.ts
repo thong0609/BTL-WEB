@@ -99,10 +99,24 @@ export function fieldErrorMessage(code: FieldErrorCode, m: Messages): string {
 
 // Turns a failed auth request into one message for the form. It never shows the server's own
 // message text, and for login it never says which part was wrong or whether the email exists.
+/** Whole minutes to wait after a 429, from the server's `details.retryAfterSeconds`. */
+export function retryAfterMinutes(error: ApiError): number | null {
+  const details = error.details;
+  if (!details || typeof details !== "object") return null;
+  const seconds = (details as { retryAfterSeconds?: unknown }).retryAfterSeconds;
+  if (typeof seconds !== "number" || !Number.isSafeInteger(seconds) || seconds < 1) return null;
+  return Math.ceil(seconds / 60);
+}
+
 export function describeAuthError(error: unknown, action: "login" | "register", m: Messages): string {
   if (!(error instanceof ApiError)) return m.errors.generic;
   if (["NETWORK_ERROR", "REQUEST_TIMEOUT"].includes(error.code) || error.status === 503) {
     return m.errors.network;
+  }
+  // The same answer whether or not the email has an account (the server counts both alike).
+  if (error.status === 429) {
+    const minutes = retryAfterMinutes(error);
+    return minutes === null ? m.auth.tooManyAttemptsLater : m.auth.tooManyAttempts(minutes);
   }
   if (action === "login") {
     // The server answers 403 only after the password was correct (a wrong password is always 401),

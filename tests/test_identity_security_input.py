@@ -765,7 +765,16 @@ def set_cookies(response) -> list[list[str]]:
 
 
 def assert_refresh_cookie(response, *, secure, deleted=False):
-    cookies = set_cookies(response)
+    # A sign-in also sets the device cookie of the rate limit (IDN-24); it keeps its own path
+    # and the same Secure setting, and nothing else rides along.
+    all_cookies = set_cookies(response)
+    devices = [c for c in all_cookies if c[0].startswith("loginDevice=")]
+    cookies = [c for c in all_cookies if c not in devices]
+    assert len(devices) <= 1, all_cookies
+    for device in devices:
+        lowered_device = [a.lower() for a in device[1:]]
+        assert "path=/api/v1/auth/login" in lowered_device and "httponly" in lowered_device
+        assert ("secure" in lowered_device) is secure
     assert len(cookies) == 1, cookies
     first, *attributes = cookies[0]
     name, _, value = first.partition("=")
