@@ -22,6 +22,7 @@ from commerce_order.domain.transitions import (
     transition_target,
 )
 from commerce_order.messaging.schemas import COMMANDS
+from commerce_order.messaging.status_events import status_changed
 from commerce_order.models import HistoryActorType, OrderStatusHistory, OutboxMessage
 from commerce_order.repositories.orders import LockedOrder
 from commerce_order.services.idempotency import ActionPayload
@@ -168,6 +169,15 @@ class OrderActions:
                 if actor.role == ActorRole.ADMIN
                 else HistoryActorType.CUSTOMER,
                 actor_id=actor.user_id,
+                reason=reason,
+                correlation_id=locked.workflow.correlation_id,
+            )
+        )
+        session.add(
+            status_changed(
+                locked.order,
+                previous,
+                target,
                 reason=reason,
                 correlation_id=locked.workflow.correlation_id,
             )

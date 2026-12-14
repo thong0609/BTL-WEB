@@ -14,7 +14,7 @@ Repo hiện có bộ khung package và công cụ; chưa có FastAPI app, HTTP r
 | --- | --- | --- |
 | Python | 3.12.8 | .python-version; requires-python giới hạn 3.12 |
 | uv | 0.12.19 | required-version trong pyproject.toml |
-| Node.js | 22.19.0 | .node-version, .nvmrc; engines giới hạn 22 |
+| Node.js | 22.24.0 | .node-version, .nvmrc; engines giới hạn 22 |
 | npm | 10.9.3 | packageManager và engines frontend |
 | Next.js / React / TypeScript | 16.4.3 / 19.3.1 / 5.9.3 | Manifest frontend và package-lock.json |
 | Backend dependencies | Phiên bản cụ thể trong uv.lock | Một lockfile cho 7 workspace packages |

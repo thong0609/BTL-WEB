@@ -1,19 +1,29 @@
-/** Storefront constants shared by the header, footer and home page. */
+/** Storefront constants shared by the header, footer and home page. Text lives in src/i18n. */
 export const SITE_NAME = "Commerce";
-export const SITE_TAGLINE = "Phụ kiện máy tính chính hãng";
 
+/** The admin sidebar, in order. `/admin` itself is the overview. */
 export const ADMIN_LINKS = [
-  { href: "/admin/orders", label: "Đơn hàng" },
-  { href: "/admin/products", label: "Sản phẩm" },
-  { href: "/admin/categories", label: "Danh mục" },
-  { href: "/admin/inventory", label: "Tồn kho" },
-  { href: "/admin", label: "Hệ thống" },
+  { href: "/admin", key: "overview" },
+  { href: "/admin/orders", key: "orders" },
+  { href: "/admin/products", key: "products" },
+  { href: "/admin/categories", key: "categories" },
+  { href: "/admin/inventory", key: "inventory" },
+  { href: "/admin/system", key: "system" },
 ] as const;
+export type AdminLink = (typeof ADMIN_LINKS)[number];
 
-export function availabilityLabel(value: string): { text: string; tone: "ok" | "out" | "muted" } {
-  if (value === "IN_STOCK") return { text: "Còn hàng", tone: "ok" };
-  if (value === "OUT_OF_STOCK") return { text: "Hết hàng", tone: "out" };
-  return { text: "Liên hệ", tone: "muted" };
+/** Whether a sidebar entry is the page being shown: the overview only on /admin itself. */
+export function isCurrentAdminLink(href: string, pathname: string): boolean {
+  return href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export type Availability = "IN_STOCK" | "OUT_OF_STOCK" | "unknown";
+
+/** Which availability text (src/i18n messages.availability) and colour a product gets. */
+export function availabilityLabel(value: string): { key: Availability; tone: "ok" | "out" | "muted" } {
+  if (value === "IN_STOCK") return { key: "IN_STOCK", tone: "ok" };
+  if (value === "OUT_OF_STOCK") return { key: "OUT_OF_STOCK", tone: "out" };
+  return { key: "unknown", tone: "muted" };
 }
 
 export type CategoryKind = "mouse" | "keyboard" | "headphones" | "monitor" | "storage" | "laptop" | "box";

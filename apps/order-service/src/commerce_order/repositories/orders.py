@@ -1,12 +1,23 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from commerce_order.domain.enums import OrderStatus
+from commerce_order.domain.enums import OrderStatus, WorkflowState
 from commerce_order.domain.transitions import OrderFacts
 from commerce_order.models import OrderItem, OrderRecord, OrderStatusHistory, OrderWorkflow
+
+
+def needs_attention() -> ColumnElement[bool]:
+    """Orders an admin must look at: flagged by hand or stuck in their workflow."""
+    return or_(
+        OrderRecord.requires_attention,
+        exists().where(
+            OrderWorkflow.order_id == OrderRecord.id,
+            OrderWorkflow.state == WorkflowState.NEEDS_ATTENTION,
+        ),
+    )
 
 
 @dataclass(frozen=True)
@@ -74,6 +85,7 @@ class OrderRepository:
         page: int,
         page_size: int,
         q: str | None = None,
+        attention: bool = False,
     ) -> tuple[list[OrderRecord], int]:
         filters = []
         if customer_id is not None:
@@ -82,6 +94,8 @@ class OrderRepository:
             filters.append(OrderRecord.status == status)
         if q and q.strip():
             filters.append(OrderRecord.order_number.icontains(q.strip(), autoescape=True))
+        if attention:
+            filters.append(needs_attention())
         total = await self.session.scalar(
             select(func.count()).select_from(OrderRecord).where(*filters)
         )
@@ -93,3 +107,15 @@ class OrderRepository:
             .limit(page_size)
         )
         return list(records), int(total or 0)
+
+    async def status_counts(self) -> tuple[dict[OrderStatus, int], int]:
+        rows = await self.session.execute(
+            select(OrderRecord.status, func.count()).group_by(OrderRecord.status)
+        )
+        counts = {status: 0 for status in OrderStatus}
+        for status, count in rows:
+            counts[OrderStatus(status)] = int(count)
+        attention = await self.session.scalar(
+            select(func.count()).select_from(OrderRecord).where(needs_attention())
+        )
+        return counts, int(attention or 0)

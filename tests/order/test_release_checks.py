@@ -33,6 +33,7 @@ def test_public_order_contract_matches_runtime_request_response_fields_and_route
         "Order",
         "OrderSummary",
         "OrderPage",
+        "OrderStatusCounts",
         "Reason",
         "Complete",
     ):
@@ -46,7 +47,7 @@ def test_public_order_contract_matches_runtime_request_response_fields_and_route
         for path, value in document["paths"].items()
         if path == "/orders" or path.startswith(("/orders/", "/admin/orders"))
     }
-    assert sum(len(value) for value in order_paths.values()) == 12
+    assert sum(len(value) for value in order_paths.values()) == 13
     for path, methods in order_paths.items():
         for method, operation in methods.items():
             actual = runtime_paths[path][method]
@@ -130,7 +131,14 @@ def test_order_backup_restore_keeps_inbox_outbox_and_resumes_pending_payment(
         assert await inbox.process(event) == "duplicate"
         async with store["sessions"]() as session:
             assert await session.scalar(select(func.count()).select_from(OrderRecord)) == 1
-            assert await session.scalar(select(func.count()).select_from(OutboxMessage)) == 2
+            assert (
+                await session.scalar(
+                    select(func.count())
+                    .select_from(OutboxMessage)
+                    .where(OutboxMessage.exchange_name == "commerce.commands")
+                )
+                == 2
+            )
             assert await session.scalar(select(func.count()).select_from(ProcessedMessage)) == 1
             payment = await session.get(OutboxMessage, command.id)
             assert payment.payload == command.payload
@@ -150,6 +158,13 @@ def test_order_backup_restore_keeps_inbox_outbox_and_resumes_pending_payment(
             order = await session.get(OrderRecord, order_id)
             assert order.status.value == "AWAITING_CONFIRMATION"
             assert order.total_amount == 430000
-            assert await session.scalar(select(func.count()).select_from(OutboxMessage)) == 2
+            assert (
+                await session.scalar(
+                    select(func.count())
+                    .select_from(OutboxMessage)
+                    .where(OutboxMessage.exchange_name == "commerce.commands")
+                )
+                == 2
+            )
 
     asyncio.run(resume())

@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import { useLocale, useMessages } from "@/i18n/client";
 import { formatVND, type Category, type Product } from "@/lib/catalog";
 import { categoryKind, type CategoryKind } from "@/lib/site";
 import { ProductVisual } from "./product-visual";
@@ -30,9 +33,11 @@ export function pickForMat(products: Product[], categories: Category[]): Product
 }
 
 export function DeskMat({ products, categories }: { products: Product[] | null; categories: Category[] }) {
+  const m = useMessages();
+  const locale = useLocale();
   const items = products ? pickForMat(products, categories) : [];
   return (
-    <section aria-label="Gợi ý cho bàn làm việc" className="relative aspect-[10/7] w-full rounded-[22px] bg-mat p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,.06)]">
+    <section aria-label={m.home.deskMat} className="relative aspect-[10/7] w-full rounded-[22px] bg-mat p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,.06)]">
       {/* The stitched edge every cloth desk mat has. */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-2.5 rounded-[15px] border border-dashed border-white/20" />
       {items.map((product, index) => {
@@ -49,7 +54,7 @@ export function DeskMat({ products, categories }: { products: Product[] | null; 
           <Link
             key={product.id}
             href={`/products/${product.id}`}
-            aria-label={`${product.name}, ${formatVND(product.priceAmount)}`}
+            aria-label={`${product.name}, ${formatVND(product.priceAmount, locale)}`}
             className="mat-item group absolute block rounded-lg"
             style={style}
           >
@@ -58,7 +63,7 @@ export function DeskMat({ products, categories }: { products: Product[] | null; 
                 <ProductVisual image={product.images[0]} name={product.name} category={category?.slug} size={320} priority={index < 2} />
               </span>
               <span className="absolute -bottom-2.5 left-2 rotate-[-3deg] rounded-[3px] bg-enter px-1.5 py-0.5 text-[0.6875rem] font-bold tabular-nums leading-none text-ink shadow-sm sm:text-xs">
-                {formatVND(product.priceAmount)}
+                {formatVND(product.priceAmount, locale)}
               </span>
             </span>
           </Link>

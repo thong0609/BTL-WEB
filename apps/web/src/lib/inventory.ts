@@ -1,4 +1,6 @@
-import { ApiError, apiRequest } from "./api-client";
+import { adminErrorText } from "@/i18n/errors";
+import type { Messages } from "@/i18n/messages";
+import { ApiError } from "./api-client";
 
 export type Stock = {
   productId: string;
@@ -73,7 +75,7 @@ function stockResponse(value: Stock): Stock {
     value.onHandQuantity - value.reservedQuantity !== value.availableQuantity
   ) {
     throw new ApiError(
-      "Dữ liệu tồn kho không hợp lệ. Vui lòng tải lại.",
+      "Inventory data is not valid",
       "INVALID_RESPONSE",
       502,
     );
@@ -81,8 +83,10 @@ function stockResponse(value: Stock): Stock {
   return value;
 }
 
-export function createInventoryApi(accessToken: string): InventoryApi {
-  const headers = { Authorization: `Bearer ${accessToken}` };
+/** The site's signed-in request (bearer token, one refresh on 401), as `useAuth().authorizedRequest`. */
+export type AuthorizedRequest = <T>(path: string, init?: Omit<RequestInit, "signal"> & { signal?: AbortSignal }) => Promise<T>;
+
+export function createInventoryApi(send: AuthorizedRequest): InventoryApi {
   const root = "/admin/inventory";
   async function write(
     path: string,
@@ -90,10 +94,9 @@ export function createInventoryApi(accessToken: string): InventoryApi {
     key: string,
   ) {
     return stockResponse(
-      await apiRequest<Stock>(root + path, {
+      await send<Stock>(root + path, {
         method: "POST",
         headers: {
-          ...headers,
           "Content-Type": "application/json",
           "Idempotency-Key": key,
         },
@@ -109,17 +112,14 @@ export function createInventoryApi(accessToken: string): InventoryApi {
       });
       if (query.lowStock !== undefined)
         params.set("lowStock", String(query.lowStock));
-      const result = await apiRequest<Page<Stock>>(`${root}?${params}`, {
-        headers,
-        signal,
-      });
+      const result = await send<Page<Stock>>(`${root}?${params}`, { signal });
       return { ...result, items: result.items.map(stockResponse) };
     },
     movements(productId, page, signal) {
       if (!UUID_PATTERN.test(productId)) throw new Error("Invalid product ID");
-      return apiRequest<Page<Movement>>(
+      return send<Page<Movement>>(
         `${root}/${productId}/movements?page=${page}&pageSize=10`,
-        { headers, signal },
+        { signal },
       );
     },
     initialize: (body, key) => write("/items", body, key),
@@ -127,64 +127,20 @@ export function createInventoryApi(accessToken: string): InventoryApi {
   };
 }
 
-export type AdminAccount = {
-  id: string;
-  name?: string;
-  email?: string;
-  role: string;
-  status: string;
-};
-export async function loginInventory(email: string, password: string) {
-  const result = await apiRequest<{ accessToken: string }>("/auth/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
-  });
-  if (typeof result.accessToken !== "string" || !result.accessToken) {
-    throw new ApiError(
-      "Không nhận được phiên đăng nhập hợp lệ.",
-      "INVALID_RESPONSE",
-      502,
-    );
-  }
-  const user = await apiRequest<AdminAccount>("/users/me", {
-    headers: { Authorization: `Bearer ${result.accessToken}` },
-  });
-  if (user.role !== "ADMIN" || user.status !== "ACTIVE") {
-    throw new ApiError(
-      "Tài khoản này không có quyền quản trị kho.",
-      "FORBIDDEN",
-      403,
-    );
-  }
-  // Access tokens live only in React memory; never in localStorage or URLs.
-  return { accessToken: result.accessToken, user };
-}
+type InventoryCode = Exclude<keyof Messages["inventory"]["errors"], "generic" | "loginUnavailable" | "requestId">;
+const INVENTORY_CODES: readonly InventoryCode[] = [
+  "STOCK_VERSION_CONFLICT", "STOCK_CONFIGURATION_CONFLICT", "INSUFFICIENT_STOCK", "STOCK_LIMIT_EXCEEDED",
+  "IDEMPOTENCY_CONFLICT", "NOT_FOUND", "AUTH_INVALID", "SESSION_EXPIRED", "FORBIDDEN", "DEPENDENCY_UNAVAILABLE",
+  "INVALID_PRODUCT_ID",
+];
+const isInventoryCode = (code: string): code is InventoryCode => (INVENTORY_CODES as readonly string[]).includes(code);
 
-export function inventoryError(error: unknown): string {
-  if (!(error instanceof ApiError))
-    return "Không thực hiện được thao tác. Vui lòng thử lại.";
-  const messages: Record<string, string> = {
-    STOCK_VERSION_CONFLICT:
-      "Tồn kho đã thay đổi. Đóng cửa sổ, tải lại tồn và xác nhận điều chỉnh mới.",
-    STOCK_CONFIGURATION_CONFLICT:
-      "Sản phẩm đã có trong kho với ngưỡng cảnh báo khác.",
-    INSUFFICIENT_STOCK:
-      "Không thể giảm tồn xuống thấp hơn lượng hàng đang được giữ.",
-    STOCK_LIMIT_EXCEEDED: "Số lượng vượt giới hạn cho phép.",
-    IDEMPOTENCY_CONFLICT:
-      "Nội dung yêu cầu đã thay đổi. Vui lòng đóng và thực hiện thao tác mới.",
-    NOT_FOUND:
-      "Không tìm thấy sản phẩm. Kiểm tra lại mã sản phẩm trong danh mục.",
-    AUTH_INVALID:
-      "Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.",
-    SESSION_EXPIRED: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
-    FORBIDDEN: "Bạn không có quyền quản trị kho.",
-    DEPENDENCY_UNAVAILABLE: "Dịch vụ chưa sẵn sàng. Vui lòng thử lại sau.",
-  };
-  if (error.status === 404 && error.code === "HTTP_ERROR")
-    return "Chức năng đăng nhập chưa sẵn sàng. Vui lòng thử lại khi dịch vụ được kết nối.";
-  return messages[error.code] ?? error.message;
+export function inventoryError(error: unknown, m: Messages): string {
+  const t = m.inventory.errors;
+  if (!(error instanceof ApiError)) return t.generic;
+  if (error.status === 404 && error.code === "HTTP_ERROR") return t.loginUnavailable;
+  if (isInventoryCode(error.code)) return t[error.code];
+  return adminErrorText(error, t.generic, m);
 }
 
 export function unknownOutcome(error: unknown): boolean {

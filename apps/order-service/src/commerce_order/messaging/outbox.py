@@ -6,9 +6,21 @@ from typing import Protocol
 import structlog
 
 from commerce_backend_common.messaging import BrokerError, MessageEnvelope
+from commerce_backend_common.order_events import (
+    ORDER_STATUS_CHANGED,
+    ORDER_STATUS_CHANGED_ROUTE,
+    OrderStatusChanged,
+)
+from commerce_backend_common.schemas import ApiModel
 from commerce_order.messaging.schemas import COMMANDS, MessageInvalid
 from commerce_order.repositories.messaging import OutboxRepository
 from commerce_order.settings import Settings
+
+# Everything Order may publish: message type -> (exchange, routing key, payload model).
+OUTBOUND: dict[str, tuple[str, str, type[ApiModel]]] = {
+    **{name: ("commerce.commands", route, model) for name, (route, model) in COMMANDS.items()},
+    ORDER_STATUS_CHANGED: ("commerce.events", ORDER_STATUS_CHANGED_ROUTE, OrderStatusChanged),
+}
 
 
 class Publisher(Protocol):
@@ -33,15 +45,11 @@ class OutboxPublisher:
                 continue
             permanent = False
             try:
-                definition = COMMANDS.get(claim.message.message_type)
-                if (
-                    claim.exchange != "commerce.commands"
-                    or definition is None
-                    or definition[0] != claim.routing_key
-                ):
+                definition = OUTBOUND.get(claim.message.message_type)
+                if definition is None or definition[:2] != (claim.exchange, claim.routing_key):
                     raise MessageInvalid("OUTBOX_ROUTE_INVALID")
-                payload = definition[1].model_validate(claim.message.payload)
-                if str(payload.order_id) != claim.message.payload.get("orderId"):
+                payload = definition[2].model_validate(claim.message.payload)
+                if str(getattr(payload, "order_id", None)) != claim.message.payload.get("orderId"):
                     raise MessageInvalid("OUTBOX_ORDER_INVALID")
             except ValueError:
                 permanent = True

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { ApiError } from "../src/lib/api-client";
+import { ApiError, apiRequest } from "../src/lib/api-client";
 import {
   createInventoryApi,
   InventoryAttempt,
-  loginInventory,
   unknownOutcome,
+  type AuthorizedRequest,
 } from "../src/lib/inventory";
 import {
   createPreviewInventory,
@@ -13,6 +13,10 @@ import {
 } from "../src/lib/inventory-preview";
 
 const originalFetch = globalThis.fetch;
+/** Stands in for the site session: adds the bearer token like `authorizedRequest` does. */
+function bearer(token: string): AuthorizedRequest {
+  return (path, init = {}) => apiRequest(path, { ...init, headers: { ...(init.headers as Record<string, string>), Authorization: `Bearer ${token}` } });
+}
 afterEach(() => {
   globalThis.fetch = originalFetch;
 });
@@ -47,7 +51,7 @@ test("inventory writes preserve bearer, body, version and idempotency key on ret
       version: 4,
     });
   };
-  const api = createInventoryApi("admin-session");
+  const api = createInventoryApi(bearer("admin-session"));
   await assert.rejects(api.adjust(body, attempt.key), (error: unknown) =>
     unknownOutcome(error),
   );
@@ -61,7 +65,7 @@ test("inventory filters and movement pagination stay on the public gateway", asy
     urls.push(String(input));
     return Response.json({ items: [], page: 2, pageSize: 10, total: 0 });
   };
-  const api = createInventoryApi("session");
+  const api = createInventoryApi(bearer("session"));
   await api.list({ page: 2, pageSize: 10, lowStock: false });
   await api.movements(previewProducts[0].productId, 2);
   assert.deepEqual(urls, [
@@ -149,20 +153,7 @@ test("preview initialization does not reset an existing stock and supports low-s
   assert.ok(!low.items.some((s) => s.productId === productId));
 });
 
-test("live mode refuses a customer account and keeps tokens out of URLs", async () => {
-  globalThis.fetch = async (input) => {
-    if (String(input).endsWith("/auth/login"))
-      return Response.json({ accessToken: "test-token" });
-    assert.equal(input, "/api/v1/users/me");
-    return Response.json({
-      id: "customer",
-      role: "CUSTOMER",
-      status: "ACTIVE",
-    });
-  };
-  await assert.rejects(loginInventory("customer@example.test", "test-only"), {
-    code: "FORBIDDEN",
-  });
+test("a version conflict is a known outcome, not an unknown one", () => {
   assert.equal(
     unknownOutcome(new ApiError("version", "STOCK_VERSION_CONFLICT", 409)),
     false,

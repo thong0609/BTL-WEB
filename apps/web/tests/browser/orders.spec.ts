@@ -94,6 +94,8 @@ test("checkout renders quote; timeout and reload retry original body/key without
   await page.getByRole("button", { name: "Gửi lại yêu cầu đặt hàng" }).click();
   await expect(page).toHaveURL(`/orders/${accepted.orderId}`);
   expect(attempts).toHaveLength(2); expect(attempts[0].key).toBeTruthy(); expect(attempts[1]).toEqual(attempts[0]);
+  // The page is in Vietnamese, so the order emails will be too.
+  expect((attempts[0].body as { locale?: string }).locale).toBe("vi");
   const storage = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
   expect(storage).not.toContain("only-ui-test"); expect(storage).not.toContain(input.recipient.address);
 });
@@ -287,4 +289,31 @@ test("product page offers no add-to-cart for out-of-stock or inactive products",
   await productPage(page, { status: "DISCONTINUED" });
   await expect(page.getByText("Sản phẩm này hiện không mở bán.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Mua ngay" })).toHaveCount(0);
+});
+
+test("a payOS order goes to the QR page, which updates once the transfer arrives", async ({ page }) => {
+  const paymentId = "10000000-0000-4000-8000-000000000201";
+  const posts: { paymentMethod: string }[] = [];
+  let paid = false;
+  const waiting = detail({ status: "PROCESSING", paymentStatus: "PENDING", paymentMethod: "PAYOS", allowedActions: [], workflow: { phase: "CHECKOUT", state: "WAITING", requiresAttention: false } });
+  await harness(page, false, async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/v1/orders") { posts.push(route.request().postDataJSON()); await ok(route, accepted, 202); return true; }
+    if (path === `/api/v1/orders/${accepted.orderId}`) { await ok(route, paid ? detail({ paymentMethod: "PAYOS", paymentStatus: "SUCCEEDED", allowedActions: [] }) : waiting); return true; }
+    if (path === `/api/v1/payments/${paymentId}`) {
+      await ok(route, { id: paymentId, orderId: accepted.orderId, method: "PAYOS", amount: "430000", currency: "VND", status: "PENDING", version: 1, refund: null, payos: { checkoutUrl: "https://pay.payos.vn/web/test", orderCode: 1000000001, qrCode: "00020101021238570010A000000727", expiresAt: "2030-01-01T00:15:00Z" } });
+      return true;
+    }
+    return false;
+  });
+  await checkout(page);
+  await page.getByLabel("Thanh toán").selectOption("PAYOS");
+  await page.getByRole("button", { name: /Đặt hàng ·/ }).click();
+  await expect(page).toHaveURL(`/orders/${accepted.orderId}/pay`, { timeout: 20_000 });
+  expect(posts[0].paymentMethod).toBe("PAYOS");
+  await expect(page.getByRole("img", { name: "Mã QR chuyển khoản" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Mở trang thanh toán payOS" })).toHaveAttribute("href", "https://pay.payos.vn/web/test");
+  paid = true;
+  await expect(page.getByText("Đã nhận được tiền. Đơn đang chờ cửa hàng xác nhận.")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("link", { name: "Mở trang thanh toán payOS" })).toHaveCount(0);
 });

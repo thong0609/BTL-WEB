@@ -10,7 +10,7 @@ export function foldVietnamese(value: string): string {
 
 function foldChar(char: string): string {
   const lower = char.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  return lower === "đ" ? "d" : lower;
+  return lower === "đ" ? "d" : lower; // i18n-ignore: accent folding
 }
 
 /**

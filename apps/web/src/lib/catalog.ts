@@ -4,6 +4,8 @@
  */
 
 import { apiRequest } from "./api-client";
+import { DEFAULT_LOCALE, type Locale } from "@/i18n/config";
+import { formatMoney } from "@/i18n/format";
 
 export interface Category {
   id: string;
@@ -115,7 +117,7 @@ export function generateSlug(input: string): string {
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[đĐ]/g, "d")
+    .replace(/[đĐ]/g, "d") // i18n-ignore: slug transliteration
     .replace(/[^a-z0-9\s-]/g, "")
     .trim()
     .replace(/\s+/g, "-")
@@ -130,10 +132,9 @@ export function isValidPriceString(price: string): boolean {
   return DIGITS_PATTERN.test(price.trim());
 }
 
-export function formatVND(amount: string | number): string {
-  const num = typeof amount === "string" ? Number.parseInt(amount, 10) : amount;
-  if (!Number.isFinite(num)) return "0 ₫";
-  return new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(num);
+/** VND for the given language; Vietnamese where a component has not passed one yet. */
+export function formatVND(amount: string | number, locale: Locale = DEFAULT_LOCALE): string {
+  return formatMoney(amount, locale);
 }
 
 function buildQueryString(params: Record<string, string | number | undefined>): string {

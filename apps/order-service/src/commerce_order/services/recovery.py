@@ -286,11 +286,13 @@ class RecoveryJob:
                 flow.stock_step == StockStep.RESERVED
                 and flow.payment_step == PaymentStep.INIT_PENDING
             ):
-                required[
-                    "InitializeCodPayment"
-                    if order.payment_method == PaymentMethod.COD
-                    else "ProcessPayment"
-                ] = flow.payment_operation_id
+                if order.payment_method == PaymentMethod.COD:
+                    retry_kind = "InitializeCodPayment"
+                elif order.payment_method == PaymentMethod.PAYOS:
+                    retry_kind = "InitializePayOsPayment"
+                else:
+                    retry_kind = "ProcessPayment"
+                required[retry_kind] = flow.payment_operation_id
         elif flow.phase == WorkflowPhase.CANCELLATION:
             if flow.stock_step == StockStep.RELEASE_PENDING:
                 required["ReleaseStock"] = flow.release_operation_id

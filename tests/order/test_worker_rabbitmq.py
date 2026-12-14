@@ -131,7 +131,11 @@ def test_live_subscription_commits_before_ack_and_duplicate_has_no_second_effect
                             == 1
                         )
                         assert (
-                            await session.scalar(select(func.count()).select_from(OutboxMessage))
+                            await session.scalar(
+                                select(func.count())
+                                .select_from(OutboxMessage)
+                                .where(OutboxMessage.exchange_name == "commerce.commands")
+                            )
                             == 2
                         )
                     ack_count += 1
@@ -177,7 +181,14 @@ def test_commit_then_channel_crash_redelivers_and_inbox_replays(
             await consumer.handle(replay)
             async with order_runtime_store["sessions"]() as session:
                 assert await session.scalar(select(func.count()).select_from(ProcessedMessage)) == 1
-                assert await session.scalar(select(func.count()).select_from(OutboxMessage)) == 2
+                assert (
+                    await session.scalar(
+                        select(func.count())
+                        .select_from(OutboxMessage)
+                        .where(OutboxMessage.exchange_name == "commerce.commands")
+                    )
+                    == 2
+                )
 
     asyncio.run(exercise())
 
@@ -210,7 +221,14 @@ def test_db_fault_rolls_back_then_durable_retry_succeeds(
             await consumer.handle(message)
             async with order_runtime_store["sessions"]() as session:
                 assert await session.scalar(select(func.count()).select_from(ProcessedMessage)) == 0
-                assert await session.scalar(select(func.count()).select_from(OutboxMessage)) == 1
+                assert (
+                    await session.scalar(
+                        select(func.count())
+                        .select_from(OutboxMessage)
+                        .where(OutboxMessage.exchange_name == "commerce.commands")
+                    )
+                    == 1
+                )
             retry = await get_eventually(consumer.queue)
             assert retry.body == original and retry.message_id == message.message_id
             assert (
@@ -221,7 +239,14 @@ def test_db_fault_rolls_back_then_durable_retry_succeeds(
             await consumer.handle(retry)
             async with order_runtime_store["sessions"]() as session:
                 assert await session.scalar(select(func.count()).select_from(ProcessedMessage)) == 1
-                assert await session.scalar(select(func.count()).select_from(OutboxMessage)) == 2
+                assert (
+                    await session.scalar(
+                        select(func.count())
+                        .select_from(OutboxMessage)
+                        .where(OutboxMessage.exchange_name == "commerce.commands")
+                    )
+                    == 2
+                )
 
     asyncio.run(exercise())
 
@@ -258,7 +283,14 @@ def test_exhausted_db_failures_go_to_dead_queue_without_inbox(
             assert await consumer.queue.get(no_ack=False, fail=False) is None
             async with order_runtime_store["sessions"]() as session:
                 assert await session.scalar(select(func.count()).select_from(ProcessedMessage)) == 0
-                assert await session.scalar(select(func.count()).select_from(OutboxMessage)) == 1
+                assert (
+                    await session.scalar(
+                        select(func.count())
+                        .select_from(OutboxMessage)
+                        .where(OutboxMessage.exchange_name == "commerce.commands")
+                    )
+                    == 1
+                )
 
     asyncio.run(exercise())
 

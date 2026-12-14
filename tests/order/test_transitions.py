@@ -111,6 +111,19 @@ def test_admin_can_record_a_shipping_exception_while_collection_is_pending():
         ensure_action_allowed(order, ADMIN, OrderAction.COMPLETE)
 
 
+@pytest.mark.parametrize("status", [OrderStatus.AWAITING_CONFIRMATION, OrderStatus.PREPARING])
+def test_paid_payos_order_cannot_be_cancelled_because_payos_has_no_refund(status):
+    order = replace(
+        BASE,
+        status=status,
+        payment_method=PaymentMethod.PAYOS,
+        payment_status=PaymentStatus.SUCCEEDED,
+    )
+    assert OrderAction.CANCEL not in allowed_actions(order, ADMIN)
+    with pytest.raises(OrderRuleViolation):
+        ensure_action_allowed(order, ADMIN, OrderAction.CANCEL)
+
+
 @pytest.mark.parametrize("payment", [None, PaymentStatus.PENDING, PaymentStatus.REFUND_PENDING])
 def test_unresolved_money_cannot_be_cancelled_or_dispatched(payment):
     order = replace(BASE, status=OrderStatus.PREPARING, payment_status=payment)
@@ -122,6 +135,7 @@ def test_unresolved_money_cannot_be_cancelled_or_dispatched(payment):
     [
         (PaymentMethod.COD, PaymentStatus.AWAITING_COLLECTION),
         (PaymentMethod.SIMULATED, PaymentStatus.SUCCEEDED),
+        (PaymentMethod.PAYOS, PaymentStatus.SUCCEEDED),
     ],
 )
 def test_checkout_waits_for_both_stock_and_the_correct_payment_result(method, payment):
@@ -150,6 +164,8 @@ def test_checkout_waits_for_both_stock_and_the_correct_payment_result(method, pa
     [
         (PaymentMethod.COD, PaymentStatus.SUCCEEDED),
         (PaymentMethod.SIMULATED, PaymentStatus.AWAITING_COLLECTION),
+        (PaymentMethod.PAYOS, PaymentStatus.PENDING),
+        (PaymentMethod.PAYOS, PaymentStatus.AWAITING_COLLECTION),
     ],
 )
 def test_checkout_cannot_confuse_cod_and_simulated_payment_results(method, payment):

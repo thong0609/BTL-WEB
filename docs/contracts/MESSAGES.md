@@ -27,9 +27,10 @@ Tất cả ID UUID; occurredAt UTC; version là phiên bản schema, khác payme
 | Exchange durable | Loại | Routing key | Queue durable | Consumer |
 | --- | --- | --- | --- | --- |
 | commerce.commands | direct | inventory.reserve/release/commit | inventory.commands | Inventory |
-| commerce.commands | direct | payment.initialize-cod/process/collect-cod/cancel-cod/refund | payment.commands | Payment |
+| commerce.commands | direct | payment.initialize-cod/initialize-payos/process/collect-cod/cancel-cod/refund | payment.commands | Payment |
 | commerce.events | topic | inventory.stock-reserved/stock-reservation-failed/stock-released/stock-release-failed/stock-committed/stock-commit-failed | order.events | Order |
 | commerce.events | topic | payment.initialized/succeeded/failed/cod-collected/cod-cancelled/refunded/refund-failed/command-rejected | order.events | Order |
+| commerce.events | topic | order.status-changed | notification.events | Notification |
 
 Mỗi key trong ô có binding riêng; ký hiệu `/` rút gọn các lựa chọn, không phải một routing key chứa tất cả. Bổ sung exchange dead-letter và retry queues theo cấu hình triển khai. Consumer nhận các event riêng vào cùng order.events vẫn phải dispatch handler theo type.
 
@@ -43,6 +44,7 @@ Mọi command có orderId và operationId. Các số tiền là chuỗi nguyên 
 | ReleaseStock | Order → Inventory | reservationId, reason | RESERVED; RELEASED trả kết quả đã hoàn tất; COMMITTED từ chối |
 | CommitStock | Order → Inventory | reservationId | RESERVED; COMMITTED trả kết quả cũ; RELEASED từ chối |
 | InitializeCodPayment | Order → Payment | customerId, amount, currency | Một payment/order, chờ thu |
+| InitializePayOsPayment | Order → Payment | customerId, amount, currency | Một payment/order, link QR payOS PENDING |
 | ProcessPayment | Order → Payment | customerId, amount, currency | Kịch bản do Payment đọc config demo, không nằm trong command khách |
 | RecordCodCollection | Order → Payment | paymentId, collectedBy | COD AWAITING_COLLECTION; actor ADMIN đã được Order kiểm tra |
 | CancelCodPayment | Order → Payment | paymentId, reason | COD chưa thu |
@@ -62,9 +64,9 @@ Mọi event có orderId và operationId của command tương ứng. Event về 
 | StockReleaseFailed | reservationId, code | Trạng thái không hợp lệ, cần đối chiếu |
 | StockCommitted | reservationId | Đã xuất hàng đúng một lần |
 | StockCommitFailed | reservationId, code | Không xuất được, Order chưa chuyển SHIPPING |
-| PaymentInitialized | method=COD, amount, currency | Đã tạo nghĩa vụ AWAITING_COLLECTION |
-| PaymentSucceeded | method=SIMULATED, amount, currency | SUCCEEDED |
-| PaymentFailed | amount, currency, code | FAILED xác định; không dùng cho timeout |
+| PaymentInitialized | method=COD hoặc PAYOS, amount, currency | COD: AWAITING_COLLECTION; PAYOS: PENDING, chờ webhook |
+| PaymentSucceeded | method=SIMULATED hoặc PAYOS, amount, currency | SUCCEEDED. PAYOS: phát khi webhook payOS hợp lệ đến, với correlationId và causationId của lệnh `InitializePayOsPayment` |
+| PaymentFailed | amount, currency, code | FAILED xác định; không dùng cho timeout kỹ thuật. PAYOS: `PAYOS_LINK_FAILED` (payOS từ chối tạo link) hoặc `PAYOS_LINK_EXPIRED` (khách không chuyển khoản kịp) |
 | CodCollected | amount, currency, collectedBy | SUCCEEDED, thu COD được ghi nhận |
 | CodPaymentCancelled | amount, currency | CANCELLED, không còn nghĩa vụ thu |
 | PaymentRefunded | refundId, amount, currency | REFUNDED toàn bộ |
@@ -72,6 +74,29 @@ Mọi event có orderId và operationId của command tương ứng. Event về 
 | PaymentCommandRejected | rejectedType, code | Lệnh không hợp lệ; có paymentId/version/status nếu đã tồn tại |
 
 Đối với PaymentCommandRejected khi payment chưa tồn tại, paymentId/version/status có thể NULL và phải giữ orderId/operationId để tra cứu. Lỗi kỹ thuật tạm thời không được đổi thành PaymentFailed nghiệp vụ. Message sai schema/unknown version đi DLQ sau ghi thông tin cần thiết, không tạo event có dữ liệu bịa.
+
+## 4A. Event của Order
+
+Order là producer và sở hữu contract này ([order_events.py](../../packages/backend-common/src/commerce_backend_common/order_events.py)). Mỗi lần đơn đổi trạng thái, Order ghi một dòng `OrderStatusHistory` và một dòng outbox `OrderStatusChanged` **trong cùng transaction**: có trạng thái mới thì chắc chắn có event, rollback thì không có. Không có event cho thao tác không đổi trạng thái (ghi ngoại lệ, cập nhật payment). `causationId` là event Inventory/Payment gây ra chuyển trạng thái, NULL khi bắt đầu từ HTTP.
+
+| type | Field payload | Ý nghĩa |
+| --- | --- | --- |
+| OrderStatusChanged | orderId, orderNumber, customerId, customerEmail, fromStatus, toStatus, reason, totalAmount, currency, paymentMethod, locale | Đơn vừa chuyển từ `fromStatus` (NULL khi tạo đơn) sang `toStatus` |
+
+- `customerEmail`: email Identity trả về lúc khách đặt đơn, lưu ở `orders.customer_email`; NULL với đơn đặt trước khi có cột này. Chỉ có trong event vì Notification cần để gửi email; consumer không được ghi nó ra log.
+- `locale`: `vi` hoặc `en`, ngôn ngữ khách dùng khi đặt (`orders.customer_locale`). Thêm sau version 1 nên không bắt buộc: event thiếu field này là đơn cũ, coi là `vi`.
+- `reason`: mã từ chối hoặc lý do hủy, giống `reason` trong lịch sử trạng thái; có thể NULL.
+- `totalAmount` là chuỗi số nguyên VND như các command. Event không có version của đơn: subscriber chống trùng theo `(orderId, toStatus)` và đọc trạng thái hiện tại qua API khi cần.
+- Order publish với `mandatory=True`, nên queue `notification.events` được khai báo cùng topology của Order (`declare_topology(..., "order-service")`); event nằm chờ trong queue durable khi Notification chưa chạy.
+
+**Consumer: notification-service** (`apps/notification-service`, schema `commerce_notifications`).
+
+- Chỉ gửi email cho `toStatus` thuộc AWAITING_CONFIRMATION, PREPARING, SHIPPING, COMPLETED, CANCELLED, REJECTED; PROCESSING và CANCELLING là bước trung gian, bỏ qua. `customerEmail` NULL cũng bỏ qua. Message bị bỏ qua vẫn được ACK.
+- Email viết theo `locale` của event (tiếng Việt hoặc tiếng Anh, kể cả cách viết số tiền).
+- Nhận event thì render email và ghi một dòng `order_notifications` (PENDING) trong một transaction rồi mới ACK. Unique `(order_id, to_status)` làm event lặp (redelivery, hoặc outbox của Order publish lại với messageId mới) không tạo email thứ hai.
+- Sai type, sai schema hoặc envelope lỗi: `reject(requeue=False)` vào `notification.events.dead`. Lỗi tạm thời (DB) thì requeue sau 1 giây.
+- Vòng gửi riêng lấy từng dòng đến hạn bằng `FOR UPDATE SKIP LOCKED`, gửi SMTP, đánh dấu SENT. Lỗi SMTP thì lùi 30 giây, nhân đôi mỗi lần, tối đa 1 giờ; quá `NOTIFICATION_MAX_ATTEMPTS` lần thì FAILED. Chỉ lưu tên lớp exception, không lưu phản hồi SMTP (có thể chứa địa chỉ email).
+- Đảm bảo at-least-once: nếu worker chết sau khi SMTP nhận thư nhưng trước khi ghi SENT, thư được gửi lại với cùng Message-ID.
 
 ## 5. Thứ tự, trùng và độ bền
 

@@ -1429,6 +1429,14 @@
           "required": false
           "schema":
             "type": "string"
+        -
+          "name": "attention"
+          "in": "query"
+          "required": false
+          "description": "true lists only orders that need an admin's attention."
+          "schema":
+            "type": "boolean"
+            "default": false
       "responses":
         "200":
           "description": "Success"
@@ -1446,6 +1454,29 @@
           "$ref": "#/components/responses/NotFound"
         "409":
           "$ref": "#/components/responses/Conflict"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
+  "/admin/orders/summary":
+    "get":
+      "operationId": "get_admin_orders_summary"
+      "tags":
+        - "Admin"
+      "summary": "Order counts by status for the admin overview"
+      "security":
+        -
+          "bearerAuth": []
+      "x-required-role": "ADMIN"
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/OrderStatusCounts"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
         "503":
           "$ref": "#/components/responses/Unavailable"
   "/admin/orders/{id}":
@@ -2431,9 +2462,17 @@
           "enum":
             - "COD"
             - "SIMULATED"
+            - "PAYOS"
         "note":
           "type": "string"
           "maxLength": 1000
+        "locale":
+          "type": "string"
+          "description": "Language of the order emails; the web sends the language the page is in."
+          "enum":
+            - "vi"
+            - "en"
+          "default": "vi"
       "required":
         - "items"
         - "expectedShippingFeeAmount"
@@ -2542,6 +2581,7 @@
           "enum":
             - "COD"
             - "SIMULATED"
+            - "PAYOS"
         "items":
           "type": "array"
           "items":
@@ -2691,6 +2731,7 @@
           "enum":
             - "COD"
             - "SIMULATED"
+            - "PAYOS"
         "amount":
           "type": "string"
           "pattern": "^[0-9]+$"
@@ -2701,6 +2742,34 @@
             - "VND"
         "status":
           "$ref": "#/components/schemas/PaymentStatus"
+        "payos":
+          "description": "Bank transfer details while a PAYOS payment has a payOS link; null otherwise"
+          "anyOf":
+            -
+              "type": "object"
+              "properties":
+                "checkoutUrl":
+                  "type": "string"
+                  "format": "uri"
+                "orderCode":
+                  "type": "integer"
+                  "minimum": 1
+                "qrCode":
+                  "description": "VietQR (EMV) text to draw as a QR code; null in stub mode"
+                  "type":
+                    - "string"
+                    - "null"
+                "expiresAt":
+                  "type": "string"
+                  "format": "date-time"
+              "required":
+                - "checkoutUrl"
+                - "orderCode"
+                - "qrCode"
+                - "expiresAt"
+              "additionalProperties": false
+            -
+              "type": "null"
         "version":
           "type": "integer"
           "minimum": 0
@@ -2956,6 +3025,58 @@
         - "items"
         - "page"
         - "pageSize"
+        - "total"
+      "additionalProperties": false
+    "OrderStatusCounts":
+      "type": "object"
+      "description": "How many orders are in each status, and how many need an admin's attention."
+      "properties":
+        "byStatus":
+          "type": "object"
+          "properties":
+            "PROCESSING":
+              "type": "integer"
+              "minimum": 0
+            "AWAITING_CONFIRMATION":
+              "type": "integer"
+              "minimum": 0
+            "PREPARING":
+              "type": "integer"
+              "minimum": 0
+            "SHIPPING":
+              "type": "integer"
+              "minimum": 0
+            "COMPLETED":
+              "type": "integer"
+              "minimum": 0
+            "CANCELLING":
+              "type": "integer"
+              "minimum": 0
+            "CANCELLED":
+              "type": "integer"
+              "minimum": 0
+            "REJECTED":
+              "type": "integer"
+              "minimum": 0
+          "required":
+            - "PROCESSING"
+            - "AWAITING_CONFIRMATION"
+            - "PREPARING"
+            - "SHIPPING"
+            - "COMPLETED"
+            - "CANCELLING"
+            - "CANCELLED"
+            - "REJECTED"
+          "additionalProperties": false
+        "requiresAttention":
+          "type": "integer"
+          "minimum": 0
+        "total":
+          "type": "integer"
+          "minimum": 0
+      "required":
+        - "byStatus"
+        - "requiresAttention"
         - "total"
       "additionalProperties": false
     "StockPage":

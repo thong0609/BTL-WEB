@@ -1,21 +1,24 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ApiError } from "../src/lib/api-client";
+import { MESSAGES } from "../src/i18n/messages";
+
+const vi = MESSAGES.vi;
 import { createPayload, parseAccepted, parseOrder, parseQuote, userError } from "../src/lib/orders";
 import { demoCart, OrderDemo } from "../tools/order-demo-model";
 
 const url = (path: string) => new URL("http://localhost:3100/api/v1" + path);
 test("missing Identity route reports authentication unavailable instead of missing order", () => {
   const error = new ApiError("Not found", "NOT_FOUND", 404);
-  assert.match(userError(error, "auth"), /Đăng nhập chưa sẵn sàng/);
-  assert.doesNotMatch(userError(error, "auth"), /Không tìm thấy đơn hàng/);
-  assert.match(userError(error), /Không tìm thấy đơn hàng/);
+  assert.match(userError(error, vi, "auth"), /Đăng nhập chưa sẵn sàng/);
+  assert.doesNotMatch(userError(error, vi, "auth"), /Không tìm thấy đơn hàng/);
+  assert.match(userError(error, vi), /Không tìm thấy đơn hàng/);
 });
 test("demo replay uses one sample order and customer cannot access admin actions", () => {
   const demo = new OrderDemo(0);
   assert.equal(demo.handle("GET", url("/admin/orders"), "CUSTOMER", {}).status, 403);
   const quote = parseQuote(demo.handle("POST", url("/orders/quote"), "CUSTOMER", { items: demoCart }).body);
-  const body = createPayload(quote, { name: "Demo", phone: "0900000001", address: "Địa chỉ mẫu trong demo" }, "COD", "");
+  const body = createPayload(quote, { name: "Demo", phone: "0900000001", address: "Địa chỉ mẫu trong demo" }, "COD", "", "vi");
   const first = demo.handle("POST", url("/orders"), "CUSTOMER", body, "one");
   assert.equal(first.status, 202);
   const accepted = parseAccepted(first.body);

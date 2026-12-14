@@ -132,7 +132,7 @@ export function createSessionManager(options: SessionOptions = {}) {
 
   async function authorizedRequest<T>(path: string, init: RequestOptions = {}): Promise<T> {
     const used = await getAccessToken();
-    if (used === null) throw new ApiError("Cần đăng nhập để tiếp tục.", "AUTH_REQUIRED", 401);
+    if (used === null) throw new ApiError("Sign-in required", "AUTH_REQUIRED", 401);
     try {
       return await send<T>(path, init, used);
     } catch (error) {

@@ -16,6 +16,7 @@ members = [
   "apps/inventory-service",
   "apps/order-service",
   "apps/payment-service",
+  "apps/notification-service",
   "packages/backend-common",
 ]
 

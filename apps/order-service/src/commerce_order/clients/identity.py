@@ -9,7 +9,7 @@ from typing import Literal
 from uuid import UUID
 
 import httpx
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from commerce_backend_common.errors import ServiceError
 from commerce_order.domain.enums import ActorRole
@@ -19,8 +19,9 @@ USERS_ME_PATH = "/api/v1/users/me"
 
 
 class _Principal(BaseModel):
-    # Identity also returns email and fullName; only these three are used here.
+    # Identity also returns fullName, which Order does not use.
     id: UUID
+    email: str | None = Field(default=None, max_length=320)
     role: Literal["ADMIN", "CUSTOMER"]
     status: Literal["ACTIVE", "DISABLED"]
 
@@ -55,4 +56,4 @@ class IdentityTokenVerifier:
             raise _unavailable() from exc
         if principal.status != "ACTIVE":
             raise ServiceError(403, "FORBIDDEN", "Permission denied")
-        return Actor(principal.id, ActorRole(principal.role))
+        return Actor(principal.id, ActorRole(principal.role), principal.email)

@@ -14,6 +14,7 @@ import {
 } from "@/lib/inventory";
 import { previewProducts } from "@/lib/inventory-preview";
 import { ErrorNotice, Icon, Modal, number } from "./ui";
+import { useLocale, useMessages } from "@/i18n/client";
 
 export function StockForm({
   stock,
@@ -32,6 +33,9 @@ export function StockForm({
   onSuccess: (stock: Stock) => void;
   onConflict: () => void;
 }) {
+  const m = useMessages();
+  const t = m.inventory.form;
+  const locale = useLocale();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
   const [uncertain, setUncertain] = useState(false);
@@ -71,11 +75,7 @@ export function StockForm({
       const productId = String(fields.get("productId")).trim();
       if (!UUID_PATTERN.test(productId)) {
         setError(
-          new ApiError(
-            "Mã sản phẩm phải là UUID hợp lệ.",
-            "VALIDATION_ERROR",
-            400,
-          ),
+          new ApiError("Product ID must be a UUID", "INVALID_PRODUCT_ID", 400),
         );
         return;
       }
@@ -106,11 +106,11 @@ export function StockForm({
 
   return (
     <Modal
-      title={stock ? "Điều chỉnh tồn kho" : "Khởi tạo mặt hàng"}
+      title={stock ? t.adjustTitle : t.initTitle}
       subtitle={
         stock
           ? title
-          : "Thêm sản phẩm từ danh mục vào kho, với tồn ban đầu bằng 0."
+          : t.initLead
       }
       onClose={onClose}
       locked={busy || uncertain}
@@ -121,40 +121,40 @@ export function StockForm({
             <>
               <div className="inv-stock-summary">
                 <div>
-                  <span>Tồn thực tế</span>
-                  <strong>{number(stock.onHandQuantity)}</strong>
+                  <span>{t.onHand}</span>
+                  <strong>{number(stock.onHandQuantity, locale)}</strong>
                 </div>
                 <div>
-                  <span>Đang giữ</span>
-                  <strong>{number(stock.reservedQuantity)}</strong>
+                  <span>{t.reserved}</span>
+                  <strong>{number(stock.reservedQuantity, locale)}</strong>
                 </div>
                 <div>
-                  <span>Có thể bán</span>
-                  <strong>{number(stock.availableQuantity)}</strong>
+                  <span>{t.available}</span>
+                  <strong>{number(stock.availableQuantity, locale)}</strong>
                 </div>
               </div>
               <div
                 className="inv-segment"
                 role="group"
-                aria-label="Loại điều chỉnh"
+                aria-label={t.kind}
               >
                 <button
                   type="button"
                   aria-pressed={direction === "receipt"}
                   onClick={() => setDirection("receipt")}
                 >
-                  <Icon name="plus" /> Nhập thêm hàng
+                  <Icon name="plus" /> {t.receive}
                 </button>
                 <button
                   type="button"
                   aria-pressed={direction === "reduce"}
                   onClick={() => setDirection("reduce")}
                 >
-                  <Icon name="edit" /> Giảm tồn kho
+                  <Icon name="edit" /> {t.reduce}
                 </button>
               </div>
               <label>
-                Số lượng (bắt buộc)
+                {t.quantity}
                 <input
                   type="number"
                   min="1"
@@ -163,21 +163,21 @@ export function StockForm({
                   required
                   value={quantity}
                   onChange={(e) => setQuantity(e.target.value)}
-                  placeholder="Nhập số lượng"
+                  placeholder={t.quantityPlaceholder}
                   autoFocus
                 />
               </label>
               <label>
-                Lý do điều chỉnh (bắt buộc)
+                {t.reason}
                 <textarea
                   name="reason"
                   required
                   maxLength={1000}
                   rows={3}
-                  placeholder="Ví dụ: Nhập hàng từ nhà cung cấp, kiểm kê thực tế…"
+                  placeholder={t.reasonPlaceholder}
                   onChange={(e) =>
                     e.target.setCustomValidity(
-                      e.target.value.trim() ? "" : "Vui lòng nhập lý do.",
+                      e.target.value.trim() ? "" : t.reasonRequired,
                     )
                   }
                 />
@@ -185,18 +185,16 @@ export function StockForm({
               <div
                 className={`inv-after ${belowReserved ? "inv-after-error" : ""}`}
               >
-                <span>Tồn thực tế sau điều chỉnh</span>
-                <strong>{number(next)}</strong>
+                <span>{t.after}</span>
+                <strong>{number(next, locale)}</strong>
               </div>
               {belowReserved ? (
                 <p className="inv-field-error" role="alert">
-                  Tồn thực tế phải từ {number(stock.reservedQuantity)} trở lên
-                  vì đã có hàng được giữ cho đơn.
+                  {t.belowReserved(number(stock.reservedQuantity, locale))}
                 </p>
               ) : (
                 <p className="inv-help">
-                  Lượng đang giữ được cập nhật theo đơn hàng, không chỉnh trực
-                  tiếp tại đây.
+                  {t.reservedNote}
                 </p>
               )}
             </>
@@ -204,10 +202,10 @@ export function StockForm({
             <>
               {preview ? (
                 <label>
-                  Sản phẩm (bắt buộc)
+                  {t.product}
                   <select name="productId" required defaultValue="">
                     <option value="" disabled>
-                      Chọn sản phẩm từ danh mục
+                      {t.chooseProduct}
                     </option>
                     {previewProducts.map((p) => (
                       <option key={p.productId} value={p.productId}>
@@ -218,21 +216,21 @@ export function StockForm({
                 </label>
               ) : (
                 <label>
-                  Mã sản phẩm (bắt buộc)
+                  {t.productId}
                   <input
                     name="productId"
                     required
                     pattern={UUID_PATTERN.source}
-                    placeholder="UUID của sản phẩm trong danh mục"
+                    placeholder={t.productIdPlaceholder}
                     autoFocus
                   />
                   <span className="inv-help">
-                    Sản phẩm cần tồn tại trong danh mục trước khi khởi tạo kho.
+                    {t.productIdHelp}
                   </span>
                 </label>
               )}
               <label>
-                Ngưỡng cảnh báo sắp hết
+                {t.threshold}
                 <input
                   type="number"
                   name="threshold"
@@ -243,14 +241,14 @@ export function StockForm({
                   required
                 />
                 <span className="inv-help">
-                  Cảnh báo khi lượng có thể bán bằng hoặc thấp hơn ngưỡng này.
+                  {t.thresholdHelp}
                 </span>
               </label>
               <div className="inv-info">
                 <Icon name="box" />
                 <p>
-                  Khởi tạo không tự nhập hàng. Sau khi thêm mặt hàng, chọn{" "}
-                  <strong>Điều chỉnh</strong> để ghi nhận lượng nhập.
+                  {t.initNoteBefore} <strong>{t.initNoteAdjust}</strong>{" "}
+                  {t.initNoteAfter}
                 </p>
               </div>
             </>
@@ -259,8 +257,7 @@ export function StockForm({
         {error !== undefined && <ErrorNotice error={error} />}
         {uncertain && (
           <p className="inv-help" role="status">
-            Chưa xác định yêu cầu đã được lưu hay chưa. Giữ nguyên nội dung và
-            bấm kiểm tra lại để tránh nhập hàng hai lần.
+            {t.uncertain}
           </p>
         )}
         <div className="inv-modal-actions">
@@ -270,7 +267,7 @@ export function StockForm({
             onClick={onClose}
             disabled={busy || uncertain}
           >
-            Hủy
+            {t.cancel}
           </button>
           {conflict ? (
             <button
@@ -278,7 +275,7 @@ export function StockForm({
               className="inv-button inv-button-primary"
               onClick={onConflict}
             >
-              Đóng và tải tồn mới
+              {t.closeReload}
             </button>
           ) : (
             <button
@@ -291,12 +288,12 @@ export function StockForm({
               }
             >
               {busy
-                ? "Đang lưu…"
+                ? t.saving
                 : uncertain
-                  ? "Kiểm tra lại yêu cầu"
+                  ? t.recheck
                   : stock
-                    ? "Xác nhận điều chỉnh"
-                    : "Khởi tạo mặt hàng"}
+                    ? t.confirm
+                    : t.initialize}
             </button>
           )}
         </div>

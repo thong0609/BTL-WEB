@@ -190,7 +190,8 @@ test("uploadProductImage and deleteProductImage handle multipart and 204", async
 test("formatVND, generateSlug, isValidSlug and isValidPriceString validate inputs", () => {
   assert.ok(formatVND("430000").includes("430.000"));
   assert.ok(formatVND(1000000).includes("1.000.000"));
-  assert.equal(formatVND("invalid"), "0 ₫");
+  assert.equal(formatVND("invalid").replace(/\s/g, " "), "0 ₫");
+  assert.equal(formatVND("430000", "en"), "₫430,000");
 
   assert.equal(generateSlug("Bàn phím cơ Đen 75%"), "ban-phim-co-den-75");
   assert.equal(isValidSlug("ban-phim-co-01"), true);

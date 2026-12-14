@@ -88,9 +88,11 @@ async def assert_counts(store, accepted):
     async with store["sessions"]() as session:
         for model in TABLES:
             expected = 0 if model in (OrderActionRequest, ProcessedMessage) else accepted
-            assert await session.scalar(select(func.count()).select_from(model)) == expected, (
-                model.__name__
-            )
+            query = select(func.count()).select_from(model)
+            if model is OutboxMessage:
+                # Commands only: each status change also writes an OrderStatusChanged event.
+                query = query.where(OutboxMessage.exchange_name == "commerce.commands")
+            assert await session.scalar(query) == expected, model.__name__
 
 
 @pytest.mark.parametrize("payment_method", ["COD", "SIMULATED"])
@@ -98,6 +100,10 @@ def test_quote_create_snapshot_outbox_and_replay_without_catalog(
     order_runtime_store, create_payload, quote_payload, payment_method
 ):
     create_payload["paymentMethod"] = payment_method
+    # One run orders in English; the other leaves locale out and gets Vietnamese.
+    locale = "en" if payment_method == "SIMULATED" else "vi"
+    if locale == "en":
+        create_payload["locale"] = "en"
 
     async def exercise():
         catalog = CatalogStub(quote_payload)
@@ -133,11 +139,18 @@ def test_quote_create_snapshot_outbox_and_replay_without_catalog(
                 workflow = await session.get(OrderWorkflow, order_id)
                 history = await session.scalar(select(OrderStatusHistory))
                 item = await session.scalar(select(OrderItem))
-                outbox = await session.scalar(select(OutboxMessage))
+                outbox = await session.scalar(
+                    select(OutboxMessage).where(OutboxMessage.exchange_name == "commerce.commands")
+                )
                 assert record.customer_id == CUSTOMER.user_id and record.total_amount == 430000
                 assert record.payment_method == payment_method
                 assert record.recipient_name == create_payload["recipient"]["name"]
                 assert record.customer_note == create_payload["note"] and record.payment_id is None
+                assert record.customer_locale == locale
+                status_event = await session.scalar(
+                    select(OutboxMessage).where(OutboxMessage.message_type == "OrderStatusChanged")
+                )
+                assert status_event.payload["locale"] == locale
                 assert (
                     item.product_name == catalog.product["name"]
                     and item.unit_price_amount == 200000

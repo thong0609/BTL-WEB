@@ -84,7 +84,7 @@ def test_gateway_fixed_order_route_forwards_only_allowed_headers_and_queries():
     request_id = str(uuid4())
     with TestClient(app) as client:
         response = client.get(
-            "/api/v1/admin/orders?page=1&q=ORD&url=http://evil.example",
+            "/api/v1/admin/orders?page=1&q=ORD&attention=true&url=http://evil.example",
             headers={
                 "Authorization": "Bearer original",
                 "X-User-Id": "forged",
@@ -100,6 +100,7 @@ def test_gateway_fixed_order_route_forwards_only_allowed_headers_and_queries():
     assert sent.url.path == "/api/v1/admin/orders" and dict(sent.url.params) == {
         "page": "1",
         "q": "ORD",
+        "attention": "true",
     }
     assert (
         sent.headers["authorization"] == "Bearer original"
@@ -112,6 +113,26 @@ def test_gateway_fixed_order_route_forwards_only_allowed_headers_and_queries():
         and "cookie" not in sent.headers
     )
     assert app.state.order_client.is_closed
+
+
+def test_gateway_forwards_the_admin_order_summary_without_queries():
+    seen = []
+
+    def upstream(request):
+        seen.append(request)
+        return httpx.Response(200, json={"byStatus": {}, "requiresAttention": 0, "total": 0})
+
+    app = gateway_app(
+        GatewaySettings(app_env="test"), order_transport=httpx.MockTransport(upstream)
+    )
+    with TestClient(app) as client:
+        response = client.get(
+            "/api/v1/admin/orders/summary?page=2&status=SHIPPING",
+            headers={"Authorization": "Bearer admin"},
+        )
+        assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
+    assert seen[0].url.path == "/api/v1/admin/orders/summary"
+    assert not seen[0].url.params
 
 
 @pytest.mark.parametrize(

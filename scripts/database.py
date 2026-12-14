@@ -104,7 +104,10 @@ async def bootstrap_database(target: str) -> None:
                 await bootstrap(connection, passwords, progress=progress)
     finally:
         await engine.dispose()
-    progress("Bootstrap complete: 5 schemas, owner/migrator/runtime roles; no business tables")
+    progress(
+        f"Bootstrap complete: {len(DATABASE_SPECS)} schemas, owner/migrator/runtime roles; "
+        "no business tables"
+    )
 
 
 async def inspect_database(settings: DatabaseSettings) -> None:

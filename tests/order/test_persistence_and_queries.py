@@ -51,6 +51,14 @@ async def accept(store, payload, quote_payload, actor=A, key="create-key"):
     )
 
 
+def commands_count(model):
+    """Rows of model; for the outbox only commands (status events are counted elsewhere)."""
+    query = select(func.count()).select_from(model)
+    if model is OutboxMessage:
+        query = query.where(OutboxMessage.exchange_name == "commerce.commands")
+    return query
+
+
 def test_creation_is_atomic_and_replay_does_not_call_catalog(
     order_runtime_store, create_payload, quote_payload
 ):
@@ -80,8 +88,10 @@ def test_creation_is_atomic_and_replay_does_not_call_catalog(
                 IdempotencyRequest,
                 OutboxMessage,
             ):
-                assert await session.scalar(select(func.count()).select_from(model)) == 1
-            message = await session.scalar(select(OutboxMessage))
+                assert await session.scalar(commands_count(model)) == 1
+            message = await session.scalar(
+                select(OutboxMessage).where(OutboxMessage.exchange_name == "commerce.commands")
+            )
             workflow = await session.get(OrderWorkflow, UUID(original.body["orderId"]))
             assert message.payload["operationId"] == str(workflow.reserve_operation_id)
             assert message.payload["items"][0]["quantity"] == 2
@@ -134,7 +144,7 @@ def test_concurrent_creations_rollback_the_unique_key_loser_completely(
                 IdempotencyRequest,
                 OutboxMessage,
             ):
-                assert await session.scalar(select(func.count()).select_from(model)) == 1
+                assert await session.scalar(commands_count(model)) == 1
 
     asyncio.run(exercise())
 
@@ -421,6 +431,25 @@ def test_real_order_reads_and_gateway_enforce_scope_pagination_and_safe_views(
                     headers={"Authorization": "Bearer admin"},
                 )
                 assert searched.json()["total"] == 1
+                admin = {"Authorization": "Bearer admin"}
+                summary = await client.get("/api/v1/admin/orders/summary", headers=admin)
+                assert summary.status_code == 200
+                assert summary.headers["cache-control"] == "no-store"
+                counts = summary.json()
+                assert counts["total"] == 3 and counts["requiresAttention"] == 0
+                assert counts["byStatus"]["REJECTED"] == 1
+                assert set(counts["byStatus"]) == {status.value for status in OrderStatus}
+                assert sum(counts["byStatus"].values()) == 3
+                assert (
+                    await client.get("/api/v1/admin/orders/summary", headers=headers)
+                ).status_code == 403
+                async with order_runtime_store["sessions"].begin() as session:
+                    flagged_row = await session.get(OrderRecord, UUID(b.body["orderId"]))
+                    flagged_row.requires_attention = True
+                flagged = (await client.get("/api/v1/admin/orders/summary", headers=admin)).json()
+                assert flagged["requiresAttention"] == 1
+                attention = await client.get("/api/v1/admin/orders?attention=true", headers=admin)
+                assert [item["id"] for item in attention.json()["items"]] == [b.body["orderId"]]
                 for query in ("page=0", "pageSize=101", "page=x", "status=UNKNOWN"):
                     invalid = await client.get("/api/v1/orders?" + query, headers=headers)
                     assert (

@@ -15,8 +15,15 @@ import {
   isValidSlug,
   patchAdminProduct,
 } from "@/lib/catalog";
+import { useMessages, useMessagesRef } from "@/i18n/client";
+import { adminErrorText } from "@/i18n/errors";
 
 export default function EditProductPage() {
+  const m = useMessages();
+  const latest = useMessagesRef();
+  const a = m.admin;
+  const f = a.productForm;
+  const ed = a.editProduct;
   const params = useParams();
   const router = useRouter();
   const id = params?.id as string;
@@ -71,12 +78,12 @@ export default function EditProductPage() {
       })
       .catch((err: unknown) => {
         if (!controller.signal.aborted) {
-          setError(err instanceof ApiError ? err.message : "Không thể tải thông tin sản phẩm.");
+          setError(adminErrorText(err, latest.current.admin.editProduct.loadFailed, latest.current));
           setLoading(false);
         }
       });
     return () => controller.abort();
-  }, [id, reloadTick]);
+  }, [id, reloadTick, latest]);
 
   const handleReloadAfterConflict = () => {
     setLoading(true);
@@ -110,13 +117,13 @@ export default function EditProductPage() {
     const trimmedSlug = slug.trim();
     const trimmedPrice = priceAmount.trim();
 
-    if (!trimmedName) return setError("Tên sản phẩm không được để trống.");
+    if (!trimmedName) return setError(f.nameRequired);
     if (!isValidSlug(trimmedSlug)) {
-      return setError("Slug không hợp lệ (chỉ gồm chữ thường a-z, số 0-9 và dấu gạch ngang -).");
+      return setError(a.common.slugInvalid);
     }
-    if (!categoryId) return setError("Vui lòng chọn danh mục.");
+    if (!categoryId) return setError(f.categoryRequired);
     if (!isValidPriceString(trimmedPrice)) {
-      return setError("Giá sản phẩm phải là số nguyên VND không âm.");
+      return setError(f.priceInvalid);
     }
 
     const specificationsObj: Record<string, string> = {};
@@ -146,15 +153,12 @@ export default function EditProductPage() {
       if (err instanceof ApiError) {
         if (err.status === 409) {
           setConflictOccurred(true);
-          setError(
-            err.message ||
-              "Xung đột phiên bản (expectedVersion)! Sản phẩm đã được cập nhật bởi phiên khác. Không tự ghi đè dữ liệu mới hơn."
-          );
+          setError(adminErrorText(err, ed.conflict, m));
         } else {
-          setError(err.message);
+          setError(adminErrorText(err, ed.failed, m));
         }
       } else {
-        setError("Lỗi không xác định khi cập nhật sản phẩm.");
+        setError(ed.failed);
       }
     } finally {
       setSubmitting(false);
@@ -170,11 +174,11 @@ export default function EditProductPage() {
             href={`/admin/products/${id}`}
             className="text-xs font-semibold text-neutral-600 hover:text-black underline"
           >
-            ← Quay lại chi tiết sản phẩm
+            {ed.back}
           </Link>
-          <h1 className="text-2xl font-bold tracking-tight mt-2">Chỉnh sửa sản phẩm</h1>
+          <h1 className="text-2xl font-bold tracking-tight mt-2">{ed.title}</h1>
           <p className="text-sm text-neutral-600 mt-0.5">
-            Kiểm soát cập nhật đồng thời bằng expectedVersion:{" "}
+            {ed.version}{" "}
             <code className="font-mono bg-neutral-200 px-1.5 py-0.5 rounded text-xs font-bold">
               {currentVersion}
             </code>
@@ -186,14 +190,14 @@ export default function EditProductPage() {
             role="alert"
             className="p-4 mb-6 bg-white border-2 border-black text-black rounded text-sm space-y-2"
           >
-            <p className="font-semibold">Lỗi: {error}</p>
+            <p className="font-semibold">{a.common.error(error)}</p>
             {conflictOccurred && (
               <button
                 type="button"
                 onClick={handleReloadAfterConflict}
                 className="px-3 py-1.5 bg-black text-white rounded text-xs font-semibold hover:bg-neutral-800"
               >
-                Tải lại dữ liệu mới nhất
+                {ed.reloadLatest}
               </button>
             )}
           </div>
@@ -201,7 +205,7 @@ export default function EditProductPage() {
 
         {loading ? (
           <div className="py-20 text-center text-neutral-600 font-medium text-sm">
-            Đang tải thông tin sản phẩm...
+            {ed.loading}
           </div>
         ) : (
           <form
@@ -211,7 +215,7 @@ export default function EditProductPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2">
                 <label htmlFor="edit-name" className="block text-xs font-semibold mb-1">
-                  Tên sản phẩm *
+                  {f.name}
                 </label>
                 <input
                   id="edit-name"
@@ -226,7 +230,7 @@ export default function EditProductPage() {
 
               <div>
                 <label htmlFor="edit-sku" className="block text-xs font-semibold mb-1">
-                  Mã SKU (Cố định theo hợp đồng)
+                  {ed.skuFixed}
                 </label>
                 <input
                   id="edit-sku"
@@ -254,7 +258,7 @@ export default function EditProductPage() {
 
               <div>
                 <label htmlFor="edit-cat" className="block text-xs font-semibold mb-1">
-                  Danh mục *
+                  {f.category}
                 </label>
                 <select
                   id="edit-cat"
@@ -272,7 +276,7 @@ export default function EditProductPage() {
 
               <div>
                 <label htmlFor="edit-price" className="block text-xs font-semibold mb-1">
-                  Giá bán (VND - số nguyên) *
+                  {f.price}
                 </label>
                 <input
                   id="edit-price"
@@ -288,7 +292,7 @@ export default function EditProductPage() {
 
               <div>
                 <label htmlFor="edit-status" className="block text-xs font-semibold mb-1">
-                  Trạng thái phát hành
+                  {f.status}
                 </label>
                 <select
                   id="edit-status"
@@ -296,16 +300,16 @@ export default function EditProductPage() {
                   onChange={(e) => setStatus(e.target.value as ProductStatus)}
                   className="w-full border border-neutral-400 rounded px-3 py-2 text-sm focus:border-black focus:outline-none bg-white"
                 >
-                  <option value="DRAFT">DRAFT (Bản nháp - Chưa bán)</option>
-                  <option value="ACTIVE">ACTIVE (Hiển thị bán công khai)</option>
-                  <option value="DISCONTINUED">DISCONTINUED (Ngừng kinh doanh)</option>
+                  <option value="DRAFT">{f.statuses.DRAFT}</option>
+                  <option value="ACTIVE">{f.statuses.ACTIVE}</option>
+                  <option value="DISCONTINUED">{f.statuses.DISCONTINUED}</option>
                 </select>
               </div>
             </div>
 
             <div>
               <label htmlFor="edit-desc" className="block text-xs font-semibold mb-1">
-                Mô tả chi tiết sản phẩm
+                {f.description}
               </label>
               <textarea
                 id="edit-desc"
@@ -318,13 +322,13 @@ export default function EditProductPage() {
 
             <div className="pt-2 border-t border-neutral-200">
               <div className="flex justify-between items-center mb-2">
-                <span className="block text-xs font-semibold">Thông số kỹ thuật</span>
+                <span className="block text-xs font-semibold">{f.specs}</span>
                 <button
                   type="button"
                   onClick={handleAddSpec}
                   className="text-xs font-semibold text-black hover:underline"
                 >
-                  + Thêm dòng thông số
+                  {f.addSpec}
                 </button>
               </div>
 
@@ -333,14 +337,14 @@ export default function EditProductPage() {
                   <div key={idx} className="flex items-center space-x-2">
                     <input
                       type="text"
-                      placeholder="Tên thông số"
+                      placeholder={f.specName}
                       value={item.key}
                       onChange={(e) => handleSpecChange(idx, "key", e.target.value)}
                       className="w-1/3 border border-neutral-400 rounded px-3 py-1.5 text-xs focus:border-black focus:outline-none"
                     />
                     <input
                       type="text"
-                      placeholder="Giá trị"
+                      placeholder={f.specValue}
                       value={item.value}
                       onChange={(e) => handleSpecChange(idx, "value", e.target.value)}
                       className="flex-1 border border-neutral-400 rounded px-3 py-1.5 text-xs focus:border-black focus:outline-none"
@@ -351,7 +355,7 @@ export default function EditProductPage() {
                         onClick={() => handleRemoveSpec(idx)}
                         className="px-2 py-1 text-xs text-neutral-700 hover:text-black underline"
                       >
-                        Xóa
+                        {a.common.remove}
                       </button>
                     )}
                   </div>
@@ -364,14 +368,14 @@ export default function EditProductPage() {
                 href={`/admin/products/${id}`}
                 className="px-4 py-2 border border-neutral-400 rounded text-sm hover:bg-neutral-100"
               >
-                Hủy
+                {a.common.cancel}
               </Link>
               <button
                 type="submit"
                 disabled={submitting}
                 className="px-6 py-2 bg-black text-white rounded text-sm font-semibold hover:bg-neutral-800 disabled:opacity-50"
               >
-                {submitting ? "Đang lưu..." : "Lưu thay đổi"}
+                {submitting ? a.common.saving : ed.submit}
               </button>
             </div>
           </form>

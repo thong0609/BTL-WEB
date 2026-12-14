@@ -3,37 +3,40 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useMessages } from "@/i18n/client";
 import { addToCart, maxLineQuantity } from "@/lib/order-intent";
 
 type Props = { productId: string; unavailableReason?: string | null };
+type Notice = { kind: "capped" } | { kind: "added"; quantity: number } | { kind: "full" } | { kind: "storage" };
 
 export function AddToCart({ productId, unavailableReason }: Props) {
+  const m = useMessages();
   const router = useRouter();
   const [quantity, setQuantity] = useState(1);
-  const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  // What happened, not the sentence: it is worded in the current language when shown.
+  const [notice, setNotice] = useState<Notice | null>(null);
 
   function add(): boolean {
     try {
       const result = addToCart(sessionStorage, productId, quantity);
       window.dispatchEvent(new Event("commerce:cart-changed"));
-      setMessage({
-        tone: "ok",
-        text: result.capped
-          ? `Giỏ hàng đã có tối đa ${maxLineQuantity} sản phẩm này.`
-          : `Đã thêm vào giỏ. Trong giỏ: ${result.quantity} sản phẩm này.`,
-      });
+      setNotice(result.capped ? { kind: "capped" } : { kind: "added", quantity: result.quantity });
       return true;
     } catch (error) {
       const full = error instanceof Error && error.message === "CART_FULL";
-      setMessage({
-        tone: "error",
-        text: full
-          ? "Giỏ hàng đã đủ 50 loại sản phẩm. Hãy đặt hàng hoặc bớt sản phẩm trước."
-          : "Không lưu được giỏ hàng trên trình duyệt.",
-      });
+      setNotice({ kind: full ? "full" : "storage" });
       return false;
     }
   }
+
+  const message =
+    notice === null
+      ? null
+      : notice.kind === "capped"
+        ? { tone: "ok" as const, text: m.addToCart.capped(maxLineQuantity) }
+        : notice.kind === "added"
+          ? { tone: "ok" as const, text: m.addToCart.added(notice.quantity) }
+          : { tone: "error" as const, text: notice.kind === "full" ? m.addToCart.cartFull : m.addToCart.storageFailed };
 
   if (unavailableReason) {
     return (
@@ -47,7 +50,7 @@ export function AddToCart({ productId, unavailableReason }: Props) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-3">
         <label className="text-sm font-medium text-ink-soft">
-          Số lượng
+          {m.addToCart.quantity}
           <input
             type="number"
             min={1}
@@ -65,7 +68,7 @@ export function AddToCart({ productId, unavailableReason }: Props) {
           onClick={add}
           className="btn-secondary h-12 flex-1 whitespace-nowrap py-0"
         >
-          Thêm vào giỏ
+          {m.addToCart.add}
         </button>
         <button
           type="button"
@@ -74,7 +77,7 @@ export function AddToCart({ productId, unavailableReason }: Props) {
           }}
           className="btn-primary h-12 flex-1 whitespace-nowrap py-0"
         >
-          Mua ngay
+          {m.addToCart.buyNow}
         </button>
       </div>
       {message && (
@@ -85,7 +88,7 @@ export function AddToCart({ productId, unavailableReason }: Props) {
           {message.text}{" "}
           {message.tone === "ok" && (
             <Link href="/checkout" className="text-link">
-              Xem giỏ hàng
+              {m.addToCart.viewCart}
             </Link>
           )}
         </p>

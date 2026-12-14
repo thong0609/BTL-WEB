@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useMessages } from "@/i18n/client";
 import { decideAccess, isSignedIn, loginUrl } from "@/lib/auth/guard";
 import { useAuth } from "@/lib/auth/provider";
 import type { AuthUser } from "@/lib/auth/session";
@@ -14,18 +15,33 @@ import { SiteHeader } from "@/components/shop/site-header";
 // second refresh, and logging out anywhere ends access here too.
 export type Session = { user: AuthUser; request: OrderRequester };
 
+/** The signed-in user and the logout action, for the store header and the admin shell alike. */
+export type SiteSession = { user: AuthUser | null; anonymous: boolean; busy: boolean; logout: () => void };
+const SiteSessionContext = createContext<SiteSession>({ user: null, anonymous: false, busy: false, logout: () => {} });
+export function useSiteSession(): SiteSession {
+  return useContext(SiteSessionContext);
+}
+
+/** /admin and everything under it has its own layout instead of the store's header and footer. */
+export function isAdminPath(pathname: string): boolean {
+  return pathname === "/admin" || pathname.startsWith("/admin/");
+}
+
 function clearPendingOrders() {
   try { clearOrderSession(sessionStorage); } catch { /* Storage can be unavailable. */ }
 }
 
 /** Site navigation. When a session ends, from any page, this tab's pending order data is dropped. */
 export function OrderSessionProvider({ children }: { children: ReactNode }) {
+  const m = useMessages();
   const auth = useAuth();
   const signedIn = isSignedIn(auth.state);
   const user = signedIn ? auth.state.user : null;
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  // A flag, not the text: the message follows the language if it changes meanwhile.
+  const [error, setError] = useState(false);
   const wasSignedIn = useRef(false);
+  const admin = isAdminPath(usePathname());
 
   useEffect(() => {
     if (wasSignedIn.current && auth.state.status === "anonymous") clearPendingOrders();
@@ -34,22 +50,25 @@ export function OrderSessionProvider({ children }: { children: ReactNode }) {
 
   async function logout() {
     setBusy(true);
-    setError("");
+    setError(false);
     clearPendingOrders();
     try { await auth.logout(); }
-    catch { setError("Đã khóa phiên trên trình duyệt này. Chưa xác nhận được việc đăng xuất trên hệ thống; hãy thử lại khi kết nối phục hồi."); }
+    catch { setError(true); }
     finally { setBusy(false); }
   }
 
-  return <>
-    <SiteHeader user={user} anonymous={auth.state.status === "anonymous"} busy={busy} onLogout={() => void logout()} />
-    {error && <p role="alert" className="alert-error mx-auto mt-3 max-w-7xl">{error}</p>}
+  const anonymous = auth.state.status === "anonymous";
+  const site = { user, anonymous, busy, logout: () => void logout() };
+  return <SiteSessionContext.Provider value={site}>
+    {!admin && <SiteHeader user={user} anonymous={anonymous} busy={busy} onLogout={site.logout} />}
+    {error && <p role="alert" className="alert-error mx-auto mt-3 max-w-7xl">{m.session.logoutUnconfirmed}</p>}
     {children}
-  </>;
+  </SiteSessionContext.Provider>;
 }
 
 /** Renders order content for a signed-in user of the right role; otherwise sends them to /login. */
 export function SessionGate({ admin = false, children }: { admin?: boolean; children: (session: Session) => ReactNode }) {
+  const m = useMessages();
   const auth = useAuth();
   const pathname = usePathname();
   const router = useRouter();
@@ -63,16 +82,16 @@ export function SessionGate({ admin = false, children }: { admin?: boolean; chil
 
   if (decision.kind === "loading") {
     return auth.restoreFailed
-      ? <div className="panel" role="alert">Không kiểm tra được phiên đăng nhập. <button type="button" onClick={auth.retryRestore} className="text-link">Thử lại</button></div>
-      : <p role="status" className="panel text-sm text-ink-soft">Đang kiểm tra phiên đăng nhập…</p>;
+      ? <div className="panel" role="alert">{m.session.restoreFailed} <button type="button" onClick={auth.retryRestore} className="text-link">{m.session.retry}</button></div>
+      : <p role="status" className="panel text-sm text-ink-soft">{m.session.checking}</p>;
   }
   if (session === null) {
     return <section className="panel mx-auto max-w-md">
-      <h2 className="text-xl font-semibold">Đăng nhập để tiếp tục</h2>
-      <p className="mt-2 text-sm text-ink-soft">Đang chuyển tới trang đăng nhập…</p>
-      <Link href={loginUrl(pathname)} className="btn-primary mt-6 inline-block">Đăng nhập</Link>
+      <h2 className="text-xl font-semibold">{m.session.signInTitle}</h2>
+      <p className="mt-2 text-sm text-ink-soft">{m.session.redirecting}</p>
+      <Link href={loginUrl(pathname)} className="btn-primary mt-6 inline-block">{m.session.signIn}</Link>
     </section>;
   }
-  if (admin !== (session.user.role === "ADMIN")) return <div className="panel" role="alert">{admin ? "Trang này chỉ dành cho quản trị viên." : "Tài khoản quản trị viên không dùng để đặt hàng. Mở trang quản lý đơn để tiếp tục."} <Link href={admin ? "/orders" : "/admin/orders"} className="text-link">Về trang đơn hàng</Link></div>;
+  if (admin !== (session.user.role === "ADMIN")) return <div className="panel" role="alert">{admin ? m.session.adminOnly : m.session.adminCannotOrder} <Link href={admin ? "/orders" : "/admin/orders"} className="text-link">{m.session.backToOrders}</Link></div>;
   return <div key={session.user.id}>{children(session)}</div>;
 }

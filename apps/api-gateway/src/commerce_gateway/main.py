@@ -13,6 +13,7 @@ from commerce_gateway.catalog import router as catalog_router
 from commerce_gateway.identity import router as identity_router
 from commerce_gateway.inventory import router as inventory_router
 from commerce_gateway.orders import router as orders_router
+from commerce_gateway.payments import router as payments_router
 from commerce_gateway.settings import Settings
 
 
@@ -58,11 +59,13 @@ def create_app(
             upstream(
                 config.order_base_url, order_transport, config.order_timeout_seconds
             ) as order_client,
+            upstream(config.payment_base_url, transport) as payment_client,
             upstream(config.identity_base_url, identity_transport) as identity_client,
         ):
             app.state.catalog_client = client
             app.state.inventory_client = inventory
             app.state.order_client = order_client
+            app.state.payment_client = payment_client
             app.state.identity_client = identity_client
             yield
 
@@ -71,5 +74,6 @@ def create_app(
     app.include_router(inventory_router)
     app.include_router(catalog_router)
     app.include_router(orders_router)
+    app.include_router(payments_router)
     app.include_router(identity_router)
     return app

@@ -84,15 +84,18 @@ async def emit(store, order_id, command_kind, event_kind, **extra):
         if event_kind.startswith("Stock"):
             payload = {"reservationId": str(flow.reservation_id)}
         else:
-            status = {
-                "PaymentInitialized": "AWAITING_COLLECTION",
+            status_by_kind = {
+                "PaymentInitialized": (
+                    "AWAITING_COLLECTION" if order.payment_method.value == "COD" else "PENDING"
+                ),
                 "PaymentSucceeded": "SUCCEEDED",
                 "PaymentFailed": "FAILED",
                 "CodCollected": "SUCCEEDED",
                 "CodPaymentCancelled": "CANCELLED",
                 "PaymentRefunded": "REFUNDED",
                 "PaymentRefundFailed": "REFUND_PENDING",
-            }[event_kind]
+            }
+            status = status_by_kind[event_kind]
             payload = {
                 "paymentId": str(order.payment_id or uuid4()),
                 "paymentVersion": (order.payment_version or 0) + 1,
@@ -117,8 +120,14 @@ async def emit(store, order_id, command_kind, event_kind, **extra):
 
 async def ready(store, payload, quote):
     initial, payment, _ = await reserve(store, payload, quote)
-    kind = "PaymentInitialized" if payload["paymentMethod"] == "COD" else "PaymentSucceeded"
-    await emit(store, initial.aggregate_id, payment.message_type, kind)
+    method = payload["paymentMethod"]
+    if method == "COD":
+        await emit(store, initial.aggregate_id, payment.message_type, "PaymentInitialized")
+    elif method == "PAYOS":
+        await emit(store, initial.aggregate_id, payment.message_type, "PaymentInitialized")
+        await emit(store, initial.aggregate_id, payment.message_type, "PaymentSucceeded")
+    else:
+        await emit(store, initial.aggregate_id, payment.message_type, "PaymentSucceeded")
     return initial.aggregate_id
 
 
@@ -191,7 +200,14 @@ def test_cod_full_lifecycle_waits_for_inventory_and_collection(
                 and detail.json()["totalAmount"] == "430000"
             )
         async with store["sessions"]() as session:
-            assert await session.scalar(select(func.count()).select_from(OutboxMessage)) == 4
+            assert (
+                await session.scalar(
+                    select(func.count())
+                    .select_from(OutboxMessage)
+                    .where(OutboxMessage.exchange_name == "commerce.commands")
+                )
+                == 4
+            )
             assert await session.scalar(select(func.count()).select_from(OrderStatusHistory)) == 5
             action = await session.scalar(
                 select(OrderActionRequest).where(
@@ -220,8 +236,62 @@ def test_simulated_full_lifecycle_has_no_cod_collection(
                 await post(client, order_id, "complete", {"delivered": True}, key="sim-complete")
             ).json() == result.json()
         async with store["sessions"]() as session:
-            assert await session.scalar(select(func.count()).select_from(OutboxMessage)) == 3
+            assert (
+                await session.scalar(
+                    select(func.count())
+                    .select_from(OutboxMessage)
+                    .where(OutboxMessage.exchange_name == "commerce.commands")
+                )
+                == 3
+            )
             assert await command(store, order_id, "RecordCodCollection") is None
+
+    asyncio.run(exercise())
+
+
+def test_payos_order_waits_for_the_transfer_and_cannot_be_cancelled_once_paid(
+    order_runtime_store, create_payload, quote_payload
+):
+    async def exercise():
+        store = order_runtime_store
+        create_payload["paymentMethod"] = "PAYOS"
+        initial, payment, _ = await reserve(store, create_payload, quote_payload)
+        order_id = initial.aggregate_id
+        assert payment.message_type == "InitializePayOsPayment"
+        await emit(store, order_id, "InitializePayOsPayment", "PaymentInitialized")
+        order, flow = await state(store, order_id)
+        assert order.status == OrderStatus.PROCESSING and order.payment_status == "PENDING"
+        assert flow.state == "WAITING"
+        await emit(store, order_id, "InitializePayOsPayment", "PaymentSucceeded")
+        assert (await state(store, order_id))[0].status == OrderStatus.AWAITING_CONFIRMATION
+        async with api(store) as client:
+            refused = await post(client, order_id, "cancel", {"reason": "Khách đổi ý"})
+            assert refused.status_code == 409
+            await shipping(client, store, order_id)
+            done = await post(client, order_id, "complete", {"delivered": True})
+            assert done.json()["status"] == "COMPLETED"
+        assert await command(store, order_id, "RefundPayment") is None
+
+    asyncio.run(exercise())
+
+
+def test_unpaid_payos_order_is_cancelled_when_the_link_expires(
+    order_runtime_store, create_payload, quote_payload
+):
+    async def exercise():
+        store = order_runtime_store
+        create_payload["paymentMethod"] = "PAYOS"
+        initial, _, _ = await reserve(store, create_payload, quote_payload)
+        order_id = initial.aggregate_id
+        await emit(store, order_id, "InitializePayOsPayment", "PaymentInitialized")
+        await emit(
+            store, order_id, "InitializePayOsPayment", "PaymentFailed", code="PAYOS_LINK_EXPIRED"
+        )
+        assert (await state(store, order_id))[0].status == OrderStatus.CANCELLING
+        await emit(store, order_id, "ReleaseStock", "StockReleased")
+        order, _ = await state(store, order_id)
+        assert order.status == OrderStatus.CANCELLED and order.cancel_reason == "PAYMENT_FAILED"
+        assert await command(store, order_id, "RefundPayment") is None
 
     asyncio.run(exercise())
 
@@ -291,7 +361,14 @@ def test_cancel_waits_for_both_branches_and_replays_after_completion(
             )
             assert already.status_code == 202 and already.json()["status"] == "CANCELLED"
         async with store["sessions"]() as session:
-            assert await session.scalar(select(func.count()).select_from(OutboxMessage)) == 4
+            assert (
+                await session.scalar(
+                    select(func.count())
+                    .select_from(OutboxMessage)
+                    .where(OutboxMessage.exchange_name == "commerce.commands")
+                )
+                == 4
+            )
             if method == "SIMULATED":
                 refund = await command(store, order_id, "RefundPayment")
                 assert refund.payload["amount"] == "430000"
@@ -565,7 +642,14 @@ def test_invalid_action_does_not_capture_key_or_create_commands(
             assert result.status_code == 400
         async with store["sessions"]() as session:
             assert await session.scalar(select(func.count()).select_from(OrderActionRequest)) == 0
-            assert await session.scalar(select(func.count()).select_from(OutboxMessage)) == 2
+            assert (
+                await session.scalar(
+                    select(func.count())
+                    .select_from(OutboxMessage)
+                    .where(OutboxMessage.exchange_name == "commerce.commands")
+                )
+                == 2
+            )
 
     asyncio.run(exercise())
 
@@ -606,7 +690,14 @@ def test_cancel_database_fault_does_not_capture_key_or_leave_half_action(
                 assert (
                     await session.scalar(select(func.count()).select_from(OrderActionRequest)) == 0
                 )
-                assert await session.scalar(select(func.count()).select_from(OutboxMessage)) == 2
+                assert (
+                    await session.scalar(
+                        select(func.count())
+                        .select_from(OutboxMessage)
+                        .where(OutboxMessage.exchange_name == "commerce.commands")
+                    )
+                    == 2
+                )
             assert (await state(store, order_id))[0].status == OrderStatus.AWAITING_CONFIRMATION
             monkeypatch.setattr(OrderActions, "command", staticmethod(original))
             assert (

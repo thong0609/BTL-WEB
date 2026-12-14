@@ -1,15 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { ApiError } from "@/lib/api-client";
-import {
-  createInventoryApi,
-  loginInventory,
-  type AdminAccount,
-  type Page,
-  type Stock,
-} from "@/lib/inventory";
+import { useEffect, useMemo, useState } from "react";
+import { useSiteSession } from "@/components/order-session";
+import { loginUrl } from "@/lib/auth/guard";
+import { useAuth } from "@/lib/auth/provider";
+import { createInventoryApi, type Page, type Stock } from "@/lib/inventory";
 import {
   createPreviewInventory,
   previewProducts,
@@ -17,6 +13,8 @@ import {
 import { History } from "./history";
 import { StockForm } from "./stock-form";
 import { ErrorNotice, Icon, number } from "./ui";
+import { useLocale, useMessages } from "@/i18n/client";
+import { INTL_LOCALE } from "@/i18n/config";
 
 type DialogState =
   { kind: "initialize" } | { kind: "adjust" | "history"; stock: Stock };
@@ -24,85 +22,31 @@ type ListState = {
   loading: boolean;
   data?: Page<Stock>;
   error?: unknown;
-  updatedAt?: string;
+  updatedAt?: Date;
 };
 
-function SignIn({
-  onSuccess,
-  onPreview,
-}: {
-  onSuccess: (session: { accessToken: string; user: AdminAccount }) => void;
-  onPreview: () => void;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>();
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy) return;
-    const form = event.currentTarget;
-    const fields = new FormData(form);
-    setBusy(true);
-    setError(undefined);
-    try {
-      const session = await loginInventory(
-        String(fields.get("email")).trim(),
-        String(fields.get("password")),
-      );
-      form.reset();
-      onSuccess(session);
-    } catch (cause) {
-      setError(cause);
-    } finally {
-      setBusy(false);
-    }
-  }
+/** Live data needs an admin session of the site; sample data works for anyone. */
+function NeedsAdmin({ onPreview }: { onPreview: () => void }) {
+  const m = useMessages();
+  const t = m.inventory.signIn;
+  const { user, anonymous } = useSiteSession();
   return (
     <div className="inv-signin">
       <div className="inv-gate-icon">
         <Icon name="box" size={28} />
       </div>
-      <p className="inv-eyebrow">KHÔNG GIAN QUẢN TRỊ</p>
-      <h2>Kho hàng trong tầm tay</h2>
-      <p className="inv-muted">
-        Đăng nhập bằng tài khoản quản trị để xem và cập nhật tồn kho của cửa
-        hàng.
-      </p>
-      <form className="inv-form" onSubmit={submit}>
-        <fieldset disabled={busy}>
-          <label>
-            Email
-            <input
-              name="email"
-              type="email"
-              autoComplete="username"
-              placeholder="quantri@cuahang.vn"
-              required
-            />
-          </label>
-          <label>
-            Mật khẩu
-            <input
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              placeholder="Nhập mật khẩu"
-              required
-            />
-          </label>
-        </fieldset>
-        {error !== undefined && <ErrorNotice error={error} />}
-        <button
-          type="submit"
-          className="inv-button inv-button-primary"
-          disabled={busy}
-        >
-          {busy ? "Đang đăng nhập…" : "Đăng nhập quản trị"}
-        </button>
-      </form>
+      <p className="inv-eyebrow">{t.eyebrow}</p>
+      <h2>{t.title}</h2>
+      <p className="inv-muted">{user ? m.session.adminOnly : anonymous ? t.lead : m.session.checking}</p>
+      {anonymous && (
+        <Link href={loginUrl("/admin/inventory")} className="inv-button inv-button-primary">
+          {t.submit}
+        </Link>
+      )}
       <div className="inv-signin-preview">
-        <span>Muốn khám phá trước?</span>
+        <span>{t.previewPrompt}</span>
         <button type="button" onClick={onPreview}>
-          Xem thử với dữ liệu mẫu
+          {t.preview}
         </button>
       </div>
     </div>
@@ -111,34 +55,38 @@ function SignIn({
 
 export function InventoryDashboard({
   initialPreview = false,
+  initialFilter = "all",
 }: {
   initialPreview?: boolean;
+  initialFilter?: "all" | "low";
 }) {
+  const m = useMessages();
+  const inv = m.inventory;
+  const pg = inv.page;
+  const locale = useLocale();
   const [mode, setMode] = useState<"live" | "preview">(
     initialPreview ? "preview" : "live",
   );
   const [previewApi] = useState(createPreviewInventory);
-  const [session, setSession] = useState<{
-    accessToken: string;
-    user: AdminAccount;
-  } | null>(null);
-  const [state, setState] = useState<ListState>({ loading: initialPreview });
-  const [filter, setFilter] = useState("all");
+  const { user } = useSiteSession();
+  const { authorizedRequest } = useAuth();
+  const isAdmin = user?.role === "ADMIN";
+  const [state, setState] = useState<ListState>({ loading: true });
+  const [filter, setFilter] = useState<string>(initialFilter);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [query, setQuery] = useState("");
   const [revision, setRevision] = useState(0);
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [toast, setToast] = useState("");
-  const [menuOpen, setMenuOpen] = useState(false);
   const api = useMemo(
     () =>
       mode === "preview"
         ? previewApi
-        : session
-          ? createInventoryApi(session.accessToken)
+        : isAdmin
+          ? createInventoryApi(authorizedRequest)
           : null,
-    [mode, previewApi, session],
+    [mode, previewApi, isAdmin, authorizedRequest],
   );
   const preview = mode === "preview";
   const labels = useMemo(
@@ -148,7 +96,7 @@ export function InventoryDashboard({
   const label = (stock: Stock) =>
     preview
       ? (labels.get(stock.productId)?.name ?? stock.productId)
-      : `Sản phẩm ${stock.productId.slice(0, 8)}`;
+      : inv.product(stock.productId.slice(0, 8));
 
   useEffect(() => {
     if (!api) return;
@@ -168,10 +116,7 @@ export function InventoryDashboard({
           setState({
             loading: false,
             data,
-            updatedAt: new Date().toLocaleTimeString("vi-VN", {
-              hour: "2-digit",
-              minute: "2-digit",
-            }),
+            updatedAt: new Date(),
           });
       })
       .catch((error) => {
@@ -196,7 +141,7 @@ export function InventoryDashboard({
     setPage(1);
     setFilter("all");
     setToast("");
-    setState({ loading: next === "preview" || !!session });
+    setState({ loading: next === "preview" || isAdmin });
   }
   function changeFilter(next: string) {
     setFilter(next);
@@ -212,157 +157,53 @@ export function InventoryDashboard({
   const items = state.data?.items ?? [];
   const visible = items.filter((stock) =>
     `${label(stock)} ${stock.productId} ${preview ? labels.get(stock.productId)?.sku : ""}`
-      .toLocaleLowerCase("vi")
-      .includes(query.toLocaleLowerCase("vi").trim()),
+      .toLocaleLowerCase(locale)
+      .includes(query.toLocaleLowerCase(locale).trim()),
   );
   const stats = [
     {
-      label: "Mặt hàng",
+      label: inv.stats.items,
       value: state.data ? items.length : null,
       icon: "box" as const,
-      help: "Số mặt hàng trong trang",
+      help: inv.stats.itemsHelp,
     },
     {
-      label: "Tồn thực tế",
+      label: inv.stats.onHand,
       value: state.data
         ? items.reduce((sum, s) => sum + s.onHandQuantity, 0)
         : null,
       icon: "layers" as const,
-      help: "Tổng số đơn vị trong trang",
+      help: inv.stats.onHandHelp,
     },
     {
-      label: "Đang giữ cho đơn",
+      label: inv.stats.reserved,
       value: state.data
         ? items.reduce((sum, s) => sum + s.reservedQuantity, 0)
         : null,
       icon: "history" as const,
-      help: "Số đơn vị đã được giữ",
+      help: inv.stats.reservedHelp,
     },
     {
-      label: "Cần bổ sung",
+      label: inv.stats.low,
       value: state.data
         ? items.filter((s) => s.availableQuantity <= s.lowStockThreshold).length
         : null,
       icon: "alert" as const,
-      help: "Mặt hàng chạm ngưỡng cảnh báo",
+      help: inv.stats.lowHelp,
     },
   ];
-  const expired = state.error instanceof ApiError && state.error.status === 401;
 
   return (
     <div className="inv-app">
-      <a href="#inventory-main" className="inv-skip">
-        Đến nội dung chính
-      </a>
-      <aside className={`inv-sidebar ${menuOpen ? "inv-sidebar-open" : ""}`}>
-        <Link href="/" className="inv-brand">
-          <span className="inv-brand-icon">
-            <Icon name="box" size={25} />
-          </span>
-          <span>
-            commerce<span className="inv-brand-sub">KHÔNG GIAN QUẢN TRỊ</span>
-          </span>
-        </Link>
-        <div className="inv-store">
-          <span className="inv-store-avatar">C</span>
-          <div>
-            <strong>Cửa hàng của bạn</strong>
-            <small>Một cửa hàng · một kho</small>
-          </div>
-        </div>
-        <p className="inv-nav-label">VẬN HÀNH CỬA HÀNG</p>
-        <nav aria-label="Điều hướng quản trị">
-          <a
-            href="/admin/inventory"
-            className="inv-nav-active"
-            aria-current="page"
-          >
-            <Icon name="box" /> Tồn kho
-            <span className="inv-nav-mark" />
-          </a>
-        </nav>
-        <div className="inv-sidebar-note">
-          <Icon name="layers" size={27} />
-          <strong>Mọi biến động, một nơi.</strong>
-          <p>
-            Theo dõi lượng hàng và lịch sử để mỗi lần nhập, xuất đều rõ ràng.
-          </p>
-        </div>
-        <div className="inv-sidebar-bottom">
-          <Link href="/">Kiểm tra kết nối hệ thống</Link>
-          <span>Commerce · Quản trị cửa hàng</span>
-        </div>
-      </aside>
-      {menuOpen && (
-        <button
-          className="inv-mobile-backdrop"
-          aria-label="Đóng menu"
-          onClick={() => setMenuOpen(false)}
-        />
-      )}
-      <div className="inv-workspace">
-        <header className="inv-topbar">
-          <div className="inv-breadcrumb">
-            <button
-              className="inv-icon-button inv-menu-toggle"
-              aria-label="Mở menu"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen(!menuOpen)}
-            >
-              <Icon name="menu" />
-            </button>
-            <Icon name="grid" size={17} />
-            <span>Quản trị</span>
-            <span className="inv-breadcrumb-slash">/</span>
-            <strong>Tồn kho</strong>
-          </div>
-          <div className="inv-account">
-            <span className="inv-account-avatar">
-              {preview
-                ? "M"
-                : (session?.user.name ?? session?.user.email ?? "Q")
-                    .charAt(0)
-                    .toUpperCase()}
-            </span>
-            <div>
-              <strong>
-                {preview
-                  ? "Tài khoản minh họa"
-                  : (session?.user.name ??
-                    session?.user.email ??
-                    "Quản trị cửa hàng")}
-              </strong>
-              <small>
-                {preview
-                  ? "Chế độ xem thử"
-                  : session
-                    ? "Quản trị viên"
-                    : "Chưa đăng nhập"}
-              </small>
-            </div>
-            {session && !preview && (
-              <button
-                className="inv-icon-button"
-                aria-label="Kết thúc phiên quản trị"
-                onClick={() => {
-                  setSession(null);
-                  setState({ loading: false });
-                }}
-              >
-                <Icon name="logout" size={18} />
-              </button>
-            )}
-          </div>
-        </header>
-        <main id="inventory-main" className="inv-main">
+      <main id="inventory-main" className="inv-main">
           <div className="inv-page-heading">
             <div>
-              <p className="inv-eyebrow">VẬN HÀNH / TỒN KHO</p>
+              <p className="inv-eyebrow">{pg.eyebrow}</p>
               <h1>
-                Quản lý tồn kho<span className="inv-heading-dot">.</span>
+                {pg.title}<span className="inv-heading-dot">.</span>
               </h1>
               <p className="inv-muted">
-                Nắm rõ lượng hàng. Chủ động mỗi lần nhập, xuất.
+                {pg.lead}
               </p>
             </div>
             <div className="inv-heading-actions">
@@ -370,7 +211,7 @@ export function InventoryDashboard({
                 className="inv-button"
                 onClick={() => switchMode(preview ? "live" : "preview")}
               >
-                {preview ? "Kết nối dữ liệu thật" : "Xem thử giao diện"}
+                {preview ? pg.useReal : pg.tryPreview}
               </button>
               <button
                 className="inv-button inv-button-primary"
@@ -378,22 +219,21 @@ export function InventoryDashboard({
                 onClick={() => setDialog({ kind: "initialize" })}
               >
                 <Icon name="plus" size={18} />
-                Khởi tạo mặt hàng
+                {pg.initialize}
               </button>
             </div>
           </div>
           {preview && (
             <div className="inv-preview-banner">
-              <span className="inv-preview-label">XEM THỬ</span>
+              <span className="inv-preview-label">{pg.previewLabel}</span>
               <p>
-                Đang dùng dữ liệu minh họa. Các thao tác chỉ thay đổi dữ liệu
-                trong phiên này.
+                {pg.previewNote}
               </p>
             </div>
           )}
           <section
             className="inv-stat-grid"
-            aria-label="Thống kê của trang hiện tại"
+            aria-label={inv.stats.aria}
           >
             {stats.map((stat, i) => (
               <div
@@ -407,31 +247,25 @@ export function InventoryDashboard({
                   </span>
                 </div>
                 <strong>
-                  {stat.value === null ? "—" : number(stat.value)}
+                  {stat.value === null ? "—" : number(stat.value, locale)}
                 </strong>
                 <small>{stat.help}</small>
               </div>
             ))}
           </section>
           {!api ? (
-            <SignIn
-              onPreview={() => switchMode("preview")}
-              onSuccess={(result) => {
-                setSession(result);
-                setState({ loading: true });
-              }}
-            />
+            <NeedsAdmin onPreview={() => switchMode("preview")} />
           ) : (
             <section className="inv-panel" aria-labelledby="inv-stock-heading">
               <div className="inv-panel-heading">
                 <div>
                   <h2 id="inv-stock-heading">
-                    Danh sách tồn kho{" "}
+                    {pg.list}{" "}
                     <span className="inv-count">
-                      {state.data ? number(state.data.total) : "—"}
+                      {state.data ? number(state.data.total, locale) : "—"}
                     </span>
                   </h2>
-                  <p>Có thể bán = tồn thực tế − đang giữ</p>
+                  <p>{pg.formula}</p>
                 </div>
                 <button
                   className="inv-button inv-button-plain"
@@ -439,48 +273,48 @@ export function InventoryDashboard({
                   onClick={refresh}
                 >
                   <Icon name="refresh" size={16} />
-                  <span>{state.loading ? "Đang tải…" : "Làm mới"}</span>
+                  <span>{state.loading ? pg.loading : pg.refresh}</span>
                 </button>
               </div>
               <div className="inv-toolbar">
                 <div
                   className="inv-tabs"
                   role="group"
-                  aria-label="Lọc theo tình trạng tồn"
+                  aria-label={pg.filterAria}
                 >
                   <button
                     aria-pressed={filter === "all"}
                     onClick={() => changeFilter("all")}
                     disabled={state.loading}
                   >
-                    Tất cả
+                    {pg.all}
                   </button>
                   <button
                     aria-pressed={filter === "low"}
                     onClick={() => changeFilter("low")}
                     disabled={state.loading}
                   >
-                    Cần bổ sung
+                    {pg.low}
                   </button>
                   <button
                     aria-pressed={filter === "healthy"}
                     onClick={() => changeFilter("healthy")}
                     disabled={state.loading}
                   >
-                    Đủ hàng
+                    {pg.healthy}
                   </button>
                 </div>
                 <label className="inv-search">
                   <Icon name="search" size={18} />
                   <span className="inv-sr-only">
-                    Tìm sản phẩm trong trang hiện tại
+                    {pg.searchLabel}
                   </span>
                   <input
                     type="search"
                     value={query}
                     disabled={state.loading}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Tìm trong trang hiện tại…"
+                    placeholder={pg.searchPlaceholder}
                   />
                 </label>
               </div>
@@ -495,23 +329,13 @@ export function InventoryDashboard({
                         <span />
                       </div>
                     ))}
-                    <span className="inv-sr-only">Đang tải tồn kho…</span>
+                    <span className="inv-sr-only">{pg.loadingStock}</span>
                   </div>
                 ) : state.error ? (
                   <div className="inv-panel-message">
                     <ErrorNotice error={state.error} />
-                    <button
-                      className="inv-button"
-                      onClick={
-                        expired
-                          ? () => {
-                              setSession(null);
-                              setState({ loading: false });
-                            }
-                          : refresh
-                      }
-                    >
-                      {expired ? "Đăng nhập lại" : "Thử tải lại"}
+                    <button className="inv-button" onClick={refresh}>
+                      {pg.retry}
                     </button>
                   </div>
                 ) : !visible.length ? (
@@ -521,22 +345,22 @@ export function InventoryDashboard({
                     </span>
                     <h3>
                       {query
-                        ? "Không có kết quả trong trang này"
+                        ? pg.noResults
                         : filter === "all"
-                          ? "Kho đang trống"
-                          : "Chưa có mặt hàng trong bộ lọc"}
+                          ? pg.empty
+                          : pg.emptyFilter}
                     </h3>
                     <p>
                       {query
-                        ? "Thử tìm bằng tên, SKU hoặc mã sản phẩm khác."
-                        : "Khởi tạo một mặt hàng hoặc chọn bộ lọc khác để tiếp tục."}
+                        ? pg.noResultsHint
+                        : pg.emptyHint}
                     </p>
                     {query ? (
                       <button
                         className="inv-button"
                         onClick={() => setQuery("")}
                       >
-                        Xóa tìm kiếm
+                        {pg.clearSearch}
                       </button>
                     ) : (
                       <button
@@ -547,26 +371,26 @@ export function InventoryDashboard({
                             : changeFilter("all")
                         }
                       >
-                        {filter === "all" ? "Khởi tạo mặt hàng" : "Xem tất cả"}
+                        {filter === "all" ? pg.initialize : pg.showAll}
                       </button>
                     )}
                   </div>
                 ) : (
-                  <div className="inv-table-scroll" tabIndex={0} role="region" aria-label="Bảng tồn kho, cuộn ngang để xem đầy đủ">
+                  <div className="inv-table-scroll" tabIndex={0} role="region" aria-label={pg.tableAria}>
                     <table className="inv-table inv-stock-table">
                       <caption className="inv-sr-only">
-                        Tồn kho theo từng sản phẩm
+                        {pg.caption}
                       </caption>
                       <thead>
                         <tr>
-                          <th>Sản phẩm</th>
-                          <th>Tồn thực tế</th>
-                          <th>Đang giữ</th>
-                          <th>Có thể bán</th>
-                          <th>Ngưỡng</th>
-                          <th>Tình trạng</th>
+                          <th>{pg.columns.product}</th>
+                          <th>{pg.columns.onHand}</th>
+                          <th>{pg.columns.reserved}</th>
+                          <th>{pg.columns.available}</th>
+                          <th>{pg.columns.threshold}</th>
+                          <th>{pg.columns.state}</th>
                           <th>
-                            <span className="inv-sr-only">Thao tác</span>
+                            <span className="inv-sr-only">{pg.columns.actions}</span>
                           </th>
                         </tr>
                       </thead>
@@ -597,38 +421,38 @@ export function InventoryDashboard({
                                 </div>
                               </td>
                               <td className="inv-cell-number">
-                                {number(stock.onHandQuantity)}
+                                {number(stock.onHandQuantity, locale)}
                               </td>
                               <td className="inv-cell-muted">
-                                {number(stock.reservedQuantity)}
+                                {number(stock.reservedQuantity, locale)}
                               </td>
                               <td>
                                 <strong
                                   className={`inv-available ${low ? "inv-available-low" : ""}`}
                                 >
-                                  {number(stock.availableQuantity)}
+                                  {number(stock.availableQuantity, locale)}
                                 </strong>
                               </td>
                               <td className="inv-cell-muted">
-                                {number(stock.lowStockThreshold)}
+                                {number(stock.lowStockThreshold, locale)}
                               </td>
                               <td>
                                 <span
                                   className={`inv-badge ${stock.availableQuantity === 0 ? "inv-badge-red" : low ? "inv-badge-amber" : "inv-badge-green"}`}
                                 >
                                   {stock.availableQuantity === 0
-                                    ? "Hết hàng"
+                                    ? pg.out
                                     : low
-                                      ? "Sắp hết"
-                                      : "Đủ hàng"}
+                                      ? pg.lowState
+                                      : pg.ok}
                                 </span>
                               </td>
                               <td>
                                 <div className="inv-row-actions">
                                   <button
                                     className="inv-icon-button"
-                                    aria-label={`Lịch sử ${label(stock)}`}
-                                    title="Xem lịch sử"
+                                    aria-label={pg.historyOf(label(stock))}
+                                    title={pg.viewHistory}
                                     onClick={() =>
                                       setDialog({ kind: "history", stock })
                                     }
@@ -637,13 +461,13 @@ export function InventoryDashboard({
                                   </button>
                                   <button
                                     className="inv-row-edit"
-                                    aria-label={`Điều chỉnh ${label(stock)}`}
+                                    aria-label={pg.adjustOf(label(stock))}
                                     onClick={() =>
                                       setDialog({ kind: "adjust", stock })
                                     }
                                   >
                                     <Icon name="edit" size={16} />
-                                    <span>Điều chỉnh</span>
+                                    <span>{pg.adjust}</span>
                                   </button>
                                 </div>
                               </td>
@@ -659,14 +483,14 @@ export function InventoryDashboard({
                 <div className="inv-pagination">
                   <div>
                     <span>
-                      {query ? `${visible.length} kết quả trong trang · ` : ""}
+                      {query ? pg.matches(visible.length) : ""}
                       {state.data.total
                         ? `${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, state.data.total)}`
                         : "0"}{" "}
-                      / {number(state.data.total)} mặt hàng
+                      {pg.ofItems(number(state.data.total, locale))}
                     </span>
                     <label className="inv-page-size">
-                      <span className="inv-sr-only">Số mặt hàng mỗi trang</span>
+                      <span className="inv-sr-only">{pg.perPageLabel}</span>
                       <select
                         value={pageSize}
                         onChange={(e) => {
@@ -676,7 +500,7 @@ export function InventoryDashboard({
                       >
                         {[10, 20, 50].map((size) => (
                           <option key={size} value={size}>
-                            {size} / trang
+                            {pg.perPage(size)}
                           </option>
                         ))}
                       </select>
@@ -687,14 +511,14 @@ export function InventoryDashboard({
                       onClick={() => navigate(page - 1)}
                       disabled={page <= 1}
                     >
-                      Trước
+                      {pg.previous}
                     </button>
                     <span className="inv-page-current">{page}</span>
                     <button
                       onClick={() => navigate(page + 1)}
                       disabled={page * pageSize >= state.data.total}
                     >
-                      Sau
+                      {pg.next}
                     </button>
                   </div>
                 </div>
@@ -703,22 +527,20 @@ export function InventoryDashboard({
           )}
           <footer className="inv-footer">
             <span>
-              <Icon name="check" size={15} /> Lượng đang giữ được bảo vệ theo
-              đơn hàng.
+              <Icon name="check" size={15} /> {pg.reservedSafe}
             </span>
             <span>
               {state.updatedAt
-                ? `Cập nhật lúc ${state.updatedAt} · Số liệu thống kê trong trang hiện tại`
-                : "Số liệu thống kê theo trang đang xem"}
+                ? pg.updatedAt(state.updatedAt.toLocaleTimeString(INTL_LOCALE[locale], { hour: "2-digit", minute: "2-digit" }))
+                : pg.statsNote}
             </span>
           </footer>
-        </main>
-      </div>
+      </main>
       {toast && (
         <div className="inv-toast" role="status">
           <Icon name="check" />
           <span>{toast}</span>
-          <button aria-label="Đóng thông báo" onClick={() => setToast("")}>
+          <button aria-label={pg.closeToast} onClick={() => setToast("")}>
             <Icon name="close" size={16} />
           </button>
         </div>
@@ -746,8 +568,8 @@ export function InventoryDashboard({
             onSuccess={() => {
               setToast(
                 dialog.kind === "initialize"
-                  ? "Đã khởi tạo mặt hàng. Bạn có thể nhập hàng ngay."
-                  : "Đã cập nhật tồn kho và ghi nhận lịch sử.",
+                  ? pg.initialized
+                  : pg.adjusted,
               );
               setDialog(null);
               refresh();

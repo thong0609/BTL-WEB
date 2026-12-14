@@ -1,37 +1,43 @@
+import type { Locale } from "@/i18n/config";
+import { formatMoney as formatAmount } from "@/i18n/format";
+import type { Messages } from "@/i18n/messages";
 import { ApiError } from "./api-client";
 
-export const statusLabels = {
-  PROCESSING: "Đang xử lý", AWAITING_CONFIRMATION: "Chờ xác nhận", PREPARING: "Chuẩn bị hàng",
-  SHIPPING: "Đang giao", COMPLETED: "Hoàn thành", CANCELLING: "Đang hủy", CANCELLED: "Đã hủy", REJECTED: "Từ chối",
-} as const;
-export type OrderStatus = keyof typeof statusLabels;
-export const actionLabels = { CONFIRM: "Xác nhận đơn", CANCEL: "Hủy đơn", DISPATCH: "Bàn giao vận chuyển", COMPLETE: "Hoàn thành đơn", RECORD_EXCEPTION: "Ghi nhận giao lỗi" } as const;
-export type OrderAction = keyof typeof actionLabels;
+// The codes Order uses. Their labels live in the dictionaries (orders.status, orders.actions, orders.payment).
+export const ORDER_STATUSES = ["PROCESSING", "AWAITING_CONFIRMATION", "PREPARING", "SHIPPING", "COMPLETED", "CANCELLING", "CANCELLED", "REJECTED"] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+export const ORDER_ACTIONS = ["CONFIRM", "CANCEL", "DISPATCH", "COMPLETE", "RECORD_EXCEPTION"] as const;
+export type OrderAction = (typeof ORDER_ACTIONS)[number];
+export const PAYMENT_STATUSES = ["PENDING", "AWAITING_COLLECTION", "SUCCEEDED", "FAILED", "REFUND_PENDING", "REFUNDED", "CANCELLED"] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+export const PAYMENT_METHODS = ["COD", "SIMULATED", "PAYOS"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+const among = <T extends string>(list: readonly T[], v: unknown): v is T => typeof v === "string" && (list as readonly string[]).includes(v);
 export type CartItem = { productId: string; quantity: number };
 export type QuoteItem = CartItem & { sku: string; name: string; unitPriceAmount: string; lineTotalAmount: string; catalogVersion: number };
 export type Quote = { items: QuoteItem[]; subtotalAmount: string; shippingFeeAmount: string; totalAmount: string; currency: "VND"; quotedAt: string };
 export type Recipient = { name: string; phone: string; address: string };
-export type CreateOrder = { items: (CartItem & { expectedUnitPriceAmount: string; expectedCatalogVersion: number })[]; expectedShippingFeeAmount: string; recipient: Recipient; paymentMethod: "COD" | "SIMULATED"; note: string };
-export type OrderSummary = { id: string; orderNumber: string; status: OrderStatus; paymentStatus: string | null; totalAmount: string; currency: "VND"; createdAt: string };
+export type CreateOrder = { items: (CartItem & { expectedUnitPriceAmount: string; expectedCatalogVersion: number })[]; expectedShippingFeeAmount: string; recipient: Recipient; paymentMethod: PaymentMethod; note: string; locale: Locale };
+export type OrderSummary = { id: string; orderNumber: string; status: OrderStatus; paymentStatus: PaymentStatus | null; totalAmount: string; currency: "VND"; createdAt: string };
 export type OrderPage = { items: OrderSummary[]; page: number; pageSize: number; total: number };
+export type OrderStatusCounts = { byStatus: Record<OrderStatus, number>; requiresAttention: number; total: number };
 export type Order = Omit<Quote, "quotedAt"> & OrderSummary & {
-  customerId: string; paymentMethod: "COD" | "SIMULATED"; paymentId: string | null; recipient: Recipient; note: string | null;
+  customerId: string; paymentMethod: PaymentMethod; paymentId: string | null; recipient: Recipient; note: string | null;
   workflow: { phase: string; state: string; requiresAttention: boolean };
   history: { fromStatus: OrderStatus | null; toStatus: OrderStatus; reason: string | null; createdAt: string }[];
   allowedActions: OrderAction[];
 };
 export type Accepted = { orderId: string; orderNumber: string; status: OrderStatus };
 export type ActionResult = { orderId: string; status: OrderStatus; workflowState: string };
-export const paymentLabels: Record<string, string> = { PENDING: "Đang xử lý", AWAITING_COLLECTION: "Chờ thu khi giao", SUCCEEDED: "Đã thanh toán", FAILED: "Thanh toán thất bại", REFUND_PENDING: "Đang hoàn tiền", REFUNDED: "Đã hoàn tiền", CANCELLED: "Đã hủy khoản thu" };
 export const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-function invalid(): never { throw new ApiError("Dữ liệu đơn hàng không hợp lệ. Vui lòng thử tải lại.", "INVALID_RESPONSE", 502); }
+function invalid(): never { throw new ApiError("Order data is not valid", "INVALID_RESPONSE", 502); }
 export function object(v: unknown): Record<string, unknown> { if (!v || typeof v !== "object" || Array.isArray(v)) return invalid(); return v as Record<string, unknown>; }
 function text(v: unknown): v is string { return typeof v === "string"; }
 function integer(v: unknown, min = 0): v is number { return typeof v === "number" && Number.isSafeInteger(v) && v >= min; }
 function date(v: unknown): boolean { return text(v) && !Number.isNaN(Date.parse(v)); }
 function money(v: unknown): v is string { return text(v) && /^[0-9]+$/.test(v) && BigInt(v) <= BigInt("9223372036854775807"); }
-function status(v: unknown): v is OrderStatus { return text(v) && Object.hasOwn(statusLabels, v); }
-function payment(v: unknown): boolean { return v === null || (text(v) && Object.hasOwn(paymentLabels, v)); }
+function status(v: unknown): v is OrderStatus { return among(ORDER_STATUSES, v); }
+function payment(v: unknown): boolean { return v === null || among(PAYMENT_STATUSES, v); }
 export function parseCart(v: unknown): CartItem[] {
   if (!Array.isArray(v) || v.length > 50) return invalid();
   const ids = new Set<string>();
@@ -69,10 +75,17 @@ export function parsePage(v: unknown): OrderPage {
   if (!Array.isArray(row.items) || !integer(row.page, 1) || !integer(row.pageSize, 1) || row.pageSize > 100 || !integer(row.total) || row.items.length > row.pageSize || row.items.length > row.total) return invalid();
   row.items.forEach(summary); return row as OrderPage;
 }
+export function parseStatusCounts(v: unknown): OrderStatusCounts {
+  const row = object(v);
+  const byStatus = object(row.byStatus);
+  if (!integer(row.requiresAttention) || !integer(row.total) || !ORDER_STATUSES.every((s) => integer(byStatus[s]))) return invalid();
+  if (ORDER_STATUSES.reduce((sum, s) => sum + (byStatus[s] as number), 0) !== row.total) return invalid();
+  return { byStatus: Object.fromEntries(ORDER_STATUSES.map((s) => [s, byStatus[s]])) as Record<OrderStatus, number>, requiresAttention: row.requiresAttention, total: row.total };
+}
 export function parseOrder(v: unknown): Order {
   const row = priced(v); summary(row);
   const who = object(row.recipient), flow = object(row.workflow);
-  if (!isUuid(row.customerId) || (row.paymentId !== null && !isUuid(row.paymentId)) || !["COD", "SIMULATED"].includes(row.paymentMethod as string) || !text(who.name) || !text(who.phone) || !text(who.address) || (row.note !== null && !text(row.note)) || !["CHECKOUT", "IDLE", "CANCELLATION", "DISPATCH", "COMPLETION"].includes(flow.phase as string) || !["RUNNING", "WAITING", "DONE", "NEEDS_ATTENTION"].includes(flow.state as string) || typeof flow.requiresAttention !== "boolean" || !Array.isArray(row.allowedActions) || !row.allowedActions.every((a) => text(a) && Object.hasOwn(actionLabels, a)) || !Array.isArray(row.history)) return invalid();
+  if (!isUuid(row.customerId) || (row.paymentId !== null && !isUuid(row.paymentId)) || !among(PAYMENT_METHODS, row.paymentMethod) || !text(who.name) || !text(who.phone) || !text(who.address) || (row.note !== null && !text(row.note)) || !["CHECKOUT", "IDLE", "CANCELLATION", "DISPATCH", "COMPLETION"].includes(flow.phase as string) || !["RUNNING", "WAITING", "DONE", "NEEDS_ATTENTION"].includes(flow.state as string) || typeof flow.requiresAttention !== "boolean" || !Array.isArray(row.allowedActions) || !row.allowedActions.every((a) => among(ORDER_ACTIONS, a)) || !Array.isArray(row.history)) return invalid();
   for (const raw of row.history) {
     const h = object(raw);
     if ((h.fromStatus !== null && !status(h.fromStatus)) || !status(h.toStatus) || (h.reason !== null && !text(h.reason)) || !date(h.createdAt)) return invalid();
@@ -81,9 +94,14 @@ export function parseOrder(v: unknown): Order {
 }
 export function parseAccepted(v: unknown): Accepted { const row = object(v); if (!isUuid(row.orderId) || !text(row.orderNumber) || !status(row.status)) return invalid(); return row as Accepted; }
 export function parseAction(v: unknown): ActionResult { const row = object(v); if (!isUuid(row.orderId) || !status(row.status) || !["RUNNING", "WAITING", "DONE", "NEEDS_ATTENTION"].includes(row.workflowState as string)) return invalid(); return row as ActionResult; }
-export function formatMoney(amount: string) { if (!money(amount)) return "—"; return `${new Intl.NumberFormat("vi-VN").format(BigInt(amount))} ₫`; }
-export function createPayload(quote: Quote, recipient: Recipient, paymentMethod: "COD" | "SIMULATED", note: string): CreateOrder {
-  return { items: quote.items.map((i) => ({ productId: i.productId, quantity: i.quantity, expectedUnitPriceAmount: i.unitPriceAmount, expectedCatalogVersion: i.catalogVersion })), expectedShippingFeeAmount: quote.shippingFeeAmount, recipient, paymentMethod, note };
+export function formatMoney(amount: string, locale: Locale) { return money(amount) ? formatAmount(amount, locale) : "—"; }
+/** A payOS order whose customer still has to transfer the money. */
+export function awaitingTransfer(order: Order): boolean { return order.paymentMethod === "PAYOS" && order.status === "PROCESSING" && order.paymentStatus === "PENDING"; }
+/** Reads a payment method from form data or a stored request; anything unknown is COD. */
+export function paymentMethodOf(v: unknown): PaymentMethod { return among(PAYMENT_METHODS, v) ? v : "COD"; }
+/** `locale` is the language the page is in: Order writes the order emails in it. */
+export function createPayload(quote: Quote, recipient: Recipient, paymentMethod: PaymentMethod, note: string, locale: Locale): CreateOrder {
+  return { items: quote.items.map((i) => ({ productId: i.productId, quantity: i.quantity, expectedUnitPriceAmount: i.unitPriceAmount, expectedCatalogVersion: i.catalogVersion })), expectedShippingFeeAmount: quote.shippingFeeAmount, recipient, paymentMethod, note, locale };
 }
 export function orderBase(admin: boolean) { return admin ? "/admin/orders" : "/orders"; }
 export function actionPath(id: string, action: OrderAction, admin: boolean) {
@@ -92,21 +110,20 @@ export function actionPath(id: string, action: OrderAction, admin: boolean) {
   return `${orderBase(admin)}/${id}/${segment}`;
 }
 export function shouldPoll(order: Order) { return order.workflow.phase !== "IDLE" && !["COMPLETED", "CANCELLED", "REJECTED"].includes(order.status); }
-export function userError(error: unknown, context: "order" | "auth" = "order"): string {
-  if (!(error instanceof ApiError)) return error instanceof Error && error.message === "PENDING_REQUEST_CHANGED" ? "Yêu cầu trước chưa rõ kết quả. Hãy gửi lại đúng nội dung cũ trước khi thay đổi." : "Không thể xử lý yêu cầu. Vui lòng thử lại.";
-  if (context === "auth" && error.status === 404) return "Đăng nhập chưa sẵn sàng. Chức năng tài khoản của hệ thống chưa được kết nối.";
-  const known: Record<string, string> = { AUTH_UNAVAILABLE: "Đăng nhập chưa sẵn sàng. Vui lòng thử lại sau.", AUTH_INVALID: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.", FORBIDDEN: "Bạn không có quyền thực hiện thao tác này.", NOT_FOUND: "Không tìm thấy đơn hàng hoặc bạn không có quyền xem.", ORDER_STATE_CONFLICT: "Trạng thái đơn vừa thay đổi. Hãy tải lại để xem thao tác được phép.", PRICE_CHANGED: "Giá hoặc phí giao hàng đã thay đổi. Hãy kiểm tra và xác nhận giá mới.", DEPENDENCY_UNAVAILABLE: "Hệ thống đang bận. Vui lòng thử lại sau.", UPSTREAM_TIMEOUT: "Chưa nhận được kết quả, yêu cầu có thể vẫn đang được xử lý. Gửi lại để kiểm tra an toàn.", VALIDATION_ERROR: "Vui lòng kiểm tra thông tin đã nhập.", IDEMPOTENCY_CONFLICT: "Nội dung yêu cầu khác lần gửi trước. Hãy tải lại để kiểm tra đơn." };
-  return `${known[error.code] ?? (error.status === 404 ? "Chức năng chưa sẵn sàng hoặc dữ liệu không tồn tại." : error.status === 0 ? "Chưa nhận được kết quả. Gửi lại yêu cầu để kiểm tra an toàn." : "Yêu cầu chưa hoàn tất. Vui lòng thử lại.")}${error.requestId ? ` Mã tra cứu: ${error.requestId}` : ""}`;
+type KnownCode = keyof Omit<Messages["orders"]["errors"], "pendingChanged" | "generic" | "authNotConnected" | "notAvailable" | "noAnswer" | "unfinished" | "reference">;
+const KNOWN_CODES: readonly KnownCode[] = ["AUTH_UNAVAILABLE", "AUTH_INVALID", "FORBIDDEN", "NOT_FOUND", "ORDER_STATE_CONFLICT", "PRICE_CHANGED", "DEPENDENCY_UNAVAILABLE", "UPSTREAM_TIMEOUT", "VALIDATION_ERROR", "IDEMPOTENCY_CONFLICT"];
+export function userError(error: unknown, m: Messages, context: "order" | "auth" = "order"): string {
+  const t = m.orders.errors;
+  if (!(error instanceof ApiError)) return error instanceof Error && error.message === "PENDING_REQUEST_CHANGED" ? t.pendingChanged : t.generic;
+  if (context === "auth" && error.status === 404) return t.authNotConnected;
+  const text = among(KNOWN_CODES, error.code) ? t[error.code] : error.status === 404 ? t.notAvailable : error.status === 0 ? t.noAnswer : t.unfinished;
+  return error.requestId ? `${text} ${t.reference(error.requestId)}` : text;
 }
 export type RecipientField = keyof Recipient;
-export type RecipientErrors = Partial<Record<RecipientField, string>>;
+/** Which fields are wrong; the text for each is m.orders.recipient[field]. */
+export type RecipientErrors = Partial<Record<RecipientField, true>>;
 /** Same limits as Order's Recipient schema, checked before sending. */
 export const recipientRules = { nameMax: 150, addressMin: 10, addressMax: 1000, phone: /^\+?[0-9]{8,15}$/ } as const;
-const recipientMessages: Record<RecipientField, string> = {
-  name: "Nhập họ tên người nhận (tối đa 150 ký tự).",
-  phone: "Số điện thoại gồm 8–15 chữ số, có thể bắt đầu bằng dấu +.",
-  address: "Địa chỉ cần ít nhất 10 ký tự: số nhà, đường, phường/xã, quận/huyện, tỉnh/thành.",
-};
 /** Trims every field and removes the spaces, dots, dashes and brackets people type in phone numbers. */
 export function normalizeRecipient(input: Recipient): Recipient {
   return { name: input.name.trim(), phone: input.phone.replace(/[\s.()-]/g, ""), address: input.address.trim() };
@@ -114,9 +131,9 @@ export function normalizeRecipient(input: Recipient): Recipient {
 /** Field errors for a normalized recipient; empty when Order would accept it. */
 export function recipientErrors(r: Recipient): RecipientErrors {
   const errors: RecipientErrors = {};
-  if (!r.name || r.name.length > recipientRules.nameMax) errors.name = recipientMessages.name;
-  if (!recipientRules.phone.test(r.phone)) errors.phone = recipientMessages.phone;
-  if ([...r.address].length < recipientRules.addressMin || [...r.address].length > recipientRules.addressMax) errors.address = recipientMessages.address;
+  if (!r.name || r.name.length > recipientRules.nameMax) errors.name = true;
+  if (!recipientRules.phone.test(r.phone)) errors.phone = true;
+  if ([...r.address].length < recipientRules.addressMin || [...r.address].length > recipientRules.addressMax) errors.address = true;
   return errors;
 }
 /** Which recipient fields a VALIDATION_ERROR names (details.fields[].field like "body.recipient.phone"). */
@@ -128,7 +145,7 @@ export function serverRecipientErrors(error: unknown): RecipientErrors {
   for (const item of fields) {
     const path = typeof item === "object" && item !== null && "field" in item ? String(item.field) : "";
     const match = /(?:^|\.)recipient\.(name|phone|address)$/.exec(path);
-    if (match) errors[match[1] as RecipientField] = recipientMessages[match[1] as RecipientField];
+    if (match) errors[match[1] as RecipientField] = true;
   }
   return errors;
 }

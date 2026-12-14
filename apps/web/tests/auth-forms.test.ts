@@ -9,6 +9,10 @@ import {
   validateRegister,
   type FieldErrorCode,
 } from "../src/lib/auth/forms";
+import { MESSAGES } from "../src/i18n/messages";
+
+const vi = MESSAGES.vi;
+const en = MESSAGES.en;
 
 const validRegister = {
   fullName: "Nguyễn Văn A",
@@ -152,31 +156,37 @@ test("register collects every field error at once", () => {
   );
 });
 
-test("every error code has a Vietnamese message", () => {
+test("every error code has a message in both languages", () => {
   const codes: FieldErrorCode[] = ["required", "invalid_email", "too_long", "too_short", "mismatch"];
-  for (const code of codes) assert.ok(fieldErrorMessage(code).length > 0);
-  assert.match(fieldErrorMessage("too_short"), /10/);
+  for (const code of codes) assert.notEqual(fieldErrorMessage(code, vi), fieldErrorMessage(code, en));
+  assert.match(fieldErrorMessage("too_short", vi), /10/);
+  assert.match(fieldErrorMessage("too_short", en), /10 characters/);
+});
+
+test("form errors follow the language", () => {
+  assert.equal(describeAuthError(apiError(401), "login", en), "Wrong email or password.");
+  assert.equal(describeAuthError(apiError(409), "register", en), "This email is already registered.");
 });
 
 const apiError = (status: number, code = "X", message = "server text") =>
   new ApiError(message, code, status, "req-1");
 
 test("login treats 401 and 400 as the same generic message", () => {
-  const messages = [401, 400].map((s) => describeAuthError(apiError(s), "login"));
+  const messages = [401, 400].map((s) => describeAuthError(apiError(s), "login", vi));
   assert.equal(new Set(messages).size, 1);
   assert.equal(messages[0], "Email hoặc mật khẩu không đúng.");
 });
 
 test("login shows a locked-account message only for 403", () => {
-  const locked = describeAuthError(apiError(403, "FORBIDDEN"), "login");
+  const locked = describeAuthError(apiError(403, "FORBIDDEN"), "login", vi);
   assert.equal(locked, "Tài khoản này đã bị khóa. Vui lòng liên hệ quản trị viên.");
-  assert.notEqual(locked, describeAuthError(apiError(401), "login"));
-  assert.notEqual(locked, describeAuthError(apiError(500), "login"));
-  assert.doesNotMatch(describeAuthError(apiError(403), "login"), /server text/);
+  assert.notEqual(locked, describeAuthError(apiError(401), "login", vi));
+  assert.notEqual(locked, describeAuthError(apiError(500), "login", vi));
+  assert.doesNotMatch(describeAuthError(apiError(403), "login", vi), /server text/);
 });
 
 test("a 403 on register is not the locked-account message", () => {
-  assert.doesNotMatch(describeAuthError(apiError(403), "register"), /khóa/);
+  assert.doesNotMatch(describeAuthError(apiError(403), "register", vi), /khóa/);
 });
 
 test("firstErrorField follows the page order, not the object key order", () => {
@@ -199,27 +209,27 @@ test("firstErrorField on real validation output picks the topmost failing field"
 });
 
 test("register maps 409 to email taken and 400 to invalid fields", () => {
-  assert.equal(describeAuthError(apiError(409), "register"), "Email này đã được đăng ký.");
-  assert.match(describeAuthError(apiError(400), "register"), /chưa hợp lệ/);
+  assert.equal(describeAuthError(apiError(409), "register", vi), "Email này đã được đăng ký.");
+  assert.match(describeAuthError(apiError(400), "register", vi), /chưa hợp lệ/);
 });
 
 test("conflict on login is a generic error, not an email-taken message", () => {
-  assert.doesNotMatch(describeAuthError(apiError(409), "login"), /đã được đăng ký/);
+  assert.doesNotMatch(describeAuthError(apiError(409), "login", vi), /đã được đăng ký/);
 });
 
 test("unreachable server is reported the same for both forms", () => {
   for (const action of ["login", "register"] as const) {
-    const expected = describeAuthError(apiError(503), action);
+    const expected = describeAuthError(apiError(503), action, vi);
     assert.match(expected, /kết nối/);
-    assert.equal(describeAuthError(apiError(0, "NETWORK_ERROR"), action), expected);
-    assert.equal(describeAuthError(apiError(0, "REQUEST_TIMEOUT"), action), expected);
+    assert.equal(describeAuthError(apiError(0, "NETWORK_ERROR"), action, vi), expected);
+    assert.equal(describeAuthError(apiError(0, "REQUEST_TIMEOUT"), action, vi), expected);
   }
 });
 
 test("unknown errors give a generic message and never leak server text", () => {
-  const generic = describeAuthError(new Error("boom"), "login");
-  assert.equal(describeAuthError("nope", "register"), generic);
-  assert.equal(describeAuthError(apiError(500, "X", "stack trace here"), "login"), generic);
+  const generic = describeAuthError(new Error("boom"), "login", vi);
+  assert.equal(describeAuthError("nope", "register", vi), generic);
+  assert.equal(describeAuthError(apiError(500, "X", "stack trace here"), "login", vi), generic);
   assert.doesNotMatch(generic, /boom|stack/);
-  assert.doesNotMatch(describeAuthError(apiError(409, "X", "secret detail"), "register"), /secret/);
+  assert.doesNotMatch(describeAuthError(apiError(409, "X", "secret detail"), "register", vi), /secret/);
 });

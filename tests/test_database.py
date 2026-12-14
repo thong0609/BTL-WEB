@@ -40,7 +40,7 @@ def test_bootstrap_batches_revokes_and_rejects_concurrent_runs(postgres_test):
         def record_groups(conn, cursor, statement, parameters, context, executemany):
             if statement.startswith("REVOKE ALL ON") and " FROM " in statement:
                 grantees = statement.split(" FROM ", 1)[1].split(", ")
-                if len(grantees) == 12:
+                if len(grantees) == 15:
                     grouped.append(statement)
 
         passwords = {
@@ -52,8 +52,8 @@ def test_bootstrap_batches_revokes_and_rejects_concurrent_runs(postgres_test):
             messages = []
             async with engine.begin() as connection:
                 await bootstrap(connection, passwords, progress=messages.append)
-            assert len(grouped) == 15
-            assert len([m for m in messages if m.startswith("Preparing schema")]) == 5
+            assert len(grouped) == 18
+            assert len([m for m in messages if m.startswith("Preparing schema")]) == 6
             assert "committing transaction" in messages[-1]
             assert postgres_test["password"] not in " ".join(messages)
             async with engine.begin() as blocker:
@@ -262,6 +262,8 @@ def test_postgres_bootstrap_migrations_and_runtime_isolation(postgres_test):
                 from commerce_identity.db import Base as IdentityBase
                 from commerce_inventory import models  # noqa: F401
                 from commerce_inventory.db import Base as InventoryBase
+                from commerce_notification import models as notification_models  # noqa: F401
+                from commerce_notification.db import Base as NotificationBase
                 from commerce_order import models as order_models
                 from commerce_order.db import Base as OrderBase
                 from commerce_payment import models as payment_models  # noqa: F401
@@ -287,6 +289,10 @@ def test_postgres_bootstrap_migrations_and_runtime_isolation(postgres_test):
                 expected.update(
                     ("commerce_identity", name)
                     for name in (table.name for table in IdentityBase.metadata.tables.values())
+                )
+                expected.update(
+                    ("commerce_notifications", table.name)
+                    for table in NotificationBase.metadata.tables.values()
                 )
                 assert set(tables) == expected
             # Autogenerate must ignore actual tables outside the service, not just version tables.

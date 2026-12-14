@@ -17,6 +17,7 @@ class OrderStatus(StrEnum):
 class PaymentMethod(StrEnum):
     COD = "COD"
     SIMULATED = "SIMULATED"
+    PAYOS = "PAYOS"
 
 
 class PaymentStatus(StrEnum):
