@@ -1,4 +1,4 @@
-"""Consume payment.commands, publish outbox events, and settle delayed demo results."""
+"""Consume payment.commands, publish outbox events, settle demo results, expire payOS links."""
 
 import argparse
 import asyncio
@@ -27,16 +27,20 @@ from commerce_payment.settings import Settings
 _DLQ_ERRORS = {"INVALID_MESSAGE", "PAYLOAD_MISMATCH"}
 
 
+# payOS is down: wait a little before the broker redelivers, instead of retrying in a loop.
+_RETRY_DELAY_SECONDS = {"PAYOS_UNAVAILABLE": 5.0}
+
+
 async def _dispatch(
     database: Database,
+    settings: Settings,
     body: bytes,
     *,
-    max_bytes: int,
     now: datetime,
 ) -> None:
-    envelope = parse_envelope(body, max_bytes=max_bytes)
+    envelope = parse_envelope(body, max_bytes=settings.broker_max_message_bytes)
     async with database.session() as session:
-        await handle_message(session, envelope, now=now)
+        await handle_message(session, envelope, now=now, settings=settings)
 
 
 async def _on_message(
@@ -46,10 +50,9 @@ async def _on_message(
 ) -> None:
     now = datetime.now(UTC)
     try:
-        await _dispatch(
-            database, message.body, max_bytes=settings.broker_max_message_bytes, now=now
-        )
+        await _dispatch(database, settings, message.body, now=now)
     except PaymentMessageError as failure:
+        await asyncio.sleep(_RETRY_DELAY_SECONDS.get(failure.code, 0))
         await message.reject(requeue=failure.code not in _DLQ_ERRORS)
         return
     except BrokerError:
@@ -61,11 +64,17 @@ async def _on_message(
     await message.ack()
 
 
-async def _background(database: Database, broker: Broker, log: FilteringBoundLogger) -> None:
+async def _background(
+    database: Database, settings: Settings, broker: Broker, log: FilteringBoundLogger
+) -> None:
     while True:
         try:
             async with database.session() as session:
-                settled = await settle_due(session, now=datetime.now(UTC))
+                settled = await settle_due(
+                    session,
+                    now=datetime.now(UTC),
+                    late_webhook_seconds=settings.payos_late_webhook_seconds,
+                )
                 published = await publish_pending(session, broker)
             if settled or published:
                 log.info("worker_tick", settled=settled, published=published)
@@ -89,7 +98,7 @@ async def run_business(settings: Settings) -> None:
         channel = await broker.ready_channel()
         await declare_topology(channel, settings.service_name)
         queue = await channel.get_queue(COMMAND_CONSUMER)
-        tick = asyncio.create_task(_background(database, broker, log))
+        tick = asyncio.create_task(_background(database, settings, broker, log))
 
         async def callback(incoming: AbstractIncomingMessage) -> None:
             await _on_message(database, settings, incoming)

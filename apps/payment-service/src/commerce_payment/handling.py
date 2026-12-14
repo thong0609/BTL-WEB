@@ -4,7 +4,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
-from sqlalchemy import or_, select
+import structlog
+from sqlalchemy import or_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,6 +14,7 @@ from commerce_payment.contracts import (
     CancelCodPayment,
     Command,
     InitializeCodPayment,
+    InitializePayOsPayment,
     PaymentMessageError,
     ProcessPayment,
     RecordCodCollection,
@@ -29,6 +31,18 @@ from commerce_payment.models import (
     ProcessedMessage,
     RefundAttempt,
 )
+from commerce_payment.payos import (
+    PAYOS_EXPIRED,
+    PAYOS_FAILURE,
+    PayOsError,
+    PayOsLink,
+    create_payment_link,
+    parse_webhook_payment,
+    verify_webhook_data,
+)
+from commerce_payment.settings import Settings
+
+_log = structlog.get_logger()
 
 COMMAND_CONSUMER = "payment.commands"
 OPERATION_CONSUMER = "payment.operation"
@@ -58,20 +72,52 @@ class PaymentHandleResult:
 
 
 async def handle_message(
-    session: AsyncSession, envelope: MessageEnvelope, *, now: datetime | None = None
+    session: AsyncSession,
+    envelope: MessageEnvelope,
+    *,
+    now: datetime | None = None,
+    settings: Settings | None = None,
 ) -> PaymentHandleResult:
+    """Apply one command; payOS commands need `settings` for the payOS credentials."""
     command = parse_command(envelope)
     async with session.begin():
-        return await _handle(session, envelope, command, now or datetime.now(UTC))
+        return await _handle(session, envelope, command, now or datetime.now(UTC), settings)
 
 
-async def settle_due(session: AsyncSession, *, now: datetime | None = None) -> int:
+async def settle_due(
+    session: AsyncSession, *, now: datetime | None = None, late_webhook_seconds: int = 0
+) -> int:
+    """Finish due demo payments and fail payOS attempts whose time ran out."""
     async with session.begin():
-        return await _settle(session, now or datetime.now(UTC))
+        moment = now or datetime.now(UTC)
+        expired = await _expire_payos(session, moment, timedelta(seconds=late_webhook_seconds))
+        return expired + await _settle(session, moment)
+
+
+async def _expire_payos(session: AsyncSession, now: datetime, grace: timedelta) -> int:
+    """Fail unpaid payOS attempts so Order cancels the order and releases the stock."""
+    due = (
+        await session.scalars(
+            select(PaymentAttempt)
+            .where(
+                PaymentAttempt.method == "PAYOS",
+                PaymentAttempt.status == "PENDING",
+                PaymentAttempt.payos_expires_at <= now - grace,
+            )
+            .with_for_update(skip_locked=True)
+        )
+    ).all()
+    for payment in due:
+        await _resolve_payos(session, payment, now, failure_code=PAYOS_EXPIRED)
+    return len(due)
 
 
 async def _handle(
-    session: AsyncSession, envelope: MessageEnvelope, command: Command, now: datetime
+    session: AsyncSession,
+    envelope: MessageEnvelope,
+    command: Command,
+    now: datetime,
+    settings: Settings | None,
 ) -> PaymentHandleResult:
     transport = await _claim(
         session,
@@ -106,6 +152,8 @@ async def _handle(
         return _reject(session, envelope, command, "OPERATION_CONFLICT", payment, now)
     if isinstance(command, InitializeCodPayment):
         return await _initialize(session, envelope, command, now)
+    if isinstance(command, InitializePayOsPayment):
+        return await _initialize_payos(session, envelope, command, now, settings)
     if isinstance(command, ProcessPayment):
         return await _process(session, envelope, command, now)
     if isinstance(command, RecordCodCollection):
@@ -236,6 +284,177 @@ async def _initialize(
         envelope,
         now,
         {"method": "COD", "amount": str(payment.amount), "currency": payment.currency},
+    )
+    return PaymentHandleResult("applied", payment.id, "PaymentInitialized")
+
+
+async def apply_payos_webhook(
+    session: AsyncSession,
+    body: dict[str, Any],
+    *,
+    checksum_key: str,
+    now: datetime | None = None,
+) -> Literal["applied", "ignored", "duplicate"]:
+    """Record a verified payOS transfer as the result of the InitializePayOsPayment command."""
+    moment = now or datetime.now(UTC)
+    data = verify_webhook_data(body, checksum_key)
+    # payOS also signs failed or test notifications; only a successful transfer moves money.
+    if body.get("success") is not True or data.get("code") != "00":
+        return "ignored"
+    payload = parse_webhook_payment(data)
+    if payload is None:
+        return "ignored"
+    async with session.begin():
+        payment = await session.scalar(
+            select(PaymentAttempt)
+            .where(PaymentAttempt.payos_order_code == payload.order_code)
+            .with_for_update()
+        )
+        if payment is None or payment.method != "PAYOS":
+            return "ignored"
+        if payment.status == "SUCCEEDED":
+            return "duplicate"
+        if payment.amount != payload.amount:
+            raise PayOsError("AMOUNT_MISMATCH")
+        if payment.status != "PENDING":
+            # The attempt already expired or failed, so the order was cancelled: the money has
+            # to be returned by hand. Say so loudly instead of answering payOS with an error.
+            _log.error(
+                "payos_paid_after_close",
+                payment_id=str(payment.id),
+                order_id=str(payment.order_id),
+                order_code=payload.order_code,
+                status=payment.status,
+            )
+            return "ignored"
+        if payload.payment_link_id:
+            payment.payos_payment_link_id = payload.payment_link_id
+        await _resolve_payos(session, payment, moment, reference=payload.reference)
+        return "applied"
+
+
+async def _resolve_payos(
+    session: AsyncSession,
+    payment: PaymentAttempt,
+    now: datetime,
+    *,
+    reference: str | None = None,
+    failure_code: str | None = None,
+) -> None:
+    """Finish a PENDING payOS attempt as the reply to the command that created it.
+
+    Order accepts the event only with that command's correlation and causation ids.
+    """
+    message_id = await _origin_message(session, payment.id, None)
+    correlation_id, causation_id = await _origin(session, message_id)
+    previous = payment.status
+    payment.version += 1
+    payment.updated_at = now
+    extra: dict[str, Any] = {"amount": str(payment.amount), "currency": payment.currency}
+    if failure_code is None:
+        payment.status = "SUCCEEDED"
+        payment.succeeded_at = now
+        event = "PaymentSucceeded"
+        extra["method"] = "PAYOS"
+    else:
+        payment.status = "FAILED"
+        payment.failed_at = now
+        payment.failure_code = failure_code
+        event = "PaymentFailed"
+        extra["code"] = failure_code
+    _history_row(
+        session,
+        payment,
+        None,
+        "PAYMENT",
+        previous,
+        payment.operation_id,
+        message_id,
+        now,
+        failure_code or reference,
+        "SYSTEM",
+        None,
+    )
+    _queue(
+        session,
+        event,
+        "PAYMENT",
+        payment.id,
+        payment.version,
+        payment.order_id,
+        payment,
+        payment.operation_id,
+        correlation_id,
+        causation_id,
+        now,
+        extra,
+    )
+
+
+async def _initialize_payos(
+    session: AsyncSession,
+    envelope: MessageEnvelope,
+    command: InitializePayOsPayment,
+    now: datetime,
+    settings: Settings | None,
+) -> PaymentHandleResult:
+    if settings is None:
+        raise PaymentMessageError("PAYOS_NOT_CONFIGURED")
+    existing = await _lock_order(session, command.order_id)
+    if existing is not None:
+        return _reject(session, envelope, command, "PAYMENT_ALREADY_EXISTS", existing, now)
+    order_code = await session.scalar(
+        text("SELECT nextval('commerce_payments.payos_order_code_seq')")
+    )
+    if order_code is None:
+        raise PaymentMessageError("PAYOS_ORDER_CODE_UNAVAILABLE")
+    payment_id = uuid4()
+    expires_at = now + timedelta(seconds=settings.payos_link_ttl_seconds)
+    # The HTTP call runs inside this transaction, which holds only the new inbox rows: a
+    # redelivered copy waits on them instead of creating a second link.
+    try:
+        link = await create_payment_link(
+            settings,
+            order_code=int(order_code),
+            amount=command.amount,
+            payment_id=payment_id,
+            expires_at=expires_at,
+        )
+    except PayOsError as failure:
+        if failure.transient:
+            # Roll back and let the broker redeliver; the order keeps waiting meanwhile.
+            raise PaymentMessageError("PAYOS_UNAVAILABLE") from failure
+        _log.warning("payos_link_rejected", order_id=str(command.order_id), code=failure.code)
+        payment = _new_payos_payment(
+            command, payment_id, int(order_code), now, link=None, expires_at=None
+        )
+        session.add(payment)
+        await session.flush()
+        _history(session, payment, None, command.operation_id, envelope, now, None, "SYSTEM", None)
+        _emit(
+            session,
+            "PaymentFailed",
+            payment,
+            command.operation_id,
+            envelope,
+            now,
+            {"amount": str(payment.amount), "currency": payment.currency, "code": PAYOS_FAILURE},
+        )
+        return PaymentHandleResult("applied", payment.id, "PaymentFailed")
+    payment = _new_payos_payment(
+        command, payment_id, link.order_code, now, link=link, expires_at=expires_at
+    )
+    session.add(payment)
+    await session.flush()
+    _history(session, payment, None, command.operation_id, envelope, now, None, "SYSTEM", None)
+    _emit(
+        session,
+        "PaymentInitialized",
+        payment,
+        command.operation_id,
+        envelope,
+        now,
+        {"method": "PAYOS", "amount": str(payment.amount), "currency": payment.currency},
     )
     return PaymentHandleResult("applied", payment.id, "PaymentInitialized")
 
@@ -617,7 +836,7 @@ async def _settle(session: AsyncSession, now: datetime) -> int:
 
 
 def _new_payment(
-    command: InitializeCodPayment | ProcessPayment,
+    command: InitializeCodPayment | ProcessPayment | InitializePayOsPayment,
     method: str,
     scenario: str | None,
     status: str,
@@ -645,6 +864,51 @@ def _new_payment(
         succeeded_at=None,
         failed_at=None,
         cancelled_at=None,
+        payos_order_code=None,
+        payos_payment_link_id=None,
+        payos_checkout_url=None,
+        payos_qr_code=None,
+        payos_expires_at=None,
+    )
+
+
+def _new_payos_payment(
+    command: InitializePayOsPayment,
+    payment_id: UUID,
+    order_code: int,
+    now: datetime,
+    *,
+    link: PayOsLink | None,
+    expires_at: datetime | None,
+) -> PaymentAttempt:
+    """A PENDING attempt with its payOS link, or FAILED when payOS refused to create one."""
+    return PaymentAttempt(
+        id=payment_id,
+        order_id=command.order_id,
+        customer_id=command.customer_id,
+        operation_id=command.operation_id,
+        request_hash=command_hash(command),
+        method="PAYOS",
+        amount=command.amount,
+        currency=command.currency,
+        status="PENDING" if link is not None else "FAILED",
+        simulation_scenario=None,
+        resolve_after=None,
+        failure_code=None if link is not None else PAYOS_FAILURE,
+        collection_operation_id=None,
+        cancel_operation_id=None,
+        collected_by=None,
+        version=1,
+        created_at=now,
+        updated_at=now,
+        succeeded_at=None,
+        failed_at=None if link is not None else now,
+        cancelled_at=None,
+        payos_order_code=order_code,
+        payos_payment_link_id=None if link is None else link.payment_link_id,
+        payos_checkout_url=None if link is None else link.checkout_url,
+        payos_qr_code=None if link is None else link.qr_code,
+        payos_expires_at=expires_at,
     )
 
 

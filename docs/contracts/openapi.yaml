@@ -2431,6 +2431,7 @@
           "enum":
             - "COD"
             - "SIMULATED"
+            - "PAYOS"
         "note":
           "type": "string"
           "maxLength": 1000
@@ -2549,6 +2550,7 @@
           "enum":
             - "COD"
             - "SIMULATED"
+            - "PAYOS"
         "items":
           "type": "array"
           "items":
@@ -2698,6 +2700,7 @@
           "enum":
             - "COD"
             - "SIMULATED"
+            - "PAYOS"
         "amount":
           "type": "string"
           "pattern": "^[0-9]+$"
@@ -2708,6 +2711,34 @@
             - "VND"
         "status":
           "$ref": "#/components/schemas/PaymentStatus"
+        "payos":
+          "description": "Bank transfer details while a PAYOS payment has a payOS link; null otherwise"
+          "anyOf":
+            -
+              "type": "object"
+              "properties":
+                "checkoutUrl":
+                  "type": "string"
+                  "format": "uri"
+                "orderCode":
+                  "type": "integer"
+                  "minimum": 1
+                "qrCode":
+                  "description": "VietQR (EMV) text to draw as a QR code; null in stub mode"
+                  "type":
+                    - "string"
+                    - "null"
+                "expiresAt":
+                  "type": "string"
+                  "format": "date-time"
+              "required":
+                - "checkoutUrl"
+                - "orderCode"
+                - "qrCode"
+                - "expiresAt"
+              "additionalProperties": false
+            -
+              "type": "null"
         "version":
           "type": "integer"
           "minimum": 0
