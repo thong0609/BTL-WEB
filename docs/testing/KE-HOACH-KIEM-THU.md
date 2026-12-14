@@ -1,6 +1,6 @@
 # Kế hoạch kiểm thử và nghiệm thu
 
-Đây là kế hoạch, **chưa có ca nào được thực thi hoặc kết luận pass**. Mã AT dùng chung cho use case và task. Các mã MVP-xx trong tài liệu hệ thống là tiêu chí tổng quát; AT dưới đây chi tiết hóa, không thay đổi ý nghĩa.
+Đây là kế hoạch. Kết quả chạy thật ở [Báo cáo kiểm thử](BAO-CAO-KIEM-THU.md); chỉ báo cáo đó được kết luận pass/fail. Mã AT dùng chung cho use case và task. Các mã MVP-xx trong tài liệu hệ thống là tiêu chí tổng quát; AT dưới đây chi tiết hóa, không thay đổi ý nghĩa.
 
 ## 1. Tầng kiểm thử
 
@@ -65,6 +65,10 @@ Reset dữ liệu giữa test độc lập. Test song song dùng đơn/SKU/key r
 | AT-26 | Backup DB/ảnh rồi restore môi trường riêng | Đơn, payment, tồn, ảnh và các công việc pending có thể đối chiếu/tiếp tục |
 | AT-27 | Đăng nhập Google: token hợp lệ; sai `aud`, sai `iss`, hết hạn, sai `nonce`, `alg` HS256 hoặc none; `state` sai; User DISABLED; email trùng tài khoản cũ | Hợp lệ tạo CUSTOMER ACTIVE và cấp phiên; mọi ca sai trả GOOGLE_AUTH_FAILED, không cấp phiên; email trùng trả ACCOUNT_LINK_REQUIRED, không gộp; kết quả popup/URL không chứa token. Popup với Google thật (COOP, `window.opener`) kiểm riêng bằng tay |
 | AT-28 | Liên kết Google: sai mật khẩu; ticket hết hạn hoặc của User khác; email Google lệch hoặc chưa xác minh; `sub` đã gắn User khác; đã có Google identity; hai liên kết cùng `sub` song song | REAUTH_FAILED 403 không kích hoạt refresh; GOOGLE_EMAIL_MISMATCH, GOOGLE_EMAIL_UNVERIFIED, GOOGLE_IDENTITY_TAKEN, GOOGLE_ALREADY_LINKED đúng; chỉ ca hợp lệ tạo một dòng user_identities; song song chỉ một bên thành công |
+| AT-29 | Đặt hàng payOS: tạo link, webhook ký sai, webhook khác số tiền, link quá hạn, payOS lỗi tạm thời hoặc từ chối | Chữ ký kiểm trước mọi xử lý; sai chữ ký hoặc sai số tiền không đổi gì; quá hạn thì thanh toán thất bại; lỗi tạm thời được thử lại, từ chối thì thất bại |
+| AT-30 | Đơn đổi trạng thái; SMTP lỗi rồi phục hồi; event lặp | Đúng một email mỗi sự kiện; lỗi thì thử lại có backoff; không gửi trùng |
+| AT-31 | Admin mở tổng quan và sidebar | Số đơn theo trạng thái khớp dữ liệu; chỉ tài khoản admin xem được |
+| AT-32 | Nhập sai mật khẩu nhiều lần từ thiết bị lạ, rồi chủ tài khoản đăng nhập từ thiết bị đã dùng | Thiết bị lạ nhận 429 kèm thời gian chờ; chủ tài khoản không bị khóa theo |
 
 ## 4. Kiểm tra bất biến sau các test lỗi
 
@@ -74,10 +78,6 @@ Các kiểm tra trên cần chạy trong trạng thái đã ổn định hoặc 
 
 ## 5. Ghi bằng chứng và điều kiện release
 
-Mỗi lần chạy ghi mã test, commit, cấu hình môi trường, fixture, thao tác, expected/actual, pass/fail, log orderId/paymentId/operationId và issue nếu lỗi. Có thể dùng bảng dưới trong báo cáo thực thi riêng:
-
-| Test | Commit / môi trường | Actual | Kết quả | Bằng chứng / issue |
-| --- | --- | --- | --- | --- |
-| AT-xx | Chưa chạy | — | NOT RUN | — |
+Mỗi lần chạy ghi mã test, commit, cấu hình môi trường, fixture, thao tác, expected/actual, pass/fail, log orderId/paymentId/operationId và issue nếu lỗi. Lần chạy gần nhất: [Báo cáo kiểm thử](BAO-CAO-KIEM-THU.md).
 
 Release demo cần các luồng cốt lõi pass và không còn lỗi mất dữ liệu, vượt tồn, thu/hoàn trùng hoặc lộ quyền. Lỗi nhỏ giao diện có thể được ghi giới hạn, không tự đổi test fail thành pass. Load test chỉ báo thông số đã đo trên cấu hình cụ thể, không cam kết microservices nhanh hơn monolith.
