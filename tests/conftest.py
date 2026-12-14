@@ -228,7 +228,9 @@ def fresh_identity_now(request):
     to real time: PyJWT checks token expiry against the real clock. All test modules load at the
     start of a run, so in a run longer than an access token's 15 minutes the tokens of later
     modules were already expired and the tests failed with 401. Modules read NOW at call time,
-    so setting it here is enough; it is set back afterwards.
+    so setting it here is enough; it is set back afterwards. Every module sharing that NOW is
+    updated, not only the running one: tests also call helpers of other modules
+    (``test_identity_google_api``), which read their own module's NOW.
     """
     import datetime as dt
     import sys
@@ -243,9 +245,18 @@ def fresh_identity_now(request):
         yield
         return
     previous = auth.NOW
+    sharing = [
+        loaded
+        for loaded in list(sys.modules.values())
+        # __dict__, not getattr: some loaded modules import lazily on attribute access.
+        if getattr(loaded, "__dict__", {}).get("NOW") is previous
+        and loaded.__name__ not in KEEP_LOAD_TIME_NOW
+    ]
     fresh = dt.datetime.now(dt.UTC).replace(microsecond=0)
-    auth.NOW = module.NOW = fresh
+    for loaded in sharing:
+        loaded.NOW = fresh
     try:
         yield
     finally:
-        auth.NOW = module.NOW = previous
+        for loaded in sharing:
+            loaded.NOW = previous
