@@ -50,6 +50,7 @@ Trạng thái: ACCEPTED hoặc SUPERSEDED. Không sửa đè quyết định cũ
 | IDN-22 | `proxy_headers=False`: không tin `X-Forwarded-*` | ACCEPTED |
 | IDN-23 | `purge-sessions` và index `ix_refresh_sessions_replaced_by_id` (migration 0003) | ACCEPTED |
 | IDN-24 | Giới hạn tần suất của Identity (D.1 đến D.10; D.5 sửa bằng cookie thiết bị) | ACCEPTED |
+| IDN-25 | Quên mật khẩu: link một lần qua email, Identity tự gửi SMTP | PROPOSED |
 
 Tham chiếu sang file chung: cookie (DEC-16), Origin/Referer (DEC-17), popup Google (DEC-18),
 Gateway (DEC-15), bootstrap ADMIN (DEC-19), giới hạn tần suất và 429 (DEC-20).
@@ -295,3 +296,30 @@ Gateway (DEC-15), bootstrap ADMIN (DEC-19), giới hạn tần suất và 429 (D
 - **Hệ quả / công việc phát sinh:** Web hiện câu "thử quá nhiều lần, thử lại sau N phút" cho login và register (N làm tròn lên từ `details.retryAfterSeconds`). Cấu hình ngưỡng sẽ thêm vào `Settings`. Hàng đợi Argon2 không giới hạn (D.13) và các điểm D.12 đến D.14 chỉ là đề xuất, chưa phải quyết định.
 - **Chạm ra ngoài Identity:** Contract 429 đã merge ở dạng đề xuất (`docs/contracts/HTTP-API.md:110`, `:201-208`; `docs/contracts/openapi.yaml`, ba endpoint). Gateway chuyển tiếp `Retry-After` (`apps/api-gateway/src/commerce_gateway/identity.py:29`, `:31`). Phần cross-service ghi ở DEC-20.
 - **Tài liệu, contract và test cần đổi:** khi triển khai: test race (`asyncio.Barrier`), test 429 cho ba endpoint, test `/users/me` không bao giờ 429; cập nhật `HTTP-API.md` mục 5B bỏ nhãn "đề xuất" khi chạy thật.
+
+**IDN-25 — Quên mật khẩu**
+
+- **Ngày / người đề xuất / người duyệt:** 15/12/2026 / Claude theo yêu cầu của thong0609 (kế hoạch nâng cấp, đợt 1) / chưa duyệt, cần vq xem
+- **Trạng thái:** PROPOSED
+- **Bối cảnh và vấn đề:** Khách quên mật khẩu không có đường nào lấy lại tài khoản. Tài khoản chỉ đăng nhập Google muốn thêm mật khẩu cũng không có đường.
+- **Quyết định:**
+  - `POST /auth/password/forgot` luôn trả 202, gửi email chứa link `/reset-password#token=...` cho tài khoản ACTIVE.
+  - `POST /auth/password/reset` đặt mật khẩu mới và thu hồi mọi refresh session.
+  - Bảng `password_reset_tokens` (migration 0004) chỉ lưu SHA-256 của token 256 bit. Link dùng một lần, hết hạn sau 30 phút (`RESET_LINK_TTL_MINUTES`). Link mới làm link cũ hết dùng được: hàng user bị khóa trong lúc đó.
+  - Giới hạn 3 yêu cầu mỗi giờ cho mỗi email, đếm mọi request (IDN-24).
+- **Lý do và phương án đã cân nhắc:**
+  - **Identity tự gửi SMTP sau response**, không qua notification-service: service đó lưu nội dung email vào database, mà nội dung này chứa link còn dùng được. Không cần outbox hay broker cho Identity.
+  - Đổi lại, email gửi lỗi thì mất, không thử lại; người dùng yêu cầu link mới.
+  - Token đặt sau `#` để không lọt vào log web hay `Referer`.
+  - Mọi lỗi của link trả chung 400 `RESET_LINK_INVALID`.
+- **Hệ quả / công việc phát sinh:**
+  - Thời gian trả lời của `forgot` có khác chút giữa email có và không có tài khoản: thêm một lần ghi database. Đây là cùng mức chấp nhận như tra cứu email lúc login.
+  - Dòng `password_reset_tokens` chưa được `purge-sessions` dọn.
+  - Bộ đếm nằm trong bộ nhớ, cùng giới hạn như IDN-24 (D.2).
+- **Chạm ra ngoài Identity:**
+  - Gateway thêm hai route và nhận 202 không body.
+  - Web thêm trang `/forgot-password`, `/reset-password` và link "Quên mật khẩu?".
+  - Docker: Identity dùng chung cấu hình SMTP với notification; Mailpit chạy mặc định.
+- **Tài liệu, contract và test:**
+  - Tài liệu: `docs/contracts/HTTP-API.md` mục 5B, `docs/contracts/openapi.yaml`.
+  - Test: `tests/test_identity_password_reset.py`, `tests/test_gateway_identity.py`, web `tests/password-reset.test.ts`, `tests/browser/password-reset.spec.ts`.

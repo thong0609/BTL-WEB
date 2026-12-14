@@ -442,7 +442,9 @@ class LocalStack:
                     values["DB_SSL_CA_FILE"] = f"/run/commerce-certs/{service}.crt"
             if service in MESSAGING:
                 values.update(self.broker_env(container=True))
-            if service == "notification-service" and values.get("SMTP_HOST", "127.0.0.1") in {
+            if service in {"identity-service", "notification-service"} and values.get(
+                "SMTP_HOST", "127.0.0.1"
+            ) in {
                 "127.0.0.1",
                 "localhost",
                 "::1",

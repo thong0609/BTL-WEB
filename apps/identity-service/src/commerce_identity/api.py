@@ -1,9 +1,9 @@
 """Public authentication routes (mounted under /api/v1)."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, Header, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Header, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from commerce_backend_common.errors import ServiceError
@@ -21,6 +21,7 @@ from commerce_identity.components import AuthComponents, get_auth, get_rate_limi
 from commerce_identity.db import session_dependency
 from commerce_identity.google_service import list_identities
 from commerce_identity.origins import require_trusted_origin
+from commerce_identity.password_reset import request_password_reset, reset_password
 from commerce_identity.rate_limit import (
     RateLimits,
     counts_always,
@@ -28,11 +29,14 @@ from commerce_identity.rate_limit import (
     email_key,
     rate_limited,
 )
+from commerce_identity.reset_mail import ResetMailer
 from commerce_identity.schemas import (
+    ForgotPasswordRequest,
     IdentitiesResponse,
     IdentityResponse,
     LoginRequest,
     RegisterRequest,
+    ResetPasswordRequest,
     TokenResponse,
     UserResponse,
 )
@@ -46,6 +50,14 @@ users_router = APIRouter(prefix="/api/v1/users", tags=["users"])
 SessionDep = Annotated[AsyncSession, Depends(session_dependency)]
 AuthDep = Annotated[AuthComponents, Depends(get_auth)]
 LimitsDep = Annotated[RateLimits, Depends(get_rate_limits)]
+
+
+def _get_mailer(request: Request) -> ResetMailer:
+    mailer: ResetMailer = request.app.state.reset_mailer
+    return mailer
+
+
+MailerDep = Annotated[ResetMailer, Depends(_get_mailer)]
 
 
 def _check_origin(request: Request, auth: AuthDep) -> None:
@@ -193,6 +205,46 @@ async def logout(
     )
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@router.post("/password/forgot", status_code=202)
+async def forgot_password(
+    body: ForgotPasswordRequest,
+    background: BackgroundTasks,
+    session: SessionDep,
+    auth: AuthDep,
+    limits: LimitsDep,
+    mailer: MailerDep,
+) -> Response:
+    # The same 202 whether or not the email has an account, and every request counts, so
+    # neither the answer nor the limit says which emails are registered. The email is sent
+    # after the response, so the time taken does not say it either.
+    async with rate_limited(
+        limits.store,
+        limits.forgot_password,
+        email_key(body.email),
+        counts=counts_always,
+        reset_on_success=False,
+    ):
+        issued = await request_password_reset(
+            session,
+            email=body.email,
+            ttl=timedelta(minutes=mailer.ttl_minutes),
+            clock=auth.clock,
+        )
+    if issued is not None:
+        background.add_task(mailer.send, issued, body.locale)
+    return Response(status_code=202, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/password/reset", status_code=204)
+async def password_reset(
+    body: ResetPasswordRequest, session: SessionDep, auth: AuthDep
+) -> Response:
+    # No rate limit: a token is 256 random bits, so there is nothing to guess, and a dead link
+    # is refused before any password is hashed.
+    await reset_password(session, token=body.token, new_password=body.password, clock=auth.clock)
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
 
 @users_router.get("/me", response_model=UserResponse)

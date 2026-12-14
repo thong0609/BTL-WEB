@@ -22,7 +22,12 @@ from commerce_identity.models import RefreshSession, User, UserIdentity
 def test_identity_mapping_compiles_for_postgresql():
     configure_mappers()
     tables = Base.metadata.sorted_tables
-    assert {table.name for table in tables} == {"users", "refresh_sessions", "user_identities"}
+    assert {table.name for table in tables} == {
+        "users",
+        "refresh_sessions",
+        "user_identities",
+        "password_reset_tokens",
+    }
     dialect = postgresql.dialect()
     for table in tables:
         assert table.schema == SPEC.schema
@@ -290,6 +295,17 @@ def test_identity_runtime_migration_and_rotation(postgres_test):
                 {"ck_user_identities_provider_valid"},
                 set(),
             ),
+            (
+                "password_reset_tokens",
+                "pk_password_reset_tokens",
+                {"fk_password_reset_tokens_user_id_users"},
+                {"uq_password_reset_tokens_token_hash"},
+                {"ck_password_reset_tokens_token_hash_format"},
+                {
+                    "ix_password_reset_tokens_user_id_used_at",
+                    "ix_password_reset_tokens_expires_at",
+                },
+            ),
         )
 
         def check_schema(sync_conn):
@@ -300,6 +316,7 @@ def test_identity_runtime_migration_and_rotation(postgres_test):
                 "users",
                 "refresh_sessions",
                 "user_identities",
+                "password_reset_tokens",
             }
             for table, pk, fks, uniques, checks, indexes in EXPECTED:
                 assert inspector.get_pk_constraint(table, schema=SPEC.schema)["name"] == pk

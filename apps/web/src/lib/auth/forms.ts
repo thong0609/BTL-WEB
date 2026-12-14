@@ -23,6 +23,7 @@ export type RegisterInput = {
   confirmPassword: string;
 };
 export type RegisterValue = { fullName: string; email: string; password: string };
+export type NewPasswordInput = { password: string; confirmPassword: string };
 
 // Same rule as the server's JSON Schema maxLength/minLength: count code points, not UTF-16 units.
 function length(text: string): number {
@@ -51,6 +52,34 @@ export function validateLogin(input: LoginInput): FormResult<LoginInput, "email"
   return { ok: true, value: { email: input.email.trim(), password: input.password } };
 }
 
+export function validateForgot(input: { email: string }): FormResult<{ email: string }, "email"> {
+  const emailError = checkEmail(input.email);
+  if (emailError) return { ok: false, errors: { email: emailError } };
+  return { ok: true, value: { email: input.email.trim() } };
+}
+
+function checkNewPassword(
+  input: NewPasswordInput,
+  errors: Partial<Record<"password" | "confirmPassword", FieldErrorCode>>,
+): void {
+  if (input.password === "") errors.password = "required";
+  else if (length(input.password) < PASSWORD_MIN_LENGTH) errors.password = "too_short";
+  else if (length(input.password) > PASSWORD_MAX_LENGTH) errors.password = "too_long";
+  // Only compare once the password itself is acceptable, so one mistake shows one message.
+  if (!errors.password && input.confirmPassword !== input.password) {
+    errors.confirmPassword = "mismatch";
+  }
+}
+
+export function validateNewPassword(
+  input: NewPasswordInput,
+): FormResult<{ password: string }, "password" | "confirmPassword"> {
+  const errors: Partial<Record<"password" | "confirmPassword", FieldErrorCode>> = {};
+  checkNewPassword(input, errors);
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, value: { password: input.password } };
+}
+
 export function validateRegister(
   input: RegisterInput,
 ): FormResult<RegisterValue, "fullName" | "email" | "password" | "confirmPassword"> {
@@ -65,14 +94,7 @@ export function validateRegister(
   const emailError = checkEmail(input.email);
   if (emailError) errors.email = emailError;
 
-  if (input.password === "") errors.password = "required";
-  else if (length(input.password) < PASSWORD_MIN_LENGTH) errors.password = "too_short";
-  else if (length(input.password) > PASSWORD_MAX_LENGTH) errors.password = "too_long";
-
-  // Only compare once the password itself is acceptable, so one mistake shows one message.
-  if (!errors.password && input.confirmPassword !== input.password) {
-    errors.confirmPassword = "mismatch";
-  }
+  checkNewPassword(input, errors);
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {
@@ -108,7 +130,11 @@ export function retryAfterMinutes(error: ApiError): number | null {
   return Math.ceil(seconds / 60);
 }
 
-export function describeAuthError(error: unknown, action: "login" | "register", m: Messages): string {
+export function describeAuthError(
+  error: unknown,
+  action: "login" | "register" | "forgot" | "reset",
+  m: Messages,
+): string {
   if (!(error instanceof ApiError)) return m.errors.generic;
   if (["NETWORK_ERROR", "REQUEST_TIMEOUT"].includes(error.code) || error.status === 503) {
     return m.errors.network;
@@ -123,6 +149,13 @@ export function describeAuthError(error: unknown, action: "login" | "register", 
     // so telling the user the account is locked reveals nothing to someone who does not hold it.
     if (error.status === 403) return m.auth.accountDisabled;
     if (error.status === 401 || error.status === 400) return m.auth.loginRejected;
+    return m.errors.generic;
+  }
+  if (action === "forgot") return error.status === 400 ? m.auth.fields.invalid_email : m.errors.generic;
+  if (action === "reset") {
+    // Every dead link gets the same answer from the server; a too-short password is caught here first.
+    if (error.code === "RESET_LINK_INVALID") return m.auth.reset.linkInvalid;
+    if (error.status === 400) return m.auth.registerInvalid;
     return m.errors.generic;
   }
   if (error.status === 409) return m.auth.emailTaken;

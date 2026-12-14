@@ -144,6 +144,50 @@
           "$ref": "#/components/responses/Conflict"
         "503":
           "$ref": "#/components/responses/Unavailable"
+  "/auth/password/forgot":
+    "post":
+      "operationId": "post_auth_password_forgot"
+      "tags":
+        - "auth"
+      "summary": "Email a one-time link to set a new password"
+      "description": "Always 202 for a valid body, whether or not the email has an account, so the answer does not reveal which emails are registered. An ACTIVE account gets one email; asking again makes older links stop working. The email is sent after the response."
+      "security": []
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/ForgotPassword"
+      "responses":
+        "202":
+          "description": "Accepted. No body."
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "429":
+          "$ref": "#/components/responses/RateLimited"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
+  "/auth/password/reset":
+    "post":
+      "operationId": "post_auth_password_reset"
+      "tags":
+        - "auth"
+      "summary": "Set a new password with the emailed link"
+      "description": "The link works once and expires (30 minutes by default). Success signs the account out of every session. A link that was never issued, was used, expired, was replaced by a newer one or belongs to a disabled account gets the same 400 RESET_LINK_INVALID."
+      "security": []
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/ResetPassword"
+      "responses":
+        "204":
+          "description": "Password set; every refresh session revoked."
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
   "/auth/google/start":
     "get":
       "operationId": "get_auth_google_start"
@@ -1960,6 +2004,39 @@
       "required":
         - "email"
         - "fullName"
+        - "password"
+      "additionalProperties": false
+    "ForgotPassword":
+      "type": "object"
+      "properties":
+        "email":
+          "type": "string"
+          "format": "email"
+          "maxLength": 254
+        "locale":
+          "type": "string"
+          "enum":
+            - "vi"
+            - "en"
+          "default": "vi"
+      "required":
+        - "email"
+      "additionalProperties": false
+    "ResetPassword":
+      "type": "object"
+      "properties":
+        "token":
+          "type": "string"
+          "minLength": 1
+          "maxLength": 128
+          "description": "The value after #token= in the emailed link."
+        "password":
+          "type": "string"
+          "minLength": 10
+          "maxLength": 128
+          "format": "password"
+      "required":
+        - "token"
         - "password"
       "additionalProperties": false
     "Login":

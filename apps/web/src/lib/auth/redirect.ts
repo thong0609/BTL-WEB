@@ -5,8 +5,8 @@ const MAX_LENGTH = 2048;
 // Used only to resolve the path the way a browser would. The host is never part of the result.
 // A path starting with a single "/" always stays on this base, so no separate origin check.
 const BASE = "http://redirect.invalid";
-// Never send a user straight back to the login or register pages (redirect loop).
-const AUTH_PAGES = ["/login", "/register"];
+// Never send a user straight back to the sign-in pages (redirect loop), nor to a password reset.
+const AUTH_PAGES = ["/login", "/register", "/forgot-password", "/reset-password"];
 
 function isAuthPage(pathname: string): boolean {
   return AUTH_PAGES.some((page) => pathname === page || pathname.startsWith(`${page}/`));

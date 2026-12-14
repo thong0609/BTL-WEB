@@ -51,6 +51,13 @@ test("invalid successful JSON is rejected; 204 is supported", async () => {
   assert.equal(await createApiClient()("/products"), undefined);
 });
 
+test("202 without a body is accepted; 202 with JSON still returns the JSON", async () => {
+  globalThis.fetch = async () => new Response(null, { status: 202 });
+  assert.equal(await createApiClient()("/auth/password/forgot"), undefined);
+  globalThis.fetch = async () => Response.json({ status: "PROCESSING" }, { status: 202 });
+  assert.deepEqual(await createApiClient()("/orders/x/payment"), { status: "PROCESSING" });
+});
+
 test("connection failure is sanitized", async () => {
   globalThis.fetch = async () => { throw new Error("private URL"); };
   await assert.rejects(createApiClient()("/health/catalog"), { code: "NETWORK_ERROR" });

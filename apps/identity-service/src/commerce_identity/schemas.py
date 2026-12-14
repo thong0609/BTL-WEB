@@ -64,6 +64,21 @@ class LoginRequest(ApiModel):
     password: LoginPassword
 
 
+class ForgotPasswordRequest(ApiModel):
+    email: Email
+    # Language of the email. The web sends the language the page is shown in.
+    locale: Literal["vi", "en"] = "vi"
+
+
+# Loose on purpose: a value of the wrong shape gets the same 400 as an expired link.
+ResetToken = Annotated[str, StringConstraints(strict=True, min_length=1, max_length=128)]
+
+
+class ResetPasswordRequest(ApiModel):
+    token: ResetToken
+    password: NewPassword
+
+
 class LinkBeginRequest(ApiModel):
     password: LoginPassword
 

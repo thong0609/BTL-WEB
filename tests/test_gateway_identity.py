@@ -2,6 +2,7 @@
 
 import asyncio
 import base64
+import json
 from uuid import uuid4
 
 import httpx
@@ -40,6 +41,8 @@ ROUTES = [
     ("POST", "/api/v1/auth/login"),
     ("POST", "/api/v1/auth/refresh"),
     ("POST", "/api/v1/auth/logout"),
+    ("POST", "/api/v1/auth/password/forgot"),
+    ("POST", "/api/v1/auth/password/reset"),
     ("GET", "/api/v1/users/me"),
     ("GET", "/api/v1/users/me/identities"),
     ("GET", "/api/v1/auth/google/start"),
@@ -404,3 +407,14 @@ def test_register_login_refresh_logout_through_gateway(identity_database):  # no
     assert results["logout"].status_code == 204
     assert "Max-Age=0" in results["logout"].headers["set-cookie"]
     assert results["after"].status_code == 401
+
+
+def test_forgot_password_202_reaches_the_browser_with_no_body():
+    app, seen = gateway(lambda request: httpx.Response(202, headers={"cache-control": "no-store"}))
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/auth/password/forgot", json={"email": "a@b.co", "locale": "en"}
+        )
+    assert response.status_code == 202 and response.content == b""
+    assert response.headers["cache-control"] == "no-store"
+    assert json.loads(seen[0].content) == {"email": "a@b.co", "locale": "en"}

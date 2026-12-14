@@ -35,6 +35,10 @@ export type Api = {
   login?: (n: number) => Reply | Promise<Reply>;
   register?: (n: number) => Reply | Promise<Reply>;
   linkBegin?: (n: number) => Reply | Promise<Reply>;
+  /** POST /auth/password/forgot. Default: 202 with no body. */
+  forgot?: (n: number) => Reply | Promise<Reply>;
+  /** POST /auth/password/reset. Default: 204. */
+  reset?: (n: number) => Reply | Promise<Reply>;
   identities: { hasPassword: boolean; google: string | null };
   /** What the popup page does when the app opens /auth/google/start?display=popup (the stub page is the response). */
   popup: PopupMode;
@@ -57,7 +61,9 @@ export function apiError(status: number, code: string) {
 
 async function reply(route: Route, value: Reply) {
   if (value.delayMs) await new Promise((resolve) => setTimeout(resolve, value.delayMs));
-  if (value.status === 204) return route.fulfill({ status: 204, headers: { "Cache-Control": "no-store" } });
+  if (value.status === 204 || (value.status === 202 && value.json === undefined)) {
+    return route.fulfill({ status: value.status, headers: { "Cache-Control": "no-store" } });
+  }
   return route.fulfill({
     status: value.status,
     json: value.json ?? {},
@@ -148,6 +154,14 @@ export async function installApi(context: BrowserContext, initial: Partial<Api> 
       const n = nth("register");
       if (api.register) return reply(route, await api.register(n));
       return reply(route, { status: 201, json: USER });
+    }
+    if (path === "/auth/password/forgot" && method === "POST") {
+      const n = nth("forgot");
+      return reply(route, api.forgot ? await api.forgot(n) : { status: 202 });
+    }
+    if (path === "/auth/password/reset" && method === "POST") {
+      const n = nth("reset");
+      return reply(route, api.reset ? await api.reset(n) : { status: 204 });
     }
     if (path === "/auth/logout") {
       api.hasSession = false;
