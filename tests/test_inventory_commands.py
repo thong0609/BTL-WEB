@@ -2,7 +2,7 @@
 
 import asyncio
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -10,7 +10,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
-from sqlalchemy import event, select
+from sqlalchemy import event, func, select
 from test_inventory_api import inventory_database, sql  # noqa: F401
 
 from commerce_backend_common.database import Database
@@ -344,7 +344,8 @@ def test_outbox_unknown_publish_outcome_retries_same_id(inv02):
         assert not await publish_one(database, publisher)
         async with database.session() as session, session.begin():
             row = await session.get(OutboxMessage, row.id)
-            row.next_attempt_at = datetime.now(UTC) - timedelta(seconds=1)
+            # The database's clock, as publish_one uses.
+            row.next_attempt_at = func.now() - timedelta(seconds=1)
         publisher.failing = False
         assert await publish_one(database, publisher)
         assert publisher.seen[0] == publisher.seen[1]
@@ -472,7 +473,7 @@ def test_outbox_concurrent_workers_and_recovery_after_cancel(inv02):
         assert row.status == "PROCESSING" and row.attempt_count == 1
         async with database.session() as session, session.begin():
             row = await session.get(OutboxMessage, row.id)
-            row.locked_until = datetime.now(UTC) - timedelta(seconds=1)
+            row.locked_until = func.now() - timedelta(seconds=1)
         blocked.set()
         assert await publish_one(database, publisher)
         assert publisher.events[0] == publisher.events[1]
