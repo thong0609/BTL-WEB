@@ -6,7 +6,7 @@ import { Suspense, useSyncExternalStore } from "react";
 import { useMessages } from "@/i18n/client";
 import type { AuthUser } from "@/lib/auth/session";
 import { readCart } from "@/lib/order-intent";
-import { ADMIN_LINKS, SITE_NAME } from "@/lib/site";
+import { SITE_NAME } from "@/lib/site";
 import { LanguageSwitcher } from "./language-switcher";
 import { SearchBox } from "./search-box";
 import { useCategories } from "./use-categories";
@@ -58,28 +58,12 @@ export function SiteHeader({
   onLogout: () => void;
 }) {
   const m = useMessages();
-  const pathname = usePathname();
   const inCart = useSyncExternalStore(subscribeCart, cartCount, () => 0);
   const isAdmin = user?.role === "ADMIN";
   const navLink = "whitespace-nowrap rounded-md px-3 py-2 text-sm text-ink-soft hover:bg-alu hover:text-ink";
 
   return (
     <header className="sticky top-0 z-40 border-b border-rule bg-white">
-      {isAdmin && (
-        <div className="bg-ink text-white/80">
-          <nav aria-label={m.nav.admin} className="mx-auto flex max-w-6xl items-center gap-1 overflow-x-auto px-4 py-1.5 text-sm sm:px-6">
-            <span className="mr-2 text-white/60">{m.nav.admin}</span>
-            {ADMIN_LINKS.map((link) => {
-              const selected = link.href === "/admin" ? pathname === "/admin" : pathname.startsWith(link.href);
-              return (
-                <Link key={link.href} href={link.href} aria-current={selected ? "page" : undefined} className={`whitespace-nowrap rounded px-2.5 py-1 ${selected ? "bg-white/15 text-white" : "hover:bg-white/10 hover:text-white"}`}>
-                  {m.nav.adminLinks[link.key]}
-                </Link>
-              );
-            })}
-          </nav>
-        </div>
-      )}
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-3 py-3 sm:gap-x-6">
           <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label={m.nav.homeAria(SITE_NAME)}>
@@ -91,7 +75,9 @@ export function SiteHeader({
           </Suspense>
           <nav aria-label={m.nav.main} className="ml-auto flex items-center gap-1 md:ml-0">
             <LanguageSwitcher className="mr-1" />
-            {!isAdmin && <Link href="/orders" className={`hidden sm:block ${navLink}`}>{m.nav.myOrders}</Link>}
+            {isAdmin
+              ? <Link href="/admin" className={`font-medium text-cobalt ${navLink}`}>{m.nav.admin}</Link>
+              : <Link href="/orders" className={`hidden sm:block ${navLink}`}>{m.nav.myOrders}</Link>}
             {user ? (
               <>
                 <Link href="/account" className={`max-w-28 truncate font-medium text-ink sm:max-w-40 ${navLink}`}>{user.fullName}</Link>

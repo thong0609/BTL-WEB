@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useMessages } from "@/i18n/client";
@@ -14,6 +14,18 @@ import { SiteHeader } from "@/components/shop/site-header";
 // Order pages use the one session of the site (AuthProvider): there is no second login, no
 // second refresh, and logging out anywhere ends access here too.
 export type Session = { user: AuthUser; request: OrderRequester };
+
+/** The signed-in user and the logout action, for the store header and the admin shell alike. */
+export type SiteSession = { user: AuthUser | null; anonymous: boolean; busy: boolean; logout: () => void };
+const SiteSessionContext = createContext<SiteSession>({ user: null, anonymous: false, busy: false, logout: () => {} });
+export function useSiteSession(): SiteSession {
+  return useContext(SiteSessionContext);
+}
+
+/** /admin and everything under it has its own layout instead of the store's header and footer. */
+export function isAdminPath(pathname: string): boolean {
+  return pathname === "/admin" || pathname.startsWith("/admin/");
+}
 
 function clearPendingOrders() {
   try { clearOrderSession(sessionStorage); } catch { /* Storage can be unavailable. */ }
@@ -29,6 +41,7 @@ export function OrderSessionProvider({ children }: { children: ReactNode }) {
   // A flag, not the text: the message follows the language if it changes meanwhile.
   const [error, setError] = useState(false);
   const wasSignedIn = useRef(false);
+  const admin = isAdminPath(usePathname());
 
   useEffect(() => {
     if (wasSignedIn.current && auth.state.status === "anonymous") clearPendingOrders();
@@ -44,11 +57,13 @@ export function OrderSessionProvider({ children }: { children: ReactNode }) {
     finally { setBusy(false); }
   }
 
-  return <>
-    <SiteHeader user={user} anonymous={auth.state.status === "anonymous"} busy={busy} onLogout={() => void logout()} />
+  const anonymous = auth.state.status === "anonymous";
+  const site = { user, anonymous, busy, logout: () => void logout() };
+  return <SiteSessionContext.Provider value={site}>
+    {!admin && <SiteHeader user={user} anonymous={anonymous} busy={busy} onLogout={site.logout} />}
     {error && <p role="alert" className="alert-error mx-auto mt-3 max-w-7xl">{m.session.logoutUnconfirmed}</p>}
     {children}
-  </>;
+  </SiteSessionContext.Provider>;
 }
 
 /** Renders order content for a signed-in user of the right role; otherwise sends them to /login. */

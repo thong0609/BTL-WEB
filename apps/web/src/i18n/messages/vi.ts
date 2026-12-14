@@ -26,6 +26,7 @@ export const vi = {
     allCategories: "Tất cả",
     admin: "Quản trị",
     adminLinks: {
+      overview: "Tổng quan",
       orders: "Đơn hàng",
       products: "Sản phẩm",
       categories: "Danh mục",
@@ -401,6 +402,18 @@ export const vi = {
   },
   admin: {
     title: "Quản trị cửa hàng",
+    shell: {
+      name: "Quản trị",
+      sections: "Khu quản trị",
+      openMenu: "Mở menu quản trị",
+      closeMenu: "Đóng menu quản trị",
+      backToStore: "Về cửa hàng",
+      signedInAs: (name: string) => `Đăng nhập: ${name}`,
+    },
+    system: {
+      title: "Hệ thống",
+      lead: "Kiểm tra web có gọi được các dịch vụ phía sau hay không.",
+    },
     areas: {
       orders: { title: "Đơn hàng", text: "Xác nhận, giao, hoàn tất hoặc hủy đơn." },
       products: { title: "Sản phẩm", text: "Tạo, sửa giá và thông số, ảnh, trạng thái bán." },

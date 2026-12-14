@@ -24,6 +24,7 @@ export const en: Messages = {
     allCategories: "All",
     admin: "Admin",
     adminLinks: {
+      overview: "Overview",
       orders: "Orders",
       products: "Products",
       categories: "Categories",
@@ -398,6 +399,18 @@ export const en: Messages = {
   },
   admin: {
     title: "Store administration",
+    shell: {
+      name: "Admin",
+      sections: "Admin sections",
+      openMenu: "Open the admin menu",
+      closeMenu: "Close the admin menu",
+      backToStore: "Back to the store",
+      signedInAs: (name) => `Signed in as ${name}`,
+    },
+    system: {
+      title: "System",
+      lead: "Check whether the web can reach the services behind it.",
+    },
     areas: {
       orders: { title: "Orders", text: "Confirm, ship, complete or cancel orders." },
       products: { title: "Products", text: "Create products; edit prices, specifications, images and sale status." },
