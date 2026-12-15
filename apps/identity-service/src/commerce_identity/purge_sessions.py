@@ -14,6 +14,10 @@ every row up to and including the boundary value, so a family is never cut in tw
 transaction per batch, committed before the next. A foreign key violation stops the command
 with an error; it is never skipped.
 
+Password reset links whose ``expires_at`` is earlier than the same cutoff are deleted too,
+after the sessions. Nothing points at those rows, so they go in batches chosen by ``LIMIT``.
+Their count is printed on a second line, only when there is one to report.
+
 The tool uses the service's own runtime database URL (``identity_runtime`` already has DELETE),
 so it grants nothing new.
 """
@@ -31,7 +35,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from commerce_backend_common.database import Database, DatabaseConfigurationError
 from commerce_identity.db import SPEC
-from commerce_identity.models import RefreshSession
+from commerce_identity.models import PasswordResetToken, RefreshSession
 from commerce_identity.settings import Settings
 
 COMMAND = "purge-sessions"
@@ -131,14 +135,51 @@ async def purge(database: Database, cutoff: datetime, batch_size: int) -> tuple[
         batches += 1
 
 
+async def count_expired_links(database: Database, cutoff: datetime) -> int:
+    async with database.session() as session:
+        result = await session.execute(
+            select(func.count())
+            .select_from(PasswordResetToken)
+            .where(PasswordResetToken.expires_at < cutoff)
+        )
+        return int(result.scalar_one())
+
+
+async def purge_links(database: Database, cutoff: datetime, batch_size: int) -> int:
+    """Delete every reset link with ``expires_at < cutoff``. Returns the number deleted."""
+    deleted = 0
+    while True:
+        batch = (
+            select(PasswordResetToken.id)
+            .where(PasswordResetToken.expires_at < cutoff)
+            .limit(batch_size)
+            .scalar_subquery()
+        )
+        async with database.session() as session:
+            result = await session.execute(
+                delete(PasswordResetToken).where(PasswordResetToken.id.in_(batch))
+            )
+            await session.commit()
+        removed = result.rowcount  # type: ignore[attr-defined]
+        if not removed:
+            return deleted
+        deleted += removed
+
+
 async def _run(
     settings: Settings, cutoff: datetime, batch_size: int, dry_run: bool
-) -> tuple[int, int]:
+) -> tuple[int, int, int]:
+    """Returns (session rows, batches, reset links)."""
     database = Database(settings, SPEC)
     try:
         if dry_run:
-            return await count_expired(database, cutoff), 0
-        return await purge(database, cutoff, batch_size)
+            return (
+                await count_expired(database, cutoff),
+                0,
+                await count_expired_links(database, cutoff),
+            )
+        rows, batches = await purge(database, cutoff, batch_size)
+        return rows, batches, await purge_links(database, cutoff, batch_size)
     finally:
         await database.close()
 
@@ -170,7 +211,9 @@ def run(
         return EXIT_FAILED
     cutoff = clock() - timedelta(days=arguments.older_than_days)
     try:
-        rows, batches = asyncio.run(_run(settings, cutoff, arguments.batch_size, arguments.dry_run))
+        rows, batches, links = asyncio.run(
+            _run(settings, cutoff, arguments.batch_size, arguments.dry_run)
+        )
     except _Stopped as stopped:
         reason = (
             "A batch ran past the database query timeout, so the purge stopped "
@@ -192,6 +235,12 @@ def run(
             "Nothing was deleted.",
             file=out_stream,
         )
+        if links:
+            print(
+                f"Dry run: {links} expired password reset links would be deleted.", file=out_stream
+            )
     else:
         print(f"Deleted {rows} rows in {batches} batches", file=out_stream)
+        if links:
+            print(f"Deleted {links} expired password reset links", file=out_stream)
     return EXIT_OK

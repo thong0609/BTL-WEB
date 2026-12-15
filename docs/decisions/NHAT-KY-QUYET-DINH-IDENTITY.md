@@ -314,7 +314,7 @@ Gateway (DEC-15), bootstrap ADMIN (DEC-19), giới hạn tần suất và 429 (D
   - Mọi lỗi của link trả chung 400 `RESET_LINK_INVALID`.
 - **Hệ quả / công việc phát sinh:**
   - Thời gian trả lời của `forgot` có khác chút giữa email có và không có tài khoản: thêm một lần ghi database. Đây là cùng mức chấp nhận như tra cứu email lúc login.
-  - Dòng `password_reset_tokens` chưa được `purge-sessions` dọn.
+  - `purge-sessions` xóa cả link đã hết hạn trước mốc `--older-than-days`.
   - Bộ đếm nằm trong bộ nhớ, cùng giới hạn như IDN-24 (D.2).
 - **Chạm ra ngoài Identity:**
   - Gateway thêm hai route và nhận 202 không body.
