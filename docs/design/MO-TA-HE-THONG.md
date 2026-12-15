@@ -1022,7 +1022,7 @@ MVP là bộ chức năng tối thiểu hoàn chỉnh để khách mua được 
 | Quản trị | Sản phẩm, danh mục, tồn, đơn, tổng quan đơn giản | Chưa quản lý nhân sự và phân quyền theo từng thao tác |
 | Thông báo | Phản hồi trên web, tra cứu trạng thái | Chưa email, SMS, push |
 | Báo cáo | Đếm đơn theo trạng thái, cảnh báo sắp hết | Chưa lợi nhuận hoặc kế toán |
-| Ngôn ngữ/tiền | Tiếng Việt, VND | Chưa đa ngôn ngữ/đa tiền tệ |
+| Ngôn ngữ/tiền | Giao diện và email tiếng Việt/tiếng Anh; nội dung danh mục, sản phẩm một ngôn ngữ; VND | Chưa dịch nội dung danh mục/sản phẩm, chưa đa tiền tệ |
 
 Các màn hình bắt buộc được liệt kê trong tài liệu mô tả website. Thông tin nhận hàng nhập lúc đặt; chưa có sổ địa chỉ. Chưa sửa đơn đã tạo: khách hủy và đặt lại khi đủ điều kiện.
 

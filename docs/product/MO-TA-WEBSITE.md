@@ -58,7 +58,7 @@ Khách chỉ được xem và thao tác với đơn hàng của chính mình. Kh
 - Đăng nhập bằng Google và liên kết tài khoản Google với tài khoản email đã có.
 - Thanh toán chuyển khoản qua payOS bằng mã VietQR (mục 8.2).
 - Email báo trạng thái đơn hàng cho khách (notification-service; ở máy dùng Mailpit để xem, không gửi ra ngoài).
-- Giao diện hai ngôn ngữ, tiếng Việt và tiếng Anh, chuyển bằng nút VI/EN.
+- Giao diện hai ngôn ngữ, tiếng Việt và tiếng Anh, chuyển bằng nút VI/EN. Song ngữ chỉ áp dụng cho chữ của giao diện (nút, nhãn, thông báo, email). Nội dung do admin nhập (tên và mô tả danh mục, tên, mô tả và thông số sản phẩm) chỉ có một bản, hiện đúng như admin nhập dù đang ở VI hay EN; dữ liệu mẫu viết bằng tiếng Việt.
 - Gợi ý tìm kiếm không phân biệt dấu tiếng Việt.
 - Giới hạn số lần đăng nhập, đăng ký sai (429) mà người khác không lợi dụng để khóa tài khoản của chủ.
 - Khu quản trị riêng có sidebar, trang tổng quan và số việc chờ cạnh từng mục.
