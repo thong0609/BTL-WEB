@@ -62,6 +62,8 @@ Khách chỉ được xem và thao tác với đơn hàng của chính mình. Kh
 - Gợi ý tìm kiếm không phân biệt dấu tiếng Việt.
 - Giới hạn số lần đăng nhập, đăng ký sai (429) mà người khác không lợi dụng để khóa tài khoản của chủ.
 - Khu quản trị riêng có sidebar, trang tổng quan và số việc chờ cạnh từng mục.
+- Quên mật khẩu: link đặt lại qua email, dùng một lần.
+- Giá gạch ngang và phần trăm giảm khi hạ giá. Hệ thống tự lấy từ lịch sử giá (giá thấp nhất 30 ngày trước khi hạ), admin không nhập tay được, nên không thể làm "giảm giá ảo".
 
 ### 4.2. Giới hạn để phù hợp 8 tuần
 

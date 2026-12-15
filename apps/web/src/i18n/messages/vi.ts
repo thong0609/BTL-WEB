@@ -153,6 +153,12 @@ export const vi = {
     generic: "Đã có lỗi xảy ra. Vui lòng thử lại sau.",
     detail: (text: string) => `(Chi tiết: ${text})`,
   },
+  price: {
+    now: "Giá bán",
+    was: "Giá trước khi giảm",
+    saved: (percent: number) => `Giảm ${percent}%`,
+    lowestBefore: "Giá gạch ngang là giá thấp nhất của sản phẩm trong 30 ngày trước khi giảm.",
+  },
   auth: {
     email: "Email",
     password: "Mật khẩu",
@@ -572,6 +578,12 @@ export const vi = {
       hide: "Ẩn danh mục",
       show: "Hiện danh mục",
     },
+    pricePreview: {
+      rule: "Giá gạch ngang do hệ thống tự tính: chỉ hiện khi giá mới thấp hơn giá thấp nhất của 30 ngày qua, và hiện tối đa 30 ngày.",
+      willShow: "Trang khách sẽ hiện:",
+      noHistory: "Không hiện giảm giá: sản phẩm chưa có đủ 30 ngày lịch sử giá.",
+      noSale: (lowest: string) => `Không hiện giảm giá: giá mới chưa thấp hơn giá thấp nhất 30 ngày qua (${lowest}).`,
+    },
     productForm: {
       nameRequired: "Tên sản phẩm không được để trống.",
       skuRequired: "Mã SKU không được để trống.",
@@ -632,6 +644,7 @@ export const vi = {
       identity: "Thông tin định danh & Giá",
       name: "Tên sản phẩm",
       price: "Giá niêm yết",
+      saleUntil: (date: string) => `đang hiện giảm giá đến ${date}`,
       sku: "Mã SKU",
       version: "Phiên bản dữ liệu (expectedVersion)",
       changeStatus: "Đổi trạng thái sản phẩm:",

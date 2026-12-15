@@ -16,6 +16,7 @@ Ngày lập 24/10/2026. Phân biệt **đã xác nhận bởi người dùng** v
 | DEC-10 | Quote không giữ giá/tồn; kiểm tra lại lúc tạo | Đề xuất mới | Thêm endpoint quote; PRICE_CHANGED yêu cầu xác nhận lại |
 | DEC-11 | Khách chưa hủy khi PENDING; không tự hết hạn giữ | Đề xuất MVP | Cần job cảnh báo/đối chiếu để không mất dấu tiến trình |
 | DEC-12 | Kubernetes/tracing nâng cao sau MVP | Đề xuất | Chỉ đổi nếu môn học bắt buộc, phải điều chỉnh thời gian |
+| DEC-21 | Giá gạch ngang tự tính từ lịch sử giá, không nhập tay | Đề xuất | Chặn "giảm giá ảo"; sản phẩm mới phải đủ 30 ngày lịch sử mới hiện giảm |
 
 ## Các mục cần chốt trong buổi khởi động
 
@@ -401,3 +402,28 @@ Hệ quả / công việc phát sinh:
 Tài liệu, contract và test cần đổi:
 Thay thế quyết định nào (nếu có):
 ```
+
+### DEC-21 — Giá gạch ngang lấy từ lịch sử giá
+
+- **Ngày:** 15/12/2026
+- **Người đề xuất:** Claude theo yêu cầu của thong0609 (kế hoạch nâng cấp, đợt 1)
+- **Người duyệt:** Chưa có
+- **Trạng thái:** PROPOSED
+
+#### Bối cảnh và vấn đề
+
+Trang bán hàng thường hiện giá cũ gạch ngang và phần trăm giảm. Nếu admin tự gõ giá cũ thì có thể ghi một con số bịa ra cho mức giảm trông lớn ("giảm giá ảo"). Đây là quảng cáo gian dối, bị cấm theo quy định về khuyến mại và bảo vệ người tiêu dùng.
+
+#### Quyết định
+
+- Catalog ghi lịch sử mỗi lần đổi giá vào bảng `product_prices`.
+- Khi hạ giá, giá gạch ngang là giá thấp nhất trong 30 ngày trước đó, giống cách luật EU định nghĩa giá trước khi giảm. Chỉ hiện khi cao hơn giá mới và sản phẩm có đủ 30 ngày lịch sử. Nhãn hiện tối đa 30 ngày; tăng giá thì mất.
+- Không có API nào cho client đặt giá gạch ngang. Database kiểm tra giá gạch ngang luôn lớn hơn giá bán.
+- Order, giỏ hàng và thanh toán không đổi: tiền khách trả vẫn là `priceAmount`.
+
+#### Hệ quả
+
+- Dữ liệu demo tạo qua API không có lịch sử 30 ngày, nên không hiện giảm giá. Muốn demo thì phải lùi lịch sử giá bằng SQL trên database dev.
+- Thời gian sản phẩm ở trạng thái DRAFT vẫn tính vào lịch sử.
+- Chưa có bộ lọc "đang giảm giá".
+- Tài liệu: `docs/contracts/HTTP-API.md` (mục Catalog), `docs/contracts/openapi.yaml`. Test: `tests/test_catalog_pricing.py`, web `tests/pricing.test.ts`, `tests/browser/price.spec.ts`.

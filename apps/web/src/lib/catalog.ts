@@ -35,6 +35,11 @@ export interface Product {
   description: string;
   specifications: Record<string, string>;
   priceAmount: string;
+  /** Crossed-out "was" price while a reduction is shown; worked out by Catalog, never typed in. */
+  compareAtPriceAmount?: string | null;
+  saleEndsAt?: string | null;
+  /** Admin detail only: lowest price of the last 30 days. */
+  recentLowestPriceAmount?: string | null;
   currency: "VND";
   status: ProductStatus;
   version: number;
@@ -48,6 +53,7 @@ export interface ProductSuggestion {
   slug: string;
   name: string;
   priceAmount: string;
+  compareAtPriceAmount?: string | null;
   currency: "VND";
   imageUrl: string | null;
 }
@@ -133,6 +139,50 @@ export function isValidPriceString(price: string): boolean {
 }
 
 /** VND for the given language; Vietnamese where a component has not passed one yet. */
+const WHOLE = /^\d{1,19}$/;
+
+/**
+ * Whole percent saved, rounded down so the label never claims more than the real cut.
+ * Null when there is no valid higher "was" price, or the cut is under 1%.
+ */
+export function discountPercent(price: string, compareAt: string | null | undefined): number | null {
+  if (!compareAt || !WHOLE.test(price) || !WHOLE.test(compareAt)) return null;
+  const now = BigInt(price);
+  const was = BigInt(compareAt);
+  if (was <= now) return null;
+  const percent = Number(((was - now) * BigInt(100)) / was);
+  return percent >= 1 ? percent : null;
+}
+
+export type PricePreview =
+  | { kind: "unchanged" }
+  | { kind: "sale"; was: string; percent: number }
+  | { kind: "none"; lowest: string }
+  /** Less than 30 days of price history: no reduction can be shown yet. */
+  | { kind: "noHistory" };
+
+/**
+ * What a new price would show, by the same rule as Catalog: crossed out only when the new price is
+ * below the lowest price of the last 30 days. Null while the typed value is not a valid price.
+ */
+export function pricePreview(
+  typed: string,
+  current: string,
+  recentLowest: string | null | undefined,
+): PricePreview | null {
+  const value = typed.trim();
+  if (!WHOLE.test(value)) return null;
+  const price = BigInt(value).toString();
+  if (price === current) return { kind: "unchanged" };
+  if (recentLowest && WHOLE.test(recentLowest)) {
+    const percent = discountPercent(price, recentLowest);
+    if (BigInt(price) < BigInt(recentLowest)) {
+      return percent === null ? { kind: "none", lowest: recentLowest } : { kind: "sale", was: recentLowest, percent };
+    }
+  }
+  return recentLowest ? { kind: "none", lowest: recentLowest } : { kind: "noHistory" };
+}
+
 export function formatVND(amount: string | number, locale: Locale = DEFAULT_LOCALE): string {
   return formatMoney(amount, locale);
 }

@@ -56,6 +56,10 @@ class Product(CreatedAtMixin, UpdatedAtMixin, Base):
     __tablename__ = "products"
     __table_args__ = (
         CheckConstraint("price_amount >= 0", name="price_nonnegative"),
+        CheckConstraint(
+            "compare_at_price_amount IS NULL OR compare_at_price_amount > price_amount",
+            name="compare_at_above_price",
+        ),
         CheckConstraint("version >= 0", name="version_nonnegative"),
         CheckConstraint("currency = 'VND'", name="currency_vnd"),
         CheckConstraint("status IN ('DRAFT', 'ACTIVE', 'DISCONTINUED')", name="status_valid"),
@@ -82,6 +86,13 @@ class Product(CreatedAtMixin, UpdatedAtMixin, Base):
         JSONB, server_default=text("'{}'::jsonb")
     )
     price_amount: Mapped[int] = mapped_column(BigInteger)
+    # Set by the service when the price goes down (see pricing.py), never by the admin: the
+    # lowest price of the 30 days before the cut. NULL when the price did not go down.
+    compare_at_price_amount: Mapped[int | None] = mapped_column(BigInteger)
+    # When price_amount took its current value.
+    price_started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
     currency: Mapped[str] = mapped_column(String(3), server_default=text("'VND'"))
     status: Mapped[str] = mapped_column(String(20), server_default=text("'DRAFT'"))
     version: Mapped[int] = mapped_column(Integer, server_default=text("0"))
@@ -118,3 +129,21 @@ class ProductImage(CreatedAtMixin, Base):
     sort_order: Mapped[int] = mapped_column(Integer, server_default=text("0"))
 
     product: Mapped["Product"] = relationship("Product", back_populates="images")
+
+
+class ProductPrice(Base):
+    """One row per price a product has had: from ``started_at`` until the next row starts."""
+
+    __tablename__ = "product_prices"
+    __table_args__ = (
+        CheckConstraint("price_amount >= 0", name="price_nonnegative"),
+        Index("ix_product_prices_product_id_started_at", "product_id", "started_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    product_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey(f"{SPEC.schema}.products.id", ondelete="CASCADE"),
+    )
+    price_amount: Mapped[int] = mapped_column(BigInteger)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

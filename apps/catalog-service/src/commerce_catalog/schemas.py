@@ -1,6 +1,7 @@
 """Catalog request/response schemas (camelCase on the wire via ApiModel)."""
 
 import re
+from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -152,6 +153,12 @@ class ProductOut(ApiModel):
     description: str
     specifications: dict[str, str]
     price_amount: MoneyAmount
+    # The crossed-out price while a reduction is shown (pricing.py), and when it stops.
+    compare_at_price_amount: MoneyAmount | None = None
+    sale_ends_at: datetime | None = None
+    # Admin detail only: the lowest price of the last 30 days, so the edit form can show what a
+    # new price would display. Null everywhere else.
+    recent_lowest_price_amount: MoneyAmount | None = None
     currency: Literal["VND"]
     status: ProductStatus
     version: int
@@ -164,6 +171,7 @@ class ProductSuggestion(ApiModel):
     slug: str
     name: str
     price_amount: MoneyAmount
+    compare_at_price_amount: MoneyAmount | None = None
     currency: Literal["VND"]
     image_url: str | None
 

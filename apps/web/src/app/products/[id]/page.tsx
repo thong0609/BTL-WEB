@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AddToCart } from "@/components/add-to-cart";
+import { PriceTag } from "@/components/shop/price-tag";
 import { AvailabilityBadge } from "@/components/shop/product-card";
 import { ProductVisual } from "@/components/shop/product-visual";
-import { useLocale, useMessages } from "@/i18n/client";
+import { useMessages } from "@/i18n/client";
 import { ApiError } from "@/lib/api-client";
 import { clientErrorText } from "@/i18n/errors";
 import {
@@ -15,12 +16,10 @@ import {
   Product,
   fetchCategories,
   fetchProductDetail,
-  formatVND,
 } from "@/lib/catalog";
 
 export default function ProductDetailPage() {
   const m = useMessages();
-  const locale = useLocale();
   const params = useParams();
   const id = params?.id as string;
 
@@ -123,7 +122,12 @@ export default function ProductDetailPage() {
                 <AvailabilityBadge value={product.availability} />
                 <span>{m.product.sku(product.sku)}</span>
               </div>
-              <p className="mt-6 font-display text-4xl font-bold tabular-nums text-ink">{formatVND(product.priceAmount, locale)}</p>
+              <p className="mt-6">
+                <PriceTag price={product.priceAmount} compareAt={product.compareAtPriceAmount} size="lg" />
+              </p>
+              {product.saleEndsAt && product.compareAtPriceAmount ? (
+                <p className="mt-1 text-sm text-muted">{m.price.lowestBefore}</p>
+              ) : null}
 
               <div className="mt-8 border-t border-rule pt-6">
                 <AddToCart

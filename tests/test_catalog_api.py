@@ -1325,6 +1325,7 @@ def test_catalog_postgres_accent_insensitive_search(
             "slug": keyboard["slug"],
             "name": keyboard["name"],
             "priceAmount": "2500000",
+            "compareAtPriceAmount": None,
             "currency": "VND",
             "imageUrl": None,
         }
