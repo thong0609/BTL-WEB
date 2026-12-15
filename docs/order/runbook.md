@@ -84,12 +84,12 @@ Script tạo env runtime trong `infra/.local/apps/`, copy CA sang chỗ mount tr
 .\.venv\Scripts\python.exe -c "import sys; sys.path.insert(0, 'scripts'); from local_stack import LocalStack; LocalStack('dev').compose('--profile', 'order-workers', 'up', '--detach', '--build')"
 ```
 
-Profile `order-workers` bật bốn worker: `order-worker`, `inventory-worker`, `payment-worker` và `notification-worker` (email đơn hàng), cùng Mailpit để xem email ở http://127.0.0.1:8025. Nếu `apps/notification-service/.env` để `SMTP_HOST` là 127.0.0.1 hoặc localhost, file env của container tự đổi sang `mailpit`. Trong container, các service gọi nhau bằng tên `catalog-service`, `inventory-service`, `payment-service`, không dùng localhost. Mỗi worker dùng chung image với API của service đó, chạy entrypoint khác. Cổng trên máy: Gateway 3000, Identity 3001, Catalog 3002, Inventory 3003, Order 3004, Payment 3005, web 3100; RabbitMQ 5672/management 15672 chỉ bind loopback.
+Profile `order-workers` bật bốn worker: `order-worker`, `inventory-worker`, `payment-worker` và `notification-worker` (email đơn hàng). Mailpit (http://127.0.0.1:8025) chạy cả khi không bật profile, vì Identity gửi email đặt lại mật khẩu vào đó. Nếu `apps/notification-service/.env` hoặc `apps/identity-service/.env` để `SMTP_HOST` là 127.0.0.1 hoặc localhost, file env của container tự đổi sang `mailpit`. Trong container, các service gọi nhau bằng tên `catalog-service`, `inventory-service`, `payment-service`, không dùng localhost. Mỗi worker dùng chung image với API của service đó, chạy entrypoint khác. Cổng trên máy: Gateway 3000, Identity 3001, Catalog 3002, Inventory 3003, Order 3004, Payment 3005, web 3100; RabbitMQ 5672/management 15672 chỉ bind loopback.
 
 Dừng worker trước khi dừng stack; giữ dữ liệu broker:
 
 ```powershell
-.\.venv\Scripts\python.exe -c "import sys; sys.path.insert(0, 'scripts'); from local_stack import LocalStack; LocalStack('dev').compose('--profile', 'order-workers', 'stop', 'order-worker', 'inventory-worker', 'payment-worker', 'notification-worker', 'mailpit')"
+.\.venv\Scripts\python.exe -c "import sys; sys.path.insert(0, 'scripts'); from local_stack import LocalStack; LocalStack('dev').compose('--profile', 'order-workers', 'stop', 'order-worker', 'inventory-worker', 'payment-worker', 'notification-worker')"
 .\.venv\Scripts\python.exe scripts/dev.py infra dev down
 ```
 

@@ -29,6 +29,7 @@ export function LoginForm() {
   const params = useSearchParams();
   const next = params.get("next");
   const justRegistered = params.get("registered") === "1";
+  const justReset = params.get("reset") === "1";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -110,6 +111,11 @@ export function LoginForm() {
           {m.auth.login.registered}
         </p>
       ) : null}
+      {justReset ? (
+        <p role="status" className="alert-info mb-4">
+          {m.auth.login.passwordReset}
+        </p>
+      ) : null}
       {landingNotice ? (
         <p role="alert" className="mb-4 text-sm text-bad">
           {googleNoticeText(landingNotice, m)}
@@ -148,6 +154,11 @@ export function LoginForm() {
           error={errors.password ? fieldErrorMessage(errors.password, m) : undefined}
           disabled={submitting}
         />
+        <p className="-mt-2 text-right text-sm">
+          <Link href="/forgot-password" className="text-link">
+            {m.auth.login.forgot}
+          </Link>
+        </p>
         {formError ? (
           <p role="alert" className="text-sm text-bad">
             {describeAuthError(formError.error, "login", m)}

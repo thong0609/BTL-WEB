@@ -179,6 +179,20 @@ def test_container_notification_env_sends_to_mailpit_unless_a_real_server_is_set
     assert "SMTP_HOST=mailpit" in (module.LOCAL / "apps/notification-service.env").read_text()
 
 
+def test_container_identity_env_sends_reset_emails_to_mailpit(local_stack, monkeypatch, tmp_path):
+    module, _ = local_stack
+    monkeypatch.setattr(module, "ROOT", tmp_path)
+    path = tmp_path / "apps/identity-service/.env"
+    path.parent.mkdir(parents=True)
+    path.write_text("SMTP_HOST=localhost\nSMTP_PORT=1025\n")
+    stack = module.LocalStack("dev")
+    stack.env_file = tmp_path / "dev.env"
+    stack.init()
+    stack.write_apps_env(offline=False)
+    env = (module.LOCAL / "apps/identity-service.env").read_text()
+    assert "SMTP_HOST=mailpit" in env and "SMTP_PORT=1025" in env
+
+
 @pytest.fixture
 def dev_module(monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))

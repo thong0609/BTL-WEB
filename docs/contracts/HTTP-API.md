@@ -60,6 +60,8 @@ Caller Catalog đang theo [OpenAPI internal dự thảo](catalog-internal.openap
 | POST | `/auth/login` | Identity, public | Access token + Set-Cookie refresh |
 | POST | `/auth/refresh` | Identity, cookie + Origin/CSRF | Access token mới, rotate cookie |
 | POST | `/auth/logout` | Identity, cookie + Origin/CSRF | 204, thu hồi phiên |
+| POST | `/auth/password/forgot` | Identity, public | 202, gửi email link đặt lại mật khẩu nếu email có tài khoản |
+| POST | `/auth/password/reset` | Identity, public, cần token trong email | 204, đặt mật khẩu mới và thu hồi mọi phiên |
 | GET | `/users/me` | Identity, đã login | Hồ sơ |
 | GET | `/users/me/identities` | Identity, đã login | `{hasPassword, identities:[{provider, email}]}` |
 | GET | `/auth/google/start` | Identity, public, mở bằng trình duyệt | 302 sang Google + cookie `googleOAuth` |
@@ -115,7 +117,8 @@ Xác thực của Order: mỗi request có Bearer được Order kiểm bằng I
 | FORBIDDEN | 403 | Không thử lại cùng quyền |
 | CONFLICT | 409 của `/auth/register` | Email đã được đăng ký (không phân biệt hoa thường); báo lỗi ở ô email |
 | REAUTH_FAILED | 403 của `/auth/google/link/begin` | Mật khẩu xác thực lại sai hoặc tài khoản không có mật khẩu; không gọi refresh (đề xuất) |
-| RATE_LIMITED | 429 của `/auth/login`, `/auth/register`, `/auth/google/link/begin` | Message chung `Too many requests`; chờ `details.retryAfterSeconds` giây rồi thử lại; xem mục 5B |
+| RESET_LINK_INVALID | 400 của `/auth/password/reset` | Link đặt lại mật khẩu không dùng được (mọi lý do cùng một mã); mời yêu cầu link mới |
+| RATE_LIMITED | 429 của `/auth/login`, `/auth/register`, `/auth/password/forgot`, `/auth/google/link/begin` | Message chung `Too many requests`; chờ `details.retryAfterSeconds` giây rồi thử lại; xem mục 5B |
 | NOT_FOUND | 404 | Không lộ tài nguyên người khác |
 | PRICE_CHANGED | 409 trước tạo đơn | Xem quote mới, xác nhận lại |
 | IDEMPOTENCY_CONFLICT | 409 | Không dùng key cũ cho payload mới |
@@ -185,9 +188,9 @@ Giới hạn tần suất và 429 của các endpoint auth được mô tả ở
 Các endpoint này chạy trong Identity và trình duyệt gọi qua Next rewrite `/api/v1` rồi Gateway.
 
 **Gateway và Identity (DEC-15).** Gateway có router riêng cho Identity ([identity.py](../../apps/api-gateway/src/commerce_gateway/identity.py), `IDENTITY_BASE_URL`), không dùng chung hàm forward JSON của Catalog, Inventory, Order:
-- Route cố định: `POST /auth/register|login|refresh|logout`, `GET /users/me`, `GET /users/me/identities`, `GET /auth/google/start|callback`, `POST /auth/google/link/begin`. Path khác không được mở.
+- Route cố định: `POST /auth/register|login|refresh|logout`, `POST /auth/password/forgot|reset`, `GET /users/me`, `GET /users/me/identities`, `GET /auth/google/start|callback`, `POST /auth/google/link/begin`. Path khác không được mở.
 - Chiều vào: chuyển `Authorization`, `Origin`, `Referer`, `User-Agent` (giữ nguyên khi lặp, để Identity tự từ chối) và `X-Request-Id`. Header `Cookie` chỉ giữ `refreshToken`, `googleOAuth`, `googleLinkTicket`, `loginDevice`. Không chuyển `X-User-Id`, `X-Role`, `X-Forwarded-*`. Body chỉ nhận JSON. Query chỉ giữ `intent`, `display` (start) và `code`, `state`, `error` (callback).
-- Chiều ra: giữ mọi `Set-Cookie`, cùng `Cache-Control` (mặc định `no-store`), `Content-Security-Policy`, `Referrer-Policy`, `X-Content-Type-Options`, `Retry-After`. Nhận 200, 201, 204, 302, 400, 401, 403, 404, 409, 429, 503. `302` chỉ được tới một path trong site, riêng `/auth/google/start` được tới `https://accounts.google.com/`. HTML chỉ nhận từ `/auth/google/callback`. Lỗi JSON chỉ giữ `code`, `message`, `details` kèm `requestId` của Gateway. Trường hợp khác trả 502 `UPSTREAM_INVALID_RESPONSE`; không gọi được Identity trả 503 `DEPENDENCY_UNAVAILABLE`.
+- Chiều ra: giữ mọi `Set-Cookie`, cùng `Cache-Control` (mặc định `no-store`), `Content-Security-Policy`, `Referrer-Policy`, `X-Content-Type-Options`, `Retry-After`. Nhận 200, 201, 202 (không body), 204, 302, 400, 401, 403, 404, 409, 429, 503. `302` chỉ được tới một path trong site, riêng `/auth/google/start` được tới `https://accounts.google.com/`. HTML chỉ nhận từ `/auth/google/callback`. Lỗi JSON chỉ giữ `code`, `message`, `details` kèm `requestId` của Gateway. Trường hợp khác trả 502 `UPSTREAM_INVALID_RESPONSE`; không gọi được Identity trả 503 `DEPENDENCY_UNAVAILABLE`.
 
 | Endpoint | Thành công | Lỗi |
 | --- | --- | --- |
@@ -196,6 +199,8 @@ Các endpoint này chạy trong Identity và trình duyệt gọi qua Next rewri
 | `POST /auth/refresh` | 200 `Token` kèm `Set-Cookie` refresh mới | 401 `AUTH_INVALID` / `SESSION_EXPIRED`; 403 `FORBIDDEN` (sai Origin); 503 |
 | `POST /auth/logout` | 204 kèm `Set-Cookie` xóa cookie | 403 `FORBIDDEN` (sai Origin); 503 |
 | `GET /users/me` | 200 `User` | 401 `AUTH_INVALID`; 503 |
+| `POST /auth/password/forgot` | 202, không body | 400 `VALIDATION_ERROR`; 429 `RATE_LIMITED`; 503 |
+| `POST /auth/password/reset` | 204 | 400 `RESET_LINK_INVALID` / `VALIDATION_ERROR`; 503 |
 
 - **Chuẩn hóa:** email được trim và đổi sang chữ thường trước khi lưu và tra cứu; họ tên được trim; mật khẩu giữ nguyên, không trim. Độ dài tính theo code point (emoji là một ký tự). Đăng ký: mật khẩu 10–128, họ tên 1–150, email tối đa 254. Đăng nhập: mật khẩu 1–128, không áp chính sách độ dài tối thiểu.
 - **Body chỉ nhận đúng các field của contract.** Gửi thêm `role`, `status` hoặc `id` bị từ chối bằng 400; không có đường nào tự đặt role khi đăng ký.
@@ -207,13 +212,20 @@ Các endpoint này chạy trong Identity và trình duyệt gọi qua Next rewri
 - **Kiểm tra nguồn gốc (DEC-17, vẫn PROPOSED):** `/auth/refresh` và `/auth/logout` chỉ nhận request có `Origin` khớp một origin trong `AUTH_TRUSTED_ORIGINS` (danh sách phân tách dấu phẩy, ví dụ `http://localhost:3100`); thiếu `Origin` thì dùng origin của `Referer`. `Origin: null`, `Origin` sai, nhiều header `Origin`/`Referer`, hoặc thiếu cả hai đều trả 403 `FORBIDDEN` và không đọc cookie hay database. `Origin` sai không được thay bằng `Referer`. Để trống `AUTH_TRUSTED_ORIGINS` thì hai endpoint này từ chối mọi request. Giá trị sai (không phải `scheme://host[:port]`, có path hoặc `*`) làm service không khởi động.
 - **`GET /users/me`:** cần header `Authorization: Bearer <Access Token>`; mọi lỗi về token (thiếu, sai dạng, sai chữ ký hoặc issuer, hết hạn, user không còn tồn tại) trả 401 `AUTH_INVALID`. User DISABLED vẫn nhận 200 với `status: "DISABLED"`: người gọi (như Inventory) tự kiểm `status`. Role và status lấy từ database mỗi lần gọi, không lấy từ token. Có `Cache-Control: no-store`.
 - **Giới hạn tần suất (429 `RATE_LIMITED`):**
-  - Chỉ ba endpoint có thể trả 429: `POST /auth/login`, `POST /auth/register` và `POST /auth/google/link/begin`. `GET /users/me` và `GET /users/me/identities` không bao giờ trả 429 (Inventory, Catalog, Payment gọi từ cùng một địa chỉ, giới hạn sẽ chặn nhầm cả hệ thống). `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/google/start` và `GET /auth/google/callback` chưa có 429 ở giai đoạn đầu; việc thêm sau này là thay đổi contract riêng.
+  - Chỉ bốn endpoint có thể trả 429: `POST /auth/login`, `POST /auth/register`, `POST /auth/password/forgot` và `POST /auth/google/link/begin`. `POST /auth/password/forgot` đếm mọi request hợp lệ theo email (mặc định 3 lần mỗi giờ). `GET /users/me` và `GET /users/me/identities` không bao giờ trả 429 (Inventory, Catalog, Payment gọi từ cùng một địa chỉ, giới hạn sẽ chặn nhầm cả hệ thống). `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/google/start` và `GET /auth/google/callback` chưa có 429 ở giai đoạn đầu; việc thêm sau này là thay đổi contract riêng.
   - `POST /auth/login` chỉ tính các lần trả 401 `AUTH_INVALID`; lần trả 403 `FORBIDDEN` (tài khoản DISABLED, mật khẩu đúng) không được tính.
   - Đăng nhập thành công đặt thêm cookie `loginDevice` (HttpOnly, SameSite=Lax, path `/api/v1/auth/login`, 180 ngày, nội dung niêm phong, không đọc được). Lần đăng nhập sau gửi kèm cookie này cho đúng email đó được đếm riêng theo trình duyệt, nên người khác đoán sai mật khẩu không khóa được chủ tài khoản trên trình duyệt quen (IDN-24). Client không cần làm gì thêm: trình duyệt tự gửi cookie.
   - Response: HTTP 429, body theo Error envelope với `code` = `RATE_LIMITED`, `message` = `Too many requests` và `details.retryAfterSeconds` (số nguyên >= 1, số giây cần chờ). Header `Retry-After` (số nguyên giây) và `Cache-Control: no-store` đi kèm.
   - Giới hạn áp cho mọi email như nhau, kể cả email chưa đăng ký, nên response 429 không cho biết email có tồn tại hay không.
   - Gateway chuyển tiếp `Retry-After` (DEC-15), nhưng kênh đáng tin cậy vẫn là `details.retryAfterSeconds` trong body; client không được chỉ dựa vào header.
   - Ngưỡng, cửa sổ thời gian và cách đếm là cấu hình của Identity, không thuộc contract này.
+- **Quên mật khẩu:**
+  - `POST /auth/password/forgot` nhận `{email, locale}` (`locale` là `vi` hoặc `en`, mặc định `vi`, là ngôn ngữ của email). Luôn trả 202 không body khi body hợp lệ, dù email có tài khoản hay không. Chỉ tài khoản ACTIVE nhận email; tài khoản chỉ đăng nhập bằng Google cũng nhận được và đặt được mật khẩu.
+  - Email do Identity gửi qua SMTP sau khi đã trả response (mặc định vào Mailpit), không đi qua notification-service vì service đó lưu nội dung email vào database. Gửi lỗi chỉ ghi log tên lỗi, không thử lại; người dùng yêu cầu link mới.
+  - Link có dạng `<WEB_BASE_URL>/reset-password#token=<token>`. Token nằm sau `#` nên trình duyệt không gửi nó lên server, không lọt vào log hay header `Referer`. Database chỉ lưu SHA-256 của token.
+  - Link dùng được một lần, hết hạn sau `RESET_LINK_TTL_MINUTES` (mặc định 30 phút). Yêu cầu link mới làm các link cũ của tài khoản đó hết dùng được.
+  - `POST /auth/password/reset` nhận `{token, password}`; mật khẩu mới theo quy tắc đăng ký (10–128). Thành công: đổi mật khẩu, đánh dấu mọi link của tài khoản đã dùng, thu hồi mọi refresh session (đăng xuất mọi thiết bị). Access Token đã cấp vẫn dùng được đến khi hết hạn (tối đa 15 phút).
+  - Link chưa từng cấp, sai dạng, đã dùng, hết hạn, đã bị link mới thay hoặc thuộc tài khoản DISABLED đều trả cùng 400 `RESET_LINK_INVALID`. Hai request cùng một link chạy song song chỉ một cái thành công.
 - Đăng nhập Google, liên kết tài khoản và `GET /users/me/identities` nằm ở mục 5A.
 
 ## 5C. Thanh toán chuyển khoản qua payOS

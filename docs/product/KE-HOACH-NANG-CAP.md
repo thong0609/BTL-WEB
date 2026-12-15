@@ -7,7 +7,7 @@ Ký hiệu: `[ ]` chưa làm · `[~]` đang làm · `[x]` xong (ghi số PR).
 
 ## Đợt 1: Nên làm trước
 
-- [ ] **Quên mật khẩu** (T): gửi link đặt lại qua email, link có hạn dùng và chỉ dùng được một lần.
+- [~] **Quên mật khẩu** (T): gửi link đặt lại qua email, link có hạn dùng và chỉ dùng được một lần.
 - [ ] **Giá gốc / giá giảm** (T): hiện giá gạch ngang và phần trăm giảm.
 - [ ] **Mã giảm giá** (TB): admin tạo mã; khách nhập khi đặt hàng; có giới hạn lượt dùng và hạn dùng.
 - [ ] **Sổ địa chỉ, chọn Tỉnh → Phường/Xã** (TB): lưu nhiều địa chỉ, chọn một địa chỉ mặc định.

@@ -61,6 +61,8 @@ test("rejects login and register pages to avoid a loop, but not look-alikes", ()
   }
   assert.equal(safeRedirectPath("/loginx"), "/loginx");
   assert.equal(safeRedirectPath("/registered"), "/registered");
+  assert.equal(safeRedirectPath("/forgot-password"), "/");
+  assert.equal(safeRedirectPath("/reset-password"), "/");
   assert.equal(safeRedirectPath("/account/login"), "/account/login");
 });
 

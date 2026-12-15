@@ -14,7 +14,7 @@ Cách này chạy toàn bộ hệ thống trên máy bằng Docker Desktop. Khô
   | 3000 | Gateway |
   | 55432 | PostgreSQL |
   | 15673 | Trang quản trị RabbitMQ |
-  | 8025 | Mailpit: hộp thư xem email đơn hàng |
+  | 8025 | Mailpit: hộp thư xem email đơn hàng và email đặt lại mật khẩu |
 
   Hãy dừng web/API đang chạy native hoặc `infra dev apps-up` trước, vì chúng dùng chung port 3000 và 3100.
 
@@ -89,7 +89,9 @@ Lưu ý:
 
 ## Gửi email đơn hàng tới hộp thư thật (tùy chọn)
 
-Mặc định mọi email đơn hàng vào Mailpit (http://localhost:8025) và không ra Internet. Muốn khách nhận thật trong Gmail, dùng một tài khoản Gmail làm hộp thư gửi:
+Mặc định mọi email đơn hàng và email đặt lại mật khẩu vào Mailpit (http://localhost:8025) và không ra Internet. Cấu hình dưới đây áp cho cả hai.
+
+Thử quên mật khẩu: ở trang đăng nhập bấm **Quên mật khẩu?**, nhập email tài khoản, rồi mở email trong Mailpit và bấm link. Link dùng được một lần trong 30 phút. Muốn khách nhận thật trong Gmail, dùng một tài khoản Gmail làm hộp thư gửi:
 
 1. Bật **Xác minh 2 bước** cho tài khoản Gmail gửi (myaccount.google.com → Bảo mật).
 2. Vào https://myaccount.google.com/apppasswords, tạo một **mật khẩu ứng dụng** (16 ký tự). Đây không phải mật khẩu Gmail thường.

@@ -12,11 +12,15 @@ from commerce_identity.components import auth_lifespan
 from commerce_identity.db import SPEC
 from commerce_identity.google_api import google_router
 from commerce_identity.rate_limit import build_rate_limits, register_rate_limit_handler
+from commerce_identity.reset_mail import Transport, build_mailer
 from commerce_identity.settings import Settings
 
 
 def create_app(
-    settings: Settings | None = None, *, clock: Callable[[], datetime] | None = None
+    settings: Settings | None = None,
+    *,
+    clock: Callable[[], datetime] | None = None,
+    mail_transport: Transport | None = None,
 ) -> FastAPI:
     config = settings if settings is not None else Settings()
     app = build_app(
@@ -26,6 +30,8 @@ def create_app(
     # the tokens, so tests drive both with one fake clock.
     app.state.rate_limits = build_rate_limits(config, clock or (lambda: datetime.now(UTC)))
     register_rate_limit_handler(app)
+    # Opens no connection until an email is sent. Tests pass a transport that keeps messages.
+    app.state.reset_mailer = build_mailer(config, mail_transport)
     app.include_router(router)
     app.include_router(google_router)
     app.include_router(users_router)

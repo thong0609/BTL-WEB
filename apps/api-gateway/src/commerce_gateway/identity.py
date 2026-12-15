@@ -31,7 +31,7 @@ RESPONSE_HEADERS: Final = (
     "retry-after",
     "x-content-type-options",
 )
-ALLOWED_STATUS: Final = frozenset({200, 201, 204, 302, 400, 401, 403, 404, 409, 429, 503})
+ALLOWED_STATUS: Final = frozenset({200, 201, 202, 204, 302, 400, 401, 403, 404, 409, 429, 503})
 # /auth/google/start sends the browser to Google; everything else stays on this site.
 GOOGLE_AUTHORIZATION_PREFIX: Final = "https://accounts.google.com/"
 MAX_COOKIE_HEADER_BYTES: Final = 8192
@@ -111,7 +111,8 @@ async def _forward(
         if not _safe_location(upstream.headers.get("location"), allow_google=google_redirect):
             raise _invalid("Unexpected Identity redirect")
         payload = b""
-    elif status == 204:
+    elif status in {202, 204}:
+        # 202 is the forgotten-password answer: accepted, nothing to say.
         payload = b""
     elif html and status == 200 and media_type == "text/html":
         pass
@@ -160,6 +161,16 @@ async def register(request: Request) -> Response:
 @router.post("/auth/login")
 async def login(request: Request) -> Response:
     return await _forward(request, "/api/v1/auth/login")
+
+
+@router.post("/auth/password/forgot")
+async def forgot_password(request: Request) -> Response:
+    return await _forward(request, "/api/v1/auth/password/forgot")
+
+
+@router.post("/auth/password/reset")
+async def reset_password(request: Request) -> Response:
+    return await _forward(request, "/api/v1/auth/password/reset")
 
 
 @router.post("/auth/refresh")

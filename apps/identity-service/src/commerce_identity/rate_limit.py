@@ -1,6 +1,7 @@
 """Rate limiting for the credential-guessing endpoints (BE-4, phase 1).
 
-Scope: ``POST /auth/login``, ``POST /auth/register`` and ``POST /auth/google/link/begin``.
+Scope: ``POST /auth/login``, ``POST /auth/register``, ``POST /auth/password/forgot`` and
+``POST /auth/google/link/begin``.
 Never applied to ``GET /users/me``: four other services call it on every request.
 
 Design choices (docs: TaskD, decisions D.1-D.10):
@@ -189,6 +190,8 @@ class RateLimits:
     devices: LoginDevices
     register: RateRule
     link_begin: RateRule
+    # Per email, every request counts: caps the emails one address can be sent.
+    forgot_password: RateRule
 
 
 def build_rate_limits(settings: Settings, clock: Callable[[], datetime]) -> RateLimits:
@@ -212,6 +215,11 @@ def build_rate_limits(settings: Settings, clock: Callable[[], datetime]) -> Rate
             "link-begin",
             settings.rate_limit_link_begin_attempts,
             settings.rate_limit_link_begin_window_seconds,
+        ),
+        forgot_password=RateRule(
+            "forgot-password",
+            settings.rate_limit_forgot_attempts,
+            settings.rate_limit_forgot_window_seconds,
         ),
     )
 

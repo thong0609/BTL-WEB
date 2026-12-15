@@ -203,7 +203,8 @@ def test_offline_sql_for_0003_is_a_plain_index():
 
 @pytest.mark.integration
 def test_upgrade_puts_a_plain_index_on_replaced_by_id(identity_database):
-    assert version(identity_database) == "0003_identity_replaced_by_index"
+    # Later migrations may follow; this one only needs to have run.
+    assert version(identity_database) not in {"0001_base", "0002_identity_auth_schema"}
     rows = sql(
         identity_database,
         "SELECT i.indisunique, i.indpred IS NULL AS plain, a.attname "
@@ -215,11 +216,17 @@ def test_upgrade_puts_a_plain_index_on_replaced_by_id(identity_database):
     assert [(row["attname"], row["indisunique"], row["plain"]) for row in rows] == [
         ("replaced_by_id", False, True)
     ]
-    assert index_names(schema_snapshot(identity_database)) == OLD_INDEXES | {INDEX}
+    snapshot = schema_snapshot(identity_database)
+    session_indexes = {
+        row["indexname"] for row in snapshot["indexes"] if row["tablename"] == "refresh_sessions"
+    }
+    assert session_indexes & index_names(snapshot) == OLD_INDEXES | {INDEX}
 
 
 @pytest.mark.integration
 def test_downgrade_restores_0002_exactly_and_upgrade_again_works(identity_database):
+    # Later migrations are not under test here: start from exactly 0003.
+    alembic(identity_database, "downgrade", "0003_identity_replaced_by_index")
     at_0003 = schema_snapshot(identity_database)
     try:
         alembic(identity_database, "downgrade", "0002_identity_auth_schema")
@@ -228,7 +235,7 @@ def test_downgrade_restores_0002_exactly_and_upgrade_again_works(identity_databa
         assert index_names(at_0002) == OLD_INDEXES
         assert at_0002 == without_index(at_0003)
 
-        alembic(identity_database, "upgrade", "head")
+        alembic(identity_database, "upgrade", "0003_identity_replaced_by_index")
         assert version(identity_database) == "0003_identity_replaced_by_index"
         assert schema_snapshot(identity_database) == at_0003
 
@@ -236,7 +243,6 @@ def test_downgrade_restores_0002_exactly_and_upgrade_again_works(identity_databa
         assert schema_snapshot(identity_database) == at_0002
     finally:
         alembic(identity_database, "upgrade", "head")
-    assert schema_snapshot(identity_database) == at_0003
 
 
 @pytest.mark.integration

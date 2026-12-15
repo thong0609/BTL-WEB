@@ -69,7 +69,8 @@ export function createApiClient(baseUrl = "/api/v1") {
         }
         throw new ApiError("Request failed", "HTTP_ERROR", response.status, requestId);
       }
-      if (response.status === 204) return undefined as T;
+      // 202 without a body: accepted, nothing to report (forgotten password).
+      if (response.status === 204 || (response.status === 202 && body === undefined)) return undefined as T;
       if (body === undefined) throw new ApiError("Response is not JSON", "INVALID_RESPONSE", response.status, requestId);
       return body as T;
     } catch (error) {

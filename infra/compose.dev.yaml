@@ -175,9 +175,9 @@ services:
       mailpit: {condition: service_started}
 
   # Catches the shop's emails: open http://127.0.0.1:8025 to read them. Delivers none.
+  # No profile: Identity sends the password reset emails here too.
   mailpit:
     image: axllent/mailpit:v1.27
-    profiles: [order-workers]
     labels: *labels
     ports:
       - 127.0.0.1:${LOCAL_MAILPIT_PORT:-8025}:8025
