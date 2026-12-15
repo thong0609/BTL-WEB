@@ -49,6 +49,7 @@ Khách chưa đăng nhập được xem hàng và dùng giỏ trên cùng trình
 | UC-ORD-06 | Mã giảm giá (thêm sau MVP) | CUSTOMER, ADMIN | UI-05, trang Mã giảm giá của admin | AT-33 |
 | UC-ID-06 | Sổ địa chỉ, chọn Tỉnh → Phường/Xã (thêm sau MVP) | CUSTOMER | UI-05, trang Tài khoản | AT-34 |
 | UC-ORD-07 | Phí ship theo vùng (thêm sau MVP) | CUSTOMER | UI-05 | AT-35 |
+| UC-ORD-08 | Đánh giá sản phẩm đã mua (thêm sau MVP) | Mọi người xem; CUSTOMER viết; ADMIN ẩn/hiện | UI-02, UI-03, trang Đánh giá của admin | AT-36 |
 
 ## 3. Đặc tả từng use case
 
@@ -147,6 +148,10 @@ Khi đặt hàng, khách chọn tỉnh/thành, rồi chọn phường/xã thuộ
 ### UC-ORD-07 — Phí ship theo vùng
 
 Phí giao hàng tính theo tỉnh/thành nhận hàng so với tỉnh của cửa hàng: cùng tỉnh, cùng miền (Bắc, Trung, Nam) hoặc khác miền. Chưa chọn tỉnh thì bảng giá ghi "tạm tính" và dùng mức cao nhất. Chọn hoặc đổi tỉnh thì trang tự xem giá lại và ghi vùng cạnh phí. Tiền hàng (trước mã giảm giá) từ mức cấu hình thì miễn phí giao; chưa đủ thì trang ghi "Mua thêm X để được miễn phí giao hàng". Lúc đặt, Order tính lại phí theo tỉnh của người nhận; phí khác với phí khách đã thấy thì đơn không được tạo và khách xem lại bảng giá mới. AT-35.
+
+### UC-ORD-08 — Đánh giá sản phẩm đã mua
+
+Thẻ sản phẩm ở trang chủ và trang danh sách hiện số sao trung bình và số đánh giá; sản phẩm chưa có đánh giá thì không hiện gì. Trang chi tiết có khu "Đánh giá của khách hàng": điểm trung bình, số đánh giá theo từng mức sao và 10 đánh giá mới nhất, bấm "Xem thêm" để tải tiếp. Mỗi đánh giá ghi tên rút gọn của người viết, số sao, ngày và nhận xét. Khách chưa đăng nhập được mời đăng nhập. Khách đã có đơn ở trạng thái Hoàn thành chứa sản phẩm thì chọn 1–5 sao, viết nhận xét không bắt buộc (tối đa 1.000 ký tự) và gửi; sau đó có thể sửa hoặc xóa. Mỗi khách chỉ có một đánh giá cho mỗi sản phẩm. Khách chưa nhận hàng thấy dòng "Bạn có thể đánh giá sau khi nhận được sản phẩm này". ADMIN xem mọi đánh giá ở `/admin/reviews`, lọc đang hiện/đã ẩn, ẩn hoặc hiện lại; không sửa được nội dung. Đánh giá bị ẩn không hiện cho người khác và không tính vào điểm; người viết vẫn thấy kèm thông báo đã bị ẩn. AT-36.
 
 ## 4. Giới hạn và điểm phải review
 

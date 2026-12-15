@@ -18,10 +18,11 @@ TABLES = {
     "processed_messages",
     "outbox_messages",
     "coupons",
+    "product_reviews",
 }
 
 
-def test_all_nine_tables_and_foreign_keys_belong_to_order():
+def test_all_tables_and_foreign_keys_belong_to_order():
     assert {table.name for table in Base.metadata.tables.values()} == TABLES
     for table in Base.metadata.tables.values():
         assert table.schema == SPEC.schema

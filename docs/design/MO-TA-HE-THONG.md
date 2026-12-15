@@ -110,6 +110,7 @@ Frontend gọi gateway qua `/api/v1`. Gateway không chứa logic giữ hàng ho
 | Hủy đơn | `POST /orders/:id/cancel` | Order | Chủ đơn, đúng điều kiện |
 | Xử lý đơn | `GET /admin/orders`, `POST /admin/orders/:id/confirm`, `/dispatch`, `/complete`, `/cancel` | Order | Quản trị |
 | Mã giảm giá | `GET`/`POST /admin/coupons`, `PATCH /admin/coupons/:id`; khách gửi `couponCode` khi quote/đặt hàng | Order | Quản trị tạo mã; khách đăng nhập dùng mã |
+| Đánh giá | `GET /products/:id/reviews`, `GET /reviews/summary`; `GET`/`PUT`/`DELETE /products/:id/reviews/mine`; `GET /admin/reviews`, `PATCH /admin/reviews/:id` | Order | Ai cũng xem; khách đã nhận hàng viết; quản trị ẩn/hiện |
 
 Khi chưa xử lý xong, tạo đơn trả `202 Accepted` và `orderId`; frontend polling chi tiết đơn, dừng khi có kết quả cuối. MVP chưa cần WebSocket. Các lỗi có mã nghiệp vụ và thông báo rõ; cùng idempotency key với payload khác phải bị từ chối, không âm thầm dùng kết quả cũ.
 
@@ -147,7 +148,7 @@ Cơ chế bắt buộc:
 | `identity_db` | `users`, `refresh_sessions`, `user_identities` |
 | `catalog_db` | `products`, `categories`, `product_images` |
 | `inventory_db` | `stock_items`, `reservations`, `reservation_items`, `inventory_operations`, `stock_movements`, `processed_messages`, `outbox_messages` |
-| `orders_db` | `orders`, `order_items`, `order_status_history`, `order_workflows`, `idempotency_requests`, `order_action_requests`, `processed_messages`, `outbox_messages`, `coupons` |
+| `orders_db` | `orders`, `order_items`, `order_status_history`, `order_workflows`, `idempotency_requests`, `order_action_requests`, `processed_messages`, `outbox_messages`, `coupons`, `product_reviews` |
 | `payments_db` | `payment_attempts`, `refund_attempts`, `payment_status_history`, `demo_configuration`, `demo_configuration_history`, `processed_messages`, `outbox_messages` |
 
 Mỗi service có SQLAlchemy models, Alembic migrations và credentials riêng; không chia sẻ ORM model hoặc SQLAlchemy session giữa các service. Không foreign key xuyên database.
@@ -504,6 +505,24 @@ Ghi nhận yêu cầu HTTP tạo đơn để việc bấm/gửi lại không t�
 | `created_at` | timestamptz | Thời điểm tiếp nhận. |
 
 UQ(customer_id, scope, idempotency_key). Tạo order, workflow và idempotency record trong một transaction sau validation; ghi cạnh tranh phải xử lý unique conflict và đọc lại record thắng. Cùng key khác hash trả 409. MVP giữ record cùng vòng đời đơn, chưa tự xóa TTL khiến key cũ tạo đơn mới.
+
+#### F.16B. orders_db — product_reviews
+
+Đánh giá sản phẩm (DEC-25). Quyền viết kiểm tra bằng đơn COMPLETED của chính khách chứa sản phẩm, trong cùng schema; `product_id` không có FK sang Catalog.
+
+| Field | Kiểu / yêu cầu | Ý nghĩa |
+| --- | --- | --- |
+| `id` | uuid, PK | Mã đánh giá. |
+| `product_id` | uuid | Sản phẩm (id của Catalog). |
+| `customer_id` | uuid | Người viết (id của Identity). UNIQUE (product_id, customer_id). |
+| `author_name` | varchar(80), NULL | Tên rút gọn chép lúc viết. |
+| `product_name` | varchar(200) | Tên sản phẩm chép từ dòng đơn, cho trang admin. |
+| `rating` | smallint, CHECK 1–5 | Số sao. |
+| `comment` | text, NULL, CHECK 1–1000 ký tự | Nhận xét. |
+| `is_hidden` | boolean DEFAULT false | Admin đã ẩn. |
+| `created_at`, `updated_at` | timestamptz | Thời điểm viết, sửa. |
+
+Index (product_id, created_at) cho danh sách và điểm của một sản phẩm; (created_at) cho trang admin.
 
 #### F.17. payments_db — payment_attempts
 
@@ -1109,7 +1128,7 @@ Chỉ chọn phần mở rộng sau khi MVP đạt nghiệm thu. Danh sách dư�
 | --- | --- | --- |
 | Biến thể sản phẩm | Chọn màu, kích thước, cấu hình | Mã hàng, giá và tồn riêng theo biến thể |
 | Voucher và khuyến mãi | Hỗ trợ chiến dịch bán | Đã có mã giảm giá cho cả đơn (bảng `coupons` của Order, DEC-22): hạn dùng, giới hạn lượt, đơn tối thiểu, đơn hủy trả lượt. Còn thiếu mã theo danh mục/sản phẩm và mã miễn phí ship |
-| Đánh giá sau mua | Tăng thông tin tham khảo | Xác minh mua hàng, kiểm duyệt và chống đánh giá lặp |
+| Đánh giá sau mua | Tăng thông tin tham khảo | Đã có (bảng `product_reviews` của Order, DEC-25): chỉ người có đơn hoàn thành, một đánh giá mỗi sản phẩm, admin ẩn/hiện. Còn thiếu ảnh, trả lời của cửa hàng, bình chọn hữu ích |
 | Phân quyền nhân viên | Phân chia công việc thực tế | Quyền theo thao tác và lịch sử thay đổi quyền |
 | Giao thất bại và nhận hàng trả về | Khép kín vận hành giao hàng | Lý do thất bại, kiểm nhận thực tế, quyết định nhập lại kho |
 | Tự hết hạn đơn chờ | Giảm giữ hàng kéo dài | Thời hạn rõ; xử lý cạnh tranh với xác nhận và thanh toán |

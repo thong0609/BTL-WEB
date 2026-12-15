@@ -82,7 +82,7 @@ def clean_order_tables(order_store):
         admin = engine(store["admin_url"])
         try:
             async with admin.begin() as connection:
-                # Only Order's nine tables in the disposable commerce_test database.
+                # Only Order's tables in the disposable commerce_test database.
                 tables = ", ".join(
                     f'"commerce_orders"."{t.name}"' for t in Base.metadata.sorted_tables
                 )
@@ -140,6 +140,14 @@ async def persist_snapshot(session):
                 to_status=OrderStatus.PROCESSING,
                 actor_type=models.HistoryActorType.SYSTEM,
                 correlation_id=correlation,
+            ),
+            # Reviews stand alone (no FK to orders); one row keeps "every table has one".
+            models.ProductReview(
+                product_id=uuid4(),
+                customer_id=order.customer_id,
+                author_name="K. Thử",
+                product_name="Chuột thử",
+                rating=5,
             ),
             models.OrderWorkflow(
                 order_id=order.id,

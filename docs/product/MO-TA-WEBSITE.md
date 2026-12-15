@@ -67,6 +67,7 @@ Khách chỉ được xem và thao tác với đơn hàng của chính mình. Kh
 - Mã giảm giá (mục 6.5 và 7.6): admin tạo mã, khách nhập ở trang đặt hàng. Mã giảm theo % hoặc theo số tiền, có hạn dùng, đơn tối thiểu và giới hạn lượt dùng.
 - Địa chỉ chọn Tỉnh/Thành → Phường/Xã theo danh mục hai cấp từ 1/7/2025, và sổ địa chỉ tối đa 10 địa chỉ ở trang Tài khoản (mục 6.4 và 6.5).
 - Phí giao hàng theo vùng và miễn phí giao từ một mức tiền hàng (mục 6.5).
+- Đánh giá sản phẩm: chỉ khách đã nhận hàng mới viết được; điểm sao hiện ở thẻ sản phẩm và trang chi tiết; admin ẩn đánh giá không phù hợp (mục 6.2 và 7.7).
 
 ### 4.2. Giới hạn để phù hợp 8 tuần
 
@@ -83,7 +84,7 @@ Khách chỉ được xem và thao tác với đơn hàng của chính mình. Kh
 - Nhiều người bán, đăng ký gian hàng, hoa hồng và đối soát cho nhà bán hàng.
 - Thanh toán thẻ, ví điện tử; hoàn tiền tự động cho đơn chuyển khoản payOS (payOS không có API hoàn tiền). Kết nối vận chuyển thật và theo dõi vị trí giao hàng.
 - Tích điểm, flash sale, livestream, chat và gợi ý sản phẩm bằng AI. Mã giảm giá chỉ áp dụng cho cả đơn; chưa có mã theo danh mục hoặc sản phẩm, mã miễn phí ship, hay nhiều mã trong một đơn.
-- Đánh giá sản phẩm, yêu thích và so sánh sản phẩm.
+- Yêu thích và so sánh sản phẩm. Đánh giá chưa có ảnh, trả lời của cửa hàng hay bình chọn "hữu ích".
 - Đổi trả sau khi nhận, bảo hành và hoàn tiền thật. Hoàn tiền mô phỏng khi hủy trước giao nằm trong MVP.
 - Nhiều kho, nhiều tiền tệ, ứng dụng di động riêng.
 
@@ -118,7 +119,7 @@ Nội dung:
 - Thanh tìm kiếm theo tên sản phẩm.
 - Danh mục và bộ lọc khoảng giá.
 - Sắp xếp: mới nhất, giá tăng dần, giá giảm dần.
-- Thẻ sản phẩm gồm hình, tên, giá và tình trạng còn/hết hàng.
+- Thẻ sản phẩm gồm hình, tên, giá, tình trạng còn/hết hàng và số sao trung bình (khi đã có đánh giá).
 - Liên kết đến giỏ hàng, tài khoản và đơn hàng.
 - Thông tin liên hệ và chính sách mua hàng cơ bản ở cuối trang.
 
@@ -132,6 +133,7 @@ Trạng thái cần có: đang tải, không có sản phẩm, không có kết 
 - Tình trạng còn hàng hoặc hết hàng.
 - Chọn số lượng nguyên dương và thêm vào giỏ.
 - Thông tin giao hàng và liên hệ cửa hàng.
+- Đánh giá của khách hàng: điểm trung bình, số đánh giá theo mức sao, các đánh giá mới nhất và nút xem thêm. Khách đã nhận sản phẩm viết, sửa hoặc xóa đánh giá của mình (1–5 sao, nhận xét không bắt buộc). Tên người viết hiện dạng rút gọn, ví dụ "T. H. Thông".
 
 Sản phẩm hết hàng không được thêm mới vào giỏ. Nếu sản phẩm đã có trong giỏ rồi mới hết hàng, khách được thông báo khi xem giỏ hoặc đặt hàng. Sản phẩm ngừng bán không được đặt mới.
 
@@ -257,6 +259,11 @@ Nhân viên không được tùy ý sửa giá hoặc tổng tiền của đơn 
 - Bật hoặc tắt mã. Không đổi được mức giảm của mã đã tạo. Muốn ưu đãi khác thì tạo mã mới và tắt mã cũ.
 - Lượt dùng chỉ tính đơn chưa bị hủy hoặc từ chối. Đơn hủy thì lượt được trả lại.
 
+### 7.7. Đánh giá sản phẩm
+
+- Danh sách mọi đánh giá, mới nhất trước: sản phẩm (bấm để mở trang sản phẩm), số sao, nhận xét, người viết, ngày và trạng thái đang hiện hoặc đã ẩn. Lọc tất cả, đang hiện, đã ẩn; 20 đánh giá mỗi trang.
+- Ẩn hoặc hiện lại một đánh giá. Admin không sửa và không xóa nội dung của khách. Đánh giá ẩn không hiện cho khách khác và không tính vào điểm trung bình.
+
 ## 8. Quy trình đơn hàng và thanh toán
 
 ### 8.1. Trạng thái đơn
@@ -325,8 +332,8 @@ Trạng thái thanh toán độc lập với trạng thái đơn: một đơn đ
 | Đăng ký / đăng nhập | Quản lý tồn và lịch sử điều chỉnh |
 | Đặt hàng | Danh sách đơn |
 | Kết quả đặt hàng | Chi tiết và xử lý đơn |
-| Đơn hàng của tôi | |
-| Chi tiết đơn | |
+| Đơn hàng của tôi | Mã giảm giá |
+| Chi tiết đơn | Đánh giá sản phẩm |
 
 Website cần dùng được trên máy tính và điện thoại. Các màn hình phải có trạng thái đang tải, dữ liệu trống và lỗi phù hợp. Nút và thông báo dùng ngôn ngữ dễ hiểu, không hiển thị thông tin kỹ thuật nội bộ cho khách.
 

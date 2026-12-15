@@ -429,3 +429,82 @@ class CouponPatch(RequestModel):
             if getattr(self, name) is None:
                 raise ValueError(f"{name} must not be null")
         return self
+
+
+# --- product reviews (DEC-25) ---------------------------------------------------------------
+
+
+def _blank_to_none(value: object) -> object:
+    if isinstance(value, str) and not value.strip():
+        return None
+    return value
+
+
+Rating = Annotated[int, Field(strict=True, ge=1, le=5)]
+ReviewComment = Annotated[
+    Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None,
+    BeforeValidator(_blank_to_none),
+]
+
+
+class ReviewInput(RequestModel):
+    rating: Rating
+    comment: ReviewComment = None
+
+
+class Review(ApiModel):
+    """As anyone sees it: no customer id, the author's shortened name only."""
+
+    id: UUID
+    author_name: str | None
+    rating: Rating
+    comment: str | None
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
+
+
+class RatingSummary(ApiModel):
+    product_id: UUID
+    count: NonnegativeInt
+    # One decimal, as a string ("4.5"); null when there is no review yet.
+    average: str | None
+    # How many reviews gave 1, 2, 3, 4 and 5 stars.
+    distribution: list[NonnegativeInt] = Field(min_length=5, max_length=5)
+
+
+class ReviewPage(ApiModel):
+    summary: RatingSummary
+    items: list[Review]
+    page: Annotated[int, Field(strict=True, ge=1)]
+    page_size: Annotated[int, Field(strict=True, ge=1, le=50)]
+    total: NonnegativeInt
+
+
+class RatingSummaries(ApiModel):
+    items: list[RatingSummary]
+
+
+class MyReview(ApiModel):
+    # True once an order containing the product was delivered (COMPLETED).
+    can_review: bool
+    review: Review | None
+    # The admin hid it: the owner still sees it, nobody else does.
+    hidden: bool = False
+
+
+class AdminReview(Review):
+    product_id: UUID
+    product_name: str
+    customer_id: UUID
+    is_hidden: bool
+
+
+class AdminReviewPage(ApiModel):
+    items: list[AdminReview]
+    page: Annotated[int, Field(strict=True, ge=1)]
+    page_size: Annotated[int, Field(strict=True, ge=1, le=100)]
+    total: NonnegativeInt
+
+
+class ReviewModeration(RequestModel):
+    is_hidden: StrictBool

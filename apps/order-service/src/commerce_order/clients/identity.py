@@ -19,9 +19,10 @@ USERS_ME_PATH = "/api/v1/users/me"
 
 
 class _Principal(BaseModel):
-    # Identity also returns fullName, which Order does not use.
     id: UUID
     email: str | None = Field(default=None, max_length=320)
+    # Shortened onto the reviews the user writes; anything odd just leaves it out.
+    full_name: object = Field(default=None, alias="fullName")
     role: Literal["ADMIN", "CUSTOMER"]
     status: Literal["ACTIVE", "DISABLED"]
 
@@ -56,4 +57,6 @@ class IdentityTokenVerifier:
             raise _unavailable() from exc
         if principal.status != "ACTIVE":
             raise ServiceError(403, "FORBIDDEN", "Permission denied")
-        return Actor(principal.id, ActorRole(principal.role), principal.email)
+        name = principal.full_name
+        full_name = name if isinstance(name, str) and 0 < len(name) <= 150 else None
+        return Actor(principal.id, ActorRole(principal.role), principal.email, full_name)

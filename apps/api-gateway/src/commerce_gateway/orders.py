@@ -6,7 +6,7 @@ from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 
 from commerce_backend_common.errors import ServiceError
 
@@ -14,17 +14,26 @@ router = APIRouter(prefix="/api/v1")
 
 
 async def _forward(
-    request: Request, path: str, *, admin_list: bool = False, queries: bool = True
-) -> JSONResponse:
-    authorization = request.headers.get("authorization", "")
-    parts = authorization.split()
-    if len(parts) != 2 or parts[0].lower() != "bearer":
-        raise ServiceError(401, "AUTH_INVALID", "Authentication required")
-    headers = {"Authorization": authorization, "X-Request-Id": request.state.request_id}
+    request: Request,
+    path: str,
+    *,
+    admin_list: bool = False,
+    queries: bool = True,
+    allowed_queries: frozenset[str] | None = None,
+    public: bool = False,
+) -> Response:
+    """public: anyone may read it (reviews); no token is asked for or passed on."""
+    headers = {"X-Request-Id": request.state.request_id}
+    if not public:
+        authorization = request.headers.get("authorization", "")
+        parts = authorization.split()
+        if len(parts) != 2 or parts[0].lower() != "bearer":
+            raise ServiceError(401, "AUTH_INVALID", "Authentication required")
+        headers["Authorization"] = authorization
     if key := request.headers.get("Idempotency-Key"):
         headers["Idempotency-Key"] = key
     content: bytes | None = None
-    if request.method in {"POST", "PATCH"}:
+    if request.method in {"POST", "PATCH", "PUT"}:
         content_type = (
             request.headers.get("content-type", "application/json").split(";", 1)[0].strip().lower()
         )
@@ -35,6 +44,8 @@ async def _forward(
     allowed = {"page", "pageSize", "status"} if queries else set()
     if admin_list:
         allowed.update({"q", "attention"})
+    if allowed_queries is not None:
+        allowed = set(allowed_queries)
     params = [(key, value) for key, value in request.query_params.multi_items() if key in allowed]
     client: httpx.AsyncClient = request.app.state.order_client
     try:
@@ -49,8 +60,10 @@ async def _forward(
         ) from exc
     except httpx.RequestError as exc:
         raise ServiceError(503, "DEPENDENCY_UNAVAILABLE", "Order service is unavailable") from exc
-    if upstream.status_code not in {200, 201, 202, 400, 401, 403, 404, 409, 429, 500, 503}:
+    if upstream.status_code not in {200, 201, 202, 204, 400, 401, 403, 404, 409, 429, 500, 503}:
         raise ServiceError(502, "UPSTREAM_INVALID_RESPONSE", "Unexpected Order response")
+    if upstream.status_code == 204:
+        return Response(status_code=204, headers={"Cache-Control": "no-store"})
     try:
         body = upstream.json()
     except ValueError as exc:
@@ -62,63 +75,65 @@ async def _forward(
             raise ServiceError(502, "UPSTREAM_INVALID_RESPONSE", "Invalid Order error response")
         body = {key: value for key, value in body.items() if key in {"code", "message", "details"}}
         body["requestId"] = request.state.request_id
-    return JSONResponse(
-        body, status_code=upstream.status_code, headers={"Cache-Control": "no-store"}
-    )
+    # Public reads keep Order's short caching; everything else is private.
+    cache = upstream.headers.get("cache-control", "") if public else ""
+    if not (public and upstream.status_code == 200 and cache.startswith("public")):
+        cache = "no-store"
+    return JSONResponse(body, status_code=upstream.status_code, headers={"Cache-Control": cache})
 
 
 @router.post("/orders/quote")
-async def order_quote(request: Request) -> JSONResponse:
+async def order_quote(request: Request) -> Response:
     return await _forward(request, "/api/v1/orders/quote")
 
 
 @router.post("/orders")
-async def create_order(request: Request) -> JSONResponse:
+async def create_order(request: Request) -> Response:
     return await _forward(request, "/api/v1/orders")
 
 
 @router.get("/orders")
-async def orders(request: Request) -> JSONResponse:
+async def orders(request: Request) -> Response:
     return await _forward(request, "/api/v1/orders")
 
 
 @router.get("/orders/{id}")
-async def order_detail(id: UUID, request: Request) -> JSONResponse:
+async def order_detail(id: UUID, request: Request) -> Response:
     return await _forward(request, f"/api/v1/orders/{id}")
 
 
 @router.get("/admin/orders")
-async def admin_orders(request: Request) -> JSONResponse:
+async def admin_orders(request: Request) -> Response:
     return await _forward(request, "/api/v1/admin/orders", admin_list=True)
 
 
 @router.get("/admin/orders/summary")
-async def admin_order_counts(request: Request) -> JSONResponse:
+async def admin_order_counts(request: Request) -> Response:
     return await _forward(request, "/api/v1/admin/orders/summary", queries=False)
 
 
 @router.get("/admin/orders/{id}")
-async def admin_order_detail(id: UUID, request: Request) -> JSONResponse:
+async def admin_order_detail(id: UUID, request: Request) -> Response:
     return await _forward(request, f"/api/v1/admin/orders/{id}")
 
 
 @router.post("/orders/{id}/cancel")
-async def cancel_order(id: UUID, request: Request) -> JSONResponse:
+async def cancel_order(id: UUID, request: Request) -> Response:
     return await _forward(request, f"/api/v1/orders/{id}/cancel")
 
 
 @router.get("/admin/coupons")
-async def admin_coupons(request: Request) -> JSONResponse:
+async def admin_coupons(request: Request) -> Response:
     return await _forward(request, "/api/v1/admin/coupons", queries=False)
 
 
 @router.post("/admin/coupons")
-async def admin_create_coupon(request: Request) -> JSONResponse:
+async def admin_create_coupon(request: Request) -> Response:
     return await _forward(request, "/api/v1/admin/coupons", queries=False)
 
 
 @router.patch("/admin/coupons/{id}")
-async def admin_update_coupon(id: UUID, request: Request) -> JSONResponse:
+async def admin_update_coupon(id: UUID, request: Request) -> Response:
     return await _forward(request, f"/api/v1/admin/coupons/{id}", queries=False)
 
 
@@ -127,5 +142,52 @@ async def admin_order_action(
     id: UUID,
     action: Literal["confirm", "cancel", "dispatch", "complete", "exceptions"],
     request: Request,
-) -> JSONResponse:
+) -> Response:
     return await _forward(request, f"/api/v1/admin/orders/{id}/{action}")
+
+
+# Product reviews (DEC-25): reading is public, writing is the customer's, hiding the admin's.
+REVIEW_PAGE = frozenset({"page", "pageSize"})
+
+
+@router.get("/products/{id}/reviews")
+async def product_reviews(id: UUID, request: Request) -> Response:
+    return await _forward(
+        request, f"/api/v1/products/{id}/reviews", allowed_queries=REVIEW_PAGE, public=True
+    )
+
+
+@router.get("/reviews/summary")
+async def rating_summaries(request: Request) -> Response:
+    return await _forward(
+        request, "/api/v1/reviews/summary", allowed_queries=frozenset({"productId"}), public=True
+    )
+
+
+@router.get("/products/{id}/reviews/mine")
+async def my_review(id: UUID, request: Request) -> Response:
+    return await _forward(request, f"/api/v1/products/{id}/reviews/mine", queries=False)
+
+
+@router.put("/products/{id}/reviews/mine")
+async def write_review(id: UUID, request: Request) -> Response:
+    return await _forward(request, f"/api/v1/products/{id}/reviews/mine", queries=False)
+
+
+@router.delete("/products/{id}/reviews/mine")
+async def delete_review(id: UUID, request: Request) -> Response:
+    return await _forward(request, f"/api/v1/products/{id}/reviews/mine", queries=False)
+
+
+@router.get("/admin/reviews")
+async def admin_reviews(request: Request) -> Response:
+    return await _forward(
+        request,
+        "/api/v1/admin/reviews",
+        allowed_queries=frozenset({"page", "pageSize", "hidden", "productId"}),
+    )
+
+
+@router.patch("/admin/reviews/{id}")
+async def admin_moderate_review(id: UUID, request: Request) -> Response:
+    return await _forward(request, f"/api/v1/admin/reviews/{id}", queries=False)

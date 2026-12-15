@@ -20,6 +20,7 @@ Ngày lập 24/10/2026. Phân biệt **đã xác nhận bởi người dùng** v
 | DEC-22 | Mã giảm giá thuộc Order, lượt dùng đếm từ đơn | Đề xuất | Chỉ trừ tiền hàng; khóa dòng mã khi tạo đơn; đơn hủy trả lại lượt |
 | DEC-23 | Sổ địa chỉ thuộc Identity; đơn bắt buộc chọn Tỉnh → Phường/Xã | Đề xuất | Đơn chép địa chỉ và mã; tối đa 10 địa chỉ; admin không xem được sổ của khách |
 | DEC-24 | Phí ship theo ba vùng, miễn phí từ một mức tiền hàng | Đề xuất | Cấu hình bằng env của Order; chưa có tỉnh thì báo mức cao nhất; mã giảm giá không đổi phí |
+| DEC-25 | Đánh giá sản phẩm thuộc Order, chỉ người đã nhận hàng | Đề xuất | Mỗi khách một đánh giá mỗi sản phẩm; admin ẩn/hiện; đánh giá ẩn không tính điểm |
 
 ## Các mục cần chốt trong buổi khởi động
 
@@ -513,3 +514,34 @@ Trước đây mọi đơn có cùng một phí ship. Các shop thật tính ph�
 - Đổi phí chỉ cần đổi env và khởi động lại Order. Đơn đang xem giá sẽ gặp `PRICE_CHANGED` một lần.
 - Chưa có: phí theo cân nặng hoặc kích thước, phí theo phường/xã, admin sửa phí trên giao diện, phí thật từ GHN/GHTK (đợt 2).
 - Tài liệu: `docs/contracts/HTTP-API.md` (mục 2), `docs/contracts/openapi.yaml`, `apps/order-service/.env.example`. Test: `tests/order/test_shipping.py`, web `tests/orders.test.ts`, `tests/browser/shipping.spec.ts`.
+
+### DEC-25 — Đánh giá sản phẩm thuộc Order, chỉ người đã nhận hàng
+
+- **Ngày:** 15/12/2026
+- **Người đề xuất:** Claude theo yêu cầu của thong0609 (kế hoạch nâng cấp, đợt 1)
+- **Người duyệt:** Chưa có
+- **Trạng thái:** PROPOSED
+
+#### Bối cảnh và vấn đề
+
+Khách cần điểm sao và nhận xét để chọn hàng. Đánh giá của người chưa mua dễ bị dùng để quảng cáo hoặc chê bừa, nên chỉ người đã nhận hàng mới được viết. Biết ai đã nhận hàng là việc của Order; Catalog không biết đơn hàng.
+
+#### Quyết định
+
+- Bảng `product_reviews` nằm trong schema của Order (migration `0009_product_reviews`). Order đã có đơn và dòng đơn nên kiểm tra quyền viết không cần gọi service khác và không có khóa ngoại xuyên service.
+- Được viết khi khách có ít nhất một đơn `COMPLETED` chứa sản phẩm đó. Đơn đang giao, bị hủy hay bị từ chối đều không tính. Không đủ điều kiện thì trả 403 `REVIEW_NOT_ALLOWED`.
+- Mỗi khách một đánh giá cho mỗi sản phẩm (UNIQUE `product_id, customer_id`). Viết lại là sửa (PUT, upsert trong một câu lệnh nên hai request cùng lúc không tạo hai dòng). Khách xóa được đánh giá của mình.
+- Gồm số sao 1–5 và nhận xét không bắt buộc, tối đa 1.000 ký tự. Nhận xét chỉ có khoảng trắng coi như không có.
+- Tên người viết được chép lúc viết từ `fullName` của Identity (có trong token đã xác minh) và rút gọn, ví dụ "Tô Huy Thông" thành "T. H. Thông", để không lộ họ tên đầy đủ. Không có tên thì web ghi "Khách hàng". Không trả `customerId` ra trang công khai.
+- Tên sản phẩm được chép từ dòng đơn `COMPLETED` mới nhất, để trang admin hiện tên mà không cần gọi Catalog.
+- Admin ẩn hoặc hiện lại một đánh giá, không sửa nội dung và không xóa. Đánh giá ẩn không có trong danh sách, không tính vào số lượng và điểm trung bình; người viết vẫn thấy nó cùng dòng báo đã bị ẩn. Viết lại không tự bỏ ẩn.
+- Điểm trung bình tính lúc đọc từ các đánh giá đang hiện, làm tròn 1 chữ số thập phân (nửa lên), trả dạng chuỗi. Thẻ sản phẩm lấy điểm của tối đa 100 sản phẩm trong một request.
+- Đọc là công khai, Order trả `Cache-Control: public, max-age=60`; Gateway chỉ giữ header này cho route công khai trả 200. Web luôn gọi `no-store` nên người viết thấy ngay đánh giá của mình.
+
+#### Hệ quả
+
+- Cần chạy migration Order `0009` trên mọi database dùng chung (Supabase dev) trước khi chạy bản này.
+- Đơn chuyển về `COMPLETED` là đủ, không cần event mới. Đơn đã hoàn thành rồi bị hoàn tiền hay đổi trả (chưa có trong hệ thống) vẫn giữ đánh giá.
+- Tính điểm lúc đọc dùng index `(product_id, created_at)`; với số đánh giá của đồ án là đủ nhanh. Nhiều dữ liệu hơn thì chuyển sang bảng tổng hợp cập nhật khi ghi.
+- Chưa có: ảnh trong đánh giá, trả lời của cửa hàng, bình chọn "hữu ích", lọc theo số sao, báo cáo đánh giá xấu, đánh giá theo từng đơn.
+- Tài liệu: `docs/contracts/HTTP-API.md` (mục 3, 5, 5E), `docs/contracts/openapi.yaml`. Test: `tests/order/test_reviews.py`, web `tests/reviews.test.ts`, `tests/browser/reviews.spec.ts`.
