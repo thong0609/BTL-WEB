@@ -9,6 +9,11 @@ export const vi = {
     description:
       "Mua chuột, bàn phím, tai nghe, màn hình và phụ kiện máy tính; đặt hàng và theo dõi đơn trực tuyến.",
   },
+  notFound: {
+    title: "Không tìm thấy trang",
+    text: "Trang bạn tìm không tồn tại hoặc sản phẩm đã ngừng kinh doanh.",
+    browse: "Xem sản phẩm",
+  },
   language: {
     label: "Ngôn ngữ",
     vi: "Tiếng Việt",

@@ -873,6 +873,35 @@
           "$ref": "#/components/responses/BadRequest"
         "503":
           "$ref": "#/components/responses/Unavailable"
+  "/products/by-slug/{slug}":
+    "get":
+      "operationId": "get_products_by_slug"
+      "tags":
+        - "products"
+      "summary": "ACTIVE product by its slug, or by a slug it had before; the result carries the current slug (DEC-26)"
+      "security": []
+      "parameters":
+        -
+          "name": "slug"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+            "maxLength": 180
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Product"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "404":
+          "$ref": "#/components/responses/NotFound"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
   "/products/{id}":
     "get":
       "operationId": "get_products_id"

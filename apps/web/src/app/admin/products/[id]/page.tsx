@@ -1,5 +1,6 @@
 "use client";
 
+import { productPath } from "@/lib/seo";
 import { PriceTag } from "@/components/shop/price-tag";
 import { INTL_LOCALE } from "@/i18n/config";
 import Image from "next/image";
@@ -248,7 +249,7 @@ export default function AdminProductDetailPage() {
                 {d.edit}
               </Link>
               <Link
-                href={`/products/${product.id}`}
+                href={productPath(product)}
                 className="px-4 py-2 border border-black rounded text-sm font-semibold hover:bg-neutral-100"
               >
                 {d.storefront}

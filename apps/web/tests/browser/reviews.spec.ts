@@ -32,7 +32,7 @@ async function shop(page: Page, mine: { canReview: boolean; review: unknown; hid
     const url = new URL(request.url());
     const path = url.pathname;
     if (path === "/api/v1/products") return ok(route, { items: [MOUSE], page: 1, pageSize: 16, total: 1 });
-    if (path === `/api/v1/products/${MOUSE.id}`) return ok(route, MOUSE);
+    if (path === `/api/v1/products/${MOUSE.id}` || path === `/api/v1/products/by-slug/${MOUSE.slug}`) return ok(route, MOUSE);
     if (path === "/api/v1/categories") return ok(route, { items: [], page: 1, pageSize: 50, total: 0 });
     if (path === "/api/v1/reviews/summary") return ok(route, { items: url.searchParams.getAll("productId").includes(MOUSE.id) ? [SUMMARY] : [] });
     if (path === `/api/v1/products/${MOUSE.id}/reviews`) {

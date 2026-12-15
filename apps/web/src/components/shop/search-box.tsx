@@ -1,5 +1,6 @@
 "use client";
 
+import { productPath } from "@/lib/seo";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useMessages } from "@/i18n/client";
@@ -92,7 +93,7 @@ export function SearchBox({ className = "" }: { className?: string }) {
   function openProduct(item: ProductSuggestion) {
     close();
     input.current?.blur();
-    router.push(`/products/${item.id}`);
+    router.push(productPath(item));
   }
 
   function submit(event: FormEvent) {

@@ -73,6 +73,8 @@ Khách chọn đăng nhập bằng Google (popup, dự phòng điều hướng c
 
 Xem danh sách ACTIVE, tìm tên, lọc danh mục/giá, sắp xếp, phân trang → mở chi tiết. Không kết quả hiển thị rỗng; không lấy được tồn hiển thị chưa xác định, không giả định còn hàng. Giá/tồn có thể thay đổi trước checkout. Khách không đọc sản phẩm DRAFT/ngừng bán qua API công khai. AT-03.
 
+Địa chỉ chi tiết là `/products/{slug}`, ví dụ `/products/chuot-logitech-g102` (DEC-26). Link cũ theo mã sản phẩm hoặc theo slug trước khi admin đổi vẫn mở đúng sản phẩm và chuyển sang địa chỉ mới. Trang có sẵn tên, giá, mô tả khi tải, nên công cụ tìm kiếm và ứng dụng chia sẻ link đọc được. AT-37.
+
 ### UC-CART-01 — Giỏ hàng
 
 Chọn số lượng hợp lệ → thêm SKU; thêm lại cộng số lượng trong giới hạn → sửa/xóa → tính tiền tham khảo. Lưu cùng trình duyệt, không đồng bộ thiết bị, giữ qua đăng nhập. Giỏ không chứa địa chỉ hoặc dữ liệu thanh toán nhạy cảm. Chỉ xóa các dòng của snapshot checkout khi đơn tiếp nhận; mặt hàng được thêm mới trong lúc chờ không bị xóa theo. Tạo đơn bị từ chối giữ nguyên giỏ. AT-04.

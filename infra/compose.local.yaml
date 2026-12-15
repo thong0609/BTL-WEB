@@ -290,6 +290,8 @@ services:
       context: ..
       dockerfile: apps/web/Dockerfile
       args: {GATEWAY_URL: "http://api-gateway:3000"}
+    # The shop's public address, for canonical links and the sitemap (SEO).
+    environment: {SITE_URL: "${SITE_URL:-http://localhost:3100}"}
     pull_policy: build
     init: true
     labels: *labels

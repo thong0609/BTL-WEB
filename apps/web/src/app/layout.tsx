@@ -6,6 +6,7 @@ import { SiteFooter } from "@/components/shop/site-footer";
 import { StoreOnly } from "@/components/shop/store-only";
 import { LocaleProvider } from "@/i18n/client";
 import { getLocale, getMessages } from "@/i18n/server";
+import { siteOrigin } from "@/lib/seo";
 import { SITE_NAME } from "@/lib/site";
 import "./globals.css";
 
@@ -25,9 +26,12 @@ const body = Be_Vietnam_Pro({
 
 export async function generateMetadata(): Promise<Metadata> {
   const m = await getMessages();
+  const locale = await getLocale();
   return {
+    metadataBase: new URL(siteOrigin()),
     title: { default: `${SITE_NAME} – ${m.meta.tagline}`, template: `%s | ${SITE_NAME}` },
     description: m.meta.description,
+    openGraph: { type: "website", siteName: SITE_NAME, locale: locale === "vi" ? "vi_VN" : "en_US", title: `${SITE_NAME} – ${m.meta.tagline}`, description: m.meta.description },
   };
 }
 

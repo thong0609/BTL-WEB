@@ -131,6 +131,19 @@ class ProductImage(CreatedAtMixin, Base):
     product: Mapped["Product"] = relationship("Product", back_populates="images")
 
 
+class ProductSlug(CreatedAtMixin, Base):
+    """A slug a product had before (SEO): old links still find it and move to the current one."""
+
+    __tablename__ = "product_slugs"
+    __table_args__ = (Index("ix_product_slugs_product_id", "product_id"),)
+
+    slug: Mapped[str] = mapped_column(String(180), primary_key=True)
+    product_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey(f"{SPEC.schema}.products.id", ondelete="CASCADE"),
+    )
+
+
 class ProductPrice(Base):
     """One row per price a product has had: from ``started_at`` until the next row starts."""
 

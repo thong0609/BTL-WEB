@@ -67,6 +67,7 @@ Khách chỉ được xem và thao tác với đơn hàng của chính mình. Kh
 - Mã giảm giá (mục 6.5 và 7.6): admin tạo mã, khách nhập ở trang đặt hàng. Mã giảm theo % hoặc theo số tiền, có hạn dùng, đơn tối thiểu và giới hạn lượt dùng.
 - Địa chỉ chọn Tỉnh/Thành → Phường/Xã theo danh mục hai cấp từ 1/7/2025, và sổ địa chỉ tối đa 10 địa chỉ ở trang Tài khoản (mục 6.4 và 6.5).
 - Phí giao hàng theo vùng và miễn phí giao từ một mức tiền hàng (mục 6.5).
+- Tìm thấy được trên Google: địa chỉ sản phẩm đọc được (`/products/ten-san-pham`), trang có sẵn nội dung khi tải, mô tả và ảnh khi chia sẻ link, sitemap (mục 6.2).
 - Đánh giá sản phẩm: chỉ khách đã nhận hàng mới viết được; điểm sao hiện ở thẻ sản phẩm và trang chi tiết; admin ẩn đánh giá không phù hợp (mục 6.2 và 7.7).
 
 ### 4.2. Giới hạn để phù hợp 8 tuần
@@ -126,6 +127,8 @@ Nội dung:
 Trạng thái cần có: đang tải, không có sản phẩm, không có kết quả tìm kiếm và lỗi tải dữ liệu có nút thử lại. Có thể gộp trang chủ và danh sách thành một màn hình trong MVP.
 
 ### 6.2. Chi tiết sản phẩm
+
+Địa chỉ là `/products/{slug}`, ví dụ `/products/chuot-logitech-g102`. Link cũ (theo mã, hoặc trước khi admin đổi slug) vẫn mở đúng sản phẩm. Khi chia sẻ link, ứng dụng hiện tên, mô tả và ảnh đầu tiên của sản phẩm.
 
 - Hình ảnh và tên sản phẩm.
 - Giá hiện tại.

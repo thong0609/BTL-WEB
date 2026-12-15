@@ -202,6 +202,8 @@ services:
       context: ..
       dockerfile: apps/web/Dockerfile
       args: {GATEWAY_URL: "http://api-gateway:3000"}
+    # The shop's public address, for canonical links and the sitemap (SEO).
+    environment: {SITE_URL: "${SITE_URL:-http://localhost:3100}"}
     ports: [127.0.0.1:3100:3100]
     depends_on:
       api-gateway: {condition: service_healthy}
