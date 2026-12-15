@@ -33,6 +33,7 @@ from commerce_order.models import (
 )
 from commerce_order.repositories.idempotency import IdempotencyRepository
 from commerce_order.repositories.orders import LockedOrder, OrderRepository
+from commerce_order.services.coupons import AppliedCoupon, apply_coupon, with_discount
 from commerce_order.services.idempotency import (
     ActionPayload,
     action_hash,
@@ -116,10 +117,26 @@ class OrderPersistence:
             if existing is not None:
                 return _replay(existing, digest)
             _check_quote(request, quote)
+            applied: AppliedCoupon | None = None
+            if request.coupon_code is not None:
+                # Locked until commit: the last use of a code goes to one order only.
+                applied = await apply_coupon(
+                    session, request.coupon_code, actor.user_id, quote.subtotal_amount, lock=True
+                )
+            quote = with_discount(quote, applied)
+            if quote.discount_amount != request.expected_discount_amount:
+                raise PriceChanged(quote)
             try:
                 async with session.begin_nested():
                     result = await self._write_order(
-                        session, actor, key, request, quote, digest, correlation_id=correlation_id
+                        session,
+                        actor,
+                        key,
+                        request,
+                        quote,
+                        digest,
+                        applied,
+                        correlation_id=correlation_id,
                     )
                 return result
             except IntegrityError as exc:
@@ -144,6 +161,7 @@ class OrderPersistence:
         request: CreateOrder,
         quote: Quote,
         digest: str,
+        applied: AppliedCoupon | None = None,
         *,
         correlation_id: UUID | None = None,
     ) -> StoredResponse:
@@ -163,6 +181,9 @@ class OrderPersistence:
             customer_note=request.note or None,
             subtotal_amount=quote.subtotal_amount,
             shipping_fee_amount=quote.shipping_fee_amount,
+            coupon_id=applied.coupon_id if applied is not None else None,
+            coupon_code=applied.code if applied is not None else None,
+            discount_amount=quote.discount_amount,
             total_amount=quote.total_amount,
             currency=quote.currency,
         )

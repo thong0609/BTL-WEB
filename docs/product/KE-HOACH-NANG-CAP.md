@@ -9,7 +9,7 @@ Ký hiệu: `[ ]` chưa làm · `[~]` đang làm · `[x]` xong (ghi số PR).
 
 - [x] **Quên mật khẩu** (T, #75, #76): gửi link đặt lại qua email, link có hạn dùng và chỉ dùng được một lần.
 - [x] **Giá gốc / giá giảm** (T, #77): hiện giá gạch ngang và phần trăm giảm.
-- [ ] **Mã giảm giá** (TB): admin tạo mã; khách nhập khi đặt hàng; có giới hạn lượt dùng và hạn dùng.
+- [x] **Mã giảm giá** (TB, #80): admin tạo mã; khách nhập khi đặt hàng; có giới hạn lượt dùng và hạn dùng.
 - [ ] **Sổ địa chỉ, chọn Tỉnh → Phường/Xã** (TB): lưu nhiều địa chỉ, chọn một địa chỉ mặc định.
 - [ ] **Phí ship theo vùng** (TB): tính theo tỉnh; miễn phí từ một mức giá trị đơn.
 - [ ] **Đánh giá sản phẩm** (TB): chỉ người đã mua mới đánh giá được; điểm sao trung bình hiện ở thẻ sản phẩm.

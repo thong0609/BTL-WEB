@@ -17,10 +17,11 @@ TABLES = {
     "order_action_requests",
     "processed_messages",
     "outbox_messages",
+    "coupons",
 }
 
 
-def test_all_eight_tables_and_foreign_keys_belong_to_order():
+def test_all_nine_tables_and_foreign_keys_belong_to_order():
     assert {table.name for table in Base.metadata.tables.values()} == TABLES
     for table in Base.metadata.tables.values():
         assert table.schema == SPEC.schema
@@ -63,6 +64,7 @@ def test_scoped_uniqueness_and_stable_pagination_indexes():
         ("customer_id", "created_at", "id"),
         ("status", "created_at", "id"),
         ("created_at", "id"),
+        ("coupon_id", "customer_id"),
     }
     assert tuple(models.ProcessedMessage.__table__.primary_key.columns.keys()) == (
         "consumer_name",

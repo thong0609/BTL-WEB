@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, Query, Request
 from sqlalchemy.exc import DBAPIError
 
+from commerce_backend_common.database import Database
 from commerce_backend_common.errors import ServiceError
 from commerce_order.api.actions import execute
 from commerce_order.api.dependencies import (
@@ -28,6 +29,7 @@ from commerce_order.api.schemas import (
 )
 from commerce_order.domain.enums import OrderAction, OrderStatus
 from commerce_order.domain.transitions import OrderRuleViolation
+from commerce_order.services.coupons import CouponRejected, apply_coupon, with_discount
 from commerce_order.services.persistence import PriceChanged
 from commerce_order.services.queries import OrderQueries
 
@@ -43,7 +45,28 @@ async def checkout_quote(
     service: QuoteDependency,
     request: Request,
 ) -> Quote:
-    return await service.quote(body, request.state.request_id)
+    quote = await service.quote(body, request.state.request_id)
+    if body.coupon_code is None:
+        return quote
+    # Only a quote with a code needs the database; a plain quote still works without it.
+    database: Database | None = request.app.state.database
+    if database is None:
+        raise ServiceError(503, "DEPENDENCY_UNAVAILABLE", "Database is not configured")
+    try:
+        async with database.session_factory() as session, session.begin():
+            applied = await apply_coupon(
+                session, body.coupon_code, actor.user_id, quote.subtotal_amount, lock=False
+            )
+    except CouponRejected as exc:
+        raise exc.to_error() from exc
+    except DBAPIError as exc:
+        raise ServiceError(503, "DEPENDENCY_UNAVAILABLE", "Order storage is unavailable") from exc
+    try:
+        return with_discount(quote, applied)
+    except ValueError as exc:
+        raise ServiceError(
+            400, "VALIDATION_ERROR", "Order amounts exceed supported limits"
+        ) from exc
 
 
 @router.post("", response_model=OrderAccepted, status_code=202)
@@ -72,6 +95,8 @@ async def create_order(
             "Prices changed; confirm the new quote",
             details={"quote": exc.quote.model_dump(mode="json")},
         ) from exc
+    except CouponRejected as exc:
+        raise exc.to_error() from exc
     except OrderRuleViolation as exc:
         status = 403 if exc.code == "FORBIDDEN" else 409
         raise ServiceError(status, exc.code, "Request conflicts with the accepted order") from exc

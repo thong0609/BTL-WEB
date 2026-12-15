@@ -1,12 +1,13 @@
 """Seed demo shop data through the services' own HTTP APIs (never straight into the database).
 
 Creates a computer-accessories shop: categories, products with specifications and a picture,
-initial stock,
+initial stock, two discount codes,
 demo customers and, with --with-orders, orders in every state. Prices, catalog versions,
 stock movements and order history therefore go through the same rules as real traffic.
 
 Dry run by default; --apply writes. Re-running is safe: categories are matched by slug,
-products by SKU and customers by the accounts file, so only what is missing is created.
+products by SKU, discount codes by code and customers by the accounts file, so only what is
+missing is created.
 Orders are new on every --with-orders run.
 
 The ADMIN is not created here: create one with `python -m commerce_identity create-admin`
@@ -357,6 +358,26 @@ CUSTOMERS = [
     ),
 ]
 
+# Discount codes (Order's admin API). Unchanged on re-runs, even if an admin edited them.
+COUPONS: list[dict[str, Any]] = [
+    {
+        "code": "CHAOBAN",
+        "description": "Mã demo: giảm 10% cho đơn đầu, tối đa 100.000 ₫",
+        "percentOff": 10,
+        "maxDiscountAmount": "100000",
+        "minSubtotalAmount": "300000",
+        "perCustomerLimit": 1,
+    },
+    {
+        "code": "GIAM50K",
+        "description": "Mã demo: giảm 50.000 ₫ cho đơn từ 1.000.000 ₫, 100 lượt",
+        "amountOff": "50000",
+        "minSubtotalAmount": "1000000",
+        "usageLimit": 100,
+        "perCustomerLimit": None,
+    },
+]
+
 ORDER_PLANS = [
     OrderPlan(0, (("KEY-001", 1), ("MOU-002", 1)), "COD", "complete", "Giao giờ hành chính"),
     OrderPlan(1, (("AUD-001", 1),), "SIMULATED", "complete"),
@@ -568,6 +589,21 @@ def seed_catalog(
     return products
 
 
+def seed_coupons(api: Api, admin: str, report: Report, log: Callable[[str], None]) -> None:
+    _, body = api.call("GET", f"{api.urls.order}/api/v1/admin/coupons", admin)
+    existing = {item["code"] for item in body["items"]}
+    for coupon in COUPONS:
+        if coupon["code"] in existing:
+            continue
+        # 409: created by a run that lost its answer; the code is there either way.
+        status, _ = api.call(
+            "POST", f"{api.urls.order}/api/v1/admin/coupons", admin, allow=(409,), json=coupon
+        )
+        if status != 409:
+            report.add("coupons")
+    log(f"coupons: {', '.join(str(c['code']) for c in COUPONS)}")
+
+
 def seed_customers(
     api: Api, accounts: dict[str, Any], report: Report, log: Callable[[str], None]
 ) -> list[dict[str, str]]:
@@ -704,7 +740,7 @@ def describe(with_orders: bool) -> str:
     active = sum(p.status == "ACTIVE" for p in PRODUCTS)
     text = (
         f"{len(CATEGORIES)} categories, {len(PRODUCTS)} products ({active} ACTIVE) with "
-        f"stock, {len(CUSTOMERS)} customers"
+        f"stock, {len(COUPONS)} discount codes, {len(CUSTOMERS)} customers"
     )
     return text + (f", {len(ORDER_PLANS)} orders" if with_orders else "")
 
@@ -721,6 +757,7 @@ def run(
     report = Report()
     admin = api.login(admin_email, admin_password)
     products = seed_catalog(api, admin, report, log)
+    seed_coupons(api, admin, report, log)
     accounts = load_accounts(accounts_file)
     try:
         customers = seed_customers(api, accounts, report, log)

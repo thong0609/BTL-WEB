@@ -82,7 +82,7 @@ def clean_order_tables(order_store):
         admin = engine(store["admin_url"])
         try:
             async with admin.begin() as connection:
-                # Only Order's eight tables in the disposable commerce_test database.
+                # Only Order's nine tables in the disposable commerce_test database.
                 tables = ", ".join(
                     f'"commerce_orders"."{t.name}"' for t in Base.metadata.sorted_tables
                 )
@@ -114,7 +114,11 @@ def order_values(**changes):
 
 async def persist_snapshot(session):
     values = order_values()
-    order = models.OrderRecord(**values)
+    # A coupon row too, so every Order table holds one row; a 0 discount keeps the totals.
+    coupon = models.Coupon(code=f"SNAP{uuid4().hex[:8].upper()}", percent_off=10)
+    session.add(coupon)
+    await session.flush()
+    order = models.OrderRecord(**values, coupon_id=coupon.id, coupon_code=coupon.code)
     session.add(order)
     await session.flush()  # Parent first; IDs are available for the remaining records.
     correlation = uuid4()

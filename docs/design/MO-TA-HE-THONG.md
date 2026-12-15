@@ -109,6 +109,7 @@ Frontend gọi gateway qua `/api/v1`. Gateway không chứa logic giữ hàng ho
 | Tra cứu đơn | `GET /orders`, `GET /orders/:id` | Order | Chủ đơn |
 | Hủy đơn | `POST /orders/:id/cancel` | Order | Chủ đơn, đúng điều kiện |
 | Xử lý đơn | `GET /admin/orders`, `POST /admin/orders/:id/confirm`, `/dispatch`, `/complete`, `/cancel` | Order | Quản trị |
+| Mã giảm giá | `GET`/`POST /admin/coupons`, `PATCH /admin/coupons/:id`; khách gửi `couponCode` khi quote/đặt hàng | Order | Quản trị tạo mã; khách đăng nhập dùng mã |
 
 Khi chưa xử lý xong, tạo đơn trả `202 Accepted` và `orderId`; frontend polling chi tiết đơn, dừng khi có kết quả cuối. MVP chưa cần WebSocket. Các lỗi có mã nghiệp vụ và thông báo rõ; cùng idempotency key với payload khác phải bị từ chối, không âm thầm dùng kết quả cũ.
 
@@ -146,7 +147,7 @@ Cơ chế bắt buộc:
 | `identity_db` | `users`, `refresh_sessions`, `user_identities` |
 | `catalog_db` | `products`, `categories`, `product_images` |
 | `inventory_db` | `stock_items`, `reservations`, `reservation_items`, `inventory_operations`, `stock_movements`, `processed_messages`, `outbox_messages` |
-| `orders_db` | `orders`, `order_items`, `order_status_history`, `order_workflows`, `idempotency_requests`, `order_action_requests`, `processed_messages`, `outbox_messages` |
+| `orders_db` | `orders`, `order_items`, `order_status_history`, `order_workflows`, `idempotency_requests`, `order_action_requests`, `processed_messages`, `outbox_messages`, `coupons` |
 | `payments_db` | `payment_attempts`, `refund_attempts`, `payment_status_history`, `demo_configuration`, `demo_configuration_history`, `processed_messages`, `outbox_messages` |
 
 Mỗi service có SQLAlchemy models, Alembic migrations và credentials riêng; không chia sẻ ORM model hoặc SQLAlchemy session giữa các service. Không foreign key xuyên database.
@@ -619,7 +620,7 @@ Không dùng transaction chung bao trùm 5 miền dữ liệu/service, dù cùng
 
 **Ví dụ:** một đơn mua 2 chuột giá 200.000 đồng và phí ship 30.000 đồng có subtotal 400.000, total 430.000. Order lưu giá snapshot; Inventory giữ 2 đơn vị; Payment ghi amount 430.000. Nếu thanh toán mô phỏng thất bại, giữ lịch sử FAILED, giải phóng 2 đơn vị và kết thúc hủy; không xóa dấu vết payment. Nếu thanh toán thành công rồi hủy trước giao, refund là 430.000 đồng, bao gồm phí ship chưa thực hiện.
 
-**Những bảng không có trong MVP:** carts/cart_items phía server, addresses, roles/permissions động, product_variants, vouchers, shipments tích hợp, notifications, seller_accounts. Chỉ bổ sung khi feature tương ứng được duyệt.
+**Những bảng không có trong MVP:** carts/cart_items phía server, addresses, roles/permissions động, product_variants, shipments tích hợp, notifications, seller_accounts. Chỉ bổ sung khi feature tương ứng được duyệt.
 
 #### F.23. Bổ sung để khớp hợp đồng HTTP và màn hình demo
 
@@ -1088,7 +1089,7 @@ Chỉ chọn phần mở rộng sau khi MVP đạt nghiệm thu. Danh sách dư�
 | Feature | Giá trị | Điều kiện/phạm vi bổ sung |
 | --- | --- | --- |
 | Biến thể sản phẩm | Chọn màu, kích thước, cấu hình | Mã hàng, giá và tồn riêng theo biến thể |
-| Voucher và khuyến mãi | Hỗ trợ chiến dịch bán | Hạn dùng, giới hạn lượt, điều kiện áp dụng, quy tắc khi hủy |
+| Voucher và khuyến mãi | Hỗ trợ chiến dịch bán | Đã có mã giảm giá cho cả đơn (bảng `coupons` của Order, DEC-22): hạn dùng, giới hạn lượt, đơn tối thiểu, đơn hủy trả lượt. Còn thiếu mã theo danh mục/sản phẩm và mã miễn phí ship |
 | Đánh giá sau mua | Tăng thông tin tham khảo | Xác minh mua hàng, kiểm duyệt và chống đánh giá lặp |
 | Phân quyền nhân viên | Phân chia công việc thực tế | Quyền theo thao tác và lịch sử thay đổi quyền |
 | Giao thất bại và nhận hàng trả về | Khép kín vận hành giao hàng | Lý do thất bại, kiểm nhận thực tế, quyết định nhập lại kho |

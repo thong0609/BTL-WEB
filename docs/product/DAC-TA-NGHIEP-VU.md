@@ -46,6 +46,7 @@ Khách chưa đăng nhập được xem hàng và dùng giỏ trên cùng trình
 | UC-NOTI-01 | Email trạng thái đơn (thêm sau MVP) | Hệ thống → khách | Email | AT-30 |
 | UC-ADM-05 | Tổng quan quản trị (thêm sau MVP) | ADMIN | UI-A01 | AT-31 |
 | UC-ID-05 | Giới hạn đăng nhập/đăng ký sai (thêm sau MVP) | Mọi người | UI-04 | AT-32 |
+| UC-ORD-06 | Mã giảm giá (thêm sau MVP) | CUSTOMER, ADMIN | UI-05, trang Mã giảm giá của admin | AT-33 |
 
 ## 3. Đặc tả từng use case
 
@@ -132,6 +133,10 @@ ADMIN vào `/admin` thấy số đơn chờ xác nhận, cần xử lý, chuẩn
 ### UC-ID-05 — Giới hạn đăng nhập và đăng ký sai
 
 Đăng nhập sai quá 10 lần trong 15 phút, đăng ký quá 5 lần trong 1 giờ cho một email trả 429 kèm số giây phải chờ; web hiện "thử lại sau N phút". Trình duyệt đã từng đăng nhập thành công có bộ đếm riêng (cookie `loginDevice`), nên người khác cố đoán mật khẩu không khóa được chủ tài khoản trên trình duyệt quen. `GET /users/me` không bao giờ bị giới hạn. AT-32.
+
+### UC-ORD-06 — Mã giảm giá
+
+ADMIN tạo mã ở `/admin/coupons`. Mã giảm theo % (có thể đặt mức giảm tối đa) hoặc giảm một số tiền, kèm tiền hàng tối thiểu, thời điểm hết hạn, tổng lượt dùng và số lượt mỗi khách (mặc định 1). ADMIN có thể tắt hoặc bật lại mã. Khách nhập mã ở trang đặt hàng, không phân biệt hoa thường. Bảng giá hiện dòng "Giảm giá (MÃ)", và tổng tiền đã trừ phần giảm. Mã chỉ trừ vào tiền hàng, không trừ phí giao. Mã không dùng được thì web nói rõ lý do: không có hoặc đã tắt, hết hạn, đơn chưa đủ tối thiểu (kèm số tiền), hết lượt, khách đã dùng. Bảng giá giữ nguyên như trước khi nhập mã. Lúc bấm đặt hàng, Order kiểm tra lại mã. Nếu mã vừa hết lượt thì đơn không được tạo; web bỏ mã và yêu cầu xem lại giá. Đơn bị hủy hoặc bị từ chối trả lại lượt dùng. AT-33.
 
 ## 4. Giới hạn và điểm phải review
 

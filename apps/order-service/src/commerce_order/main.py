@@ -10,6 +10,7 @@ from commerce_backend_common.application import build_app, combine_lifespans
 from commerce_backend_common.database_lifespan import database_lifespan
 from commerce_backend_common.messaging_lifespan import broker_lifespan
 from commerce_order.api.admin import router as admin_router
+from commerce_order.api.coupons import router as coupons_router
 from commerce_order.api.customer import router as customer_router
 from commerce_order.api.dependencies import TokenVerifier
 from commerce_order.clients.catalog import CatalogClient
@@ -65,4 +66,5 @@ def create_app(
     app.state.token_verifier = token_verifier
     app.include_router(customer_router)
     app.include_router(admin_router)
+    app.include_router(coupons_router)
     return app

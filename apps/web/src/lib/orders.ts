@@ -15,9 +15,10 @@ export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 const among = <T extends string>(list: readonly T[], v: unknown): v is T => typeof v === "string" && (list as readonly string[]).includes(v);
 export type CartItem = { productId: string; quantity: number };
 export type QuoteItem = CartItem & { sku: string; name: string; unitPriceAmount: string; lineTotalAmount: string; catalogVersion: number };
-export type Quote = { items: QuoteItem[]; subtotalAmount: string; shippingFeeAmount: string; totalAmount: string; currency: "VND"; quotedAt: string };
+/** totalAmount = subtotalAmount − discountAmount + shippingFeeAmount; a coupon never discounts the fee. */
+export type Quote = { items: QuoteItem[]; subtotalAmount: string; shippingFeeAmount: string; discountAmount: string; couponCode: string | null; totalAmount: string; currency: "VND"; quotedAt: string };
 export type Recipient = { name: string; phone: string; address: string };
-export type CreateOrder = { items: (CartItem & { expectedUnitPriceAmount: string; expectedCatalogVersion: number })[]; expectedShippingFeeAmount: string; recipient: Recipient; paymentMethod: PaymentMethod; note: string; locale: Locale };
+export type CreateOrder = { items: (CartItem & { expectedUnitPriceAmount: string; expectedCatalogVersion: number })[]; expectedShippingFeeAmount: string; recipient: Recipient; paymentMethod: PaymentMethod; note: string; locale: Locale; couponCode?: string; expectedDiscountAmount?: string };
 export type OrderSummary = { id: string; orderNumber: string; status: OrderStatus; paymentStatus: PaymentStatus | null; totalAmount: string; currency: "VND"; createdAt: string };
 export type OrderPage = { items: OrderSummary[]; page: number; pageSize: number; total: number };
 export type OrderStatusCounts = { byStatus: Record<OrderStatus, number>; requiresAttention: number; total: number };
@@ -61,7 +62,11 @@ function priced(v: unknown) {
     if (BigInt(item.unitPriceAmount) * BigInt(item.quantity as number) !== BigInt(item.lineTotalAmount)) return invalid();
     sum += BigInt(item.lineTotalAmount);
   }
-  if (!money(row.subtotalAmount) || !money(row.shippingFeeAmount) || !money(row.totalAmount) || row.currency !== "VND" || sum !== BigInt(row.subtotalAmount) || sum + BigInt(row.shippingFeeAmount) !== BigInt(row.totalAmount)) return invalid();
+  // Answers from before coupons have neither field: no code, nothing off.
+  if (row.discountAmount === undefined) row.discountAmount = "0";
+  if (row.couponCode === undefined) row.couponCode = null;
+  if (!money(row.discountAmount) || (row.couponCode !== null && !text(row.couponCode)) || (row.couponCode === null && row.discountAmount !== "0")) return invalid();
+  if (!money(row.subtotalAmount) || !money(row.shippingFeeAmount) || !money(row.totalAmount) || row.currency !== "VND" || sum !== BigInt(row.subtotalAmount) || BigInt(row.discountAmount) > sum || sum - BigInt(row.discountAmount) + BigInt(row.shippingFeeAmount) !== BigInt(row.totalAmount)) return invalid();
   return row;
 }
 export function parseQuote(v: unknown): Quote { const row = priced(v); if (!date(row.quotedAt)) return invalid(); return row as Quote; }
@@ -101,7 +106,10 @@ export function awaitingTransfer(order: Order): boolean { return order.paymentMe
 export function paymentMethodOf(v: unknown): PaymentMethod { return among(PAYMENT_METHODS, v) ? v : "COD"; }
 /** `locale` is the language the page is in: Order writes the order emails in it. */
 export function createPayload(quote: Quote, recipient: Recipient, paymentMethod: PaymentMethod, note: string, locale: Locale): CreateOrder {
-  return { items: quote.items.map((i) => ({ productId: i.productId, quantity: i.quantity, expectedUnitPriceAmount: i.unitPriceAmount, expectedCatalogVersion: i.catalogVersion })), expectedShippingFeeAmount: quote.shippingFeeAmount, recipient, paymentMethod, note, locale };
+  const body: CreateOrder = { items: quote.items.map((i) => ({ productId: i.productId, quantity: i.quantity, expectedUnitPriceAmount: i.unitPriceAmount, expectedCatalogVersion: i.catalogVersion })), expectedShippingFeeAmount: quote.shippingFeeAmount, recipient, paymentMethod, note, locale };
+  // The discount the customer saw: Order answers PRICE_CHANGED if the code now gives another one.
+  if (quote.couponCode) { body.couponCode = quote.couponCode; body.expectedDiscountAmount = quote.discountAmount; }
+  return body;
 }
 export function orderBase(admin: boolean) { return admin ? "/admin/orders" : "/orders"; }
 export function actionPath(id: string, action: OrderAction, admin: boolean) {
@@ -112,6 +120,20 @@ export function actionPath(id: string, action: OrderAction, admin: boolean) {
 export function shouldPoll(order: Order) { return order.workflow.phase !== "IDLE" && !["COMPLETED", "CANCELLED", "REJECTED"].includes(order.status); }
 type KnownCode = keyof Omit<Messages["orders"]["errors"], "pendingChanged" | "generic" | "authNotConnected" | "notAvailable" | "noAnswer" | "unfinished" | "reference">;
 const KNOWN_CODES: readonly KnownCode[] = ["AUTH_UNAVAILABLE", "AUTH_INVALID", "FORBIDDEN", "NOT_FOUND", "ORDER_STATE_CONFLICT", "PRICE_CHANGED", "DEPENDENCY_UNAVAILABLE", "UPSTREAM_TIMEOUT", "VALIDATION_ERROR", "IDEMPOTENCY_CONFLICT"];
+export const COUPON_ERRORS = ["COUPON_INVALID", "COUPON_EXPIRED", "COUPON_USED_UP", "COUPON_LIMIT_REACHED", "COUPON_MIN_SUBTOTAL"] as const;
+/** Order refused the code: why, in the page's language; null when the error is about something else. */
+export function couponError(error: unknown, m: Messages, locale: Locale): string | null {
+  if (!(error instanceof ApiError) || !among(COUPON_ERRORS, error.code)) return null;
+  const t = m.checkout.coupon.errors;
+  if (error.code !== "COUPON_MIN_SUBTOTAL") return t[error.code];
+  const min = (error.details as { minSubtotalAmount?: unknown } | undefined)?.minSubtotalAmount;
+  return money(min) ? t.COUPON_MIN_SUBTOTAL(formatMoney(min, locale)) : t.minSubtotalUnknown;
+}
+/** What the customer typed, as Order stores codes: trimmed, upper case. Null when it cannot be a code. */
+export function normalizeCouponCode(input: string): string | null {
+  const code = input.trim().toUpperCase();
+  return /^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(code) ? code : null;
+}
 export function userError(error: unknown, m: Messages, context: "order" | "auth" = "order"): string {
   const t = m.orders.errors;
   if (!(error instanceof ApiError)) return error instanceof Error && error.message === "PENDING_REQUEST_CHANGED" ? t.pendingChanged : t.generic;

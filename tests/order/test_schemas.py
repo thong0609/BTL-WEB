@@ -26,7 +26,13 @@ def test_existing_http_fixtures_roundtrip_camel_case_string_money(create_payload
     order = CreateOrder.model_validate(create_payload)
     assert order.items[0].expected_unit_price_amount == 200000
     # locale is optional on the wire and defaults to Vietnamese.
-    assert order.model_dump(mode="json") == {**create_payload, "locale": "vi"}
+    # So are locale and the coupon fields: Vietnamese, no code, no discount.
+    assert order.model_dump(mode="json") == {
+        **create_payload,
+        "locale": "vi",
+        "couponCode": None,
+        "expectedDiscountAmount": "0",
+    }
     quote = Quote.model_validate(quote_payload)
     assert quote.model_dump(mode="json") == quote_payload
     assert quote.total_amount == 430000

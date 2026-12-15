@@ -69,10 +69,11 @@ Reset dữ liệu giữa test độc lập. Test song song dùng đơn/SKU/key r
 | AT-30 | Đơn đổi trạng thái; SMTP lỗi rồi phục hồi; event lặp | Đúng một email mỗi sự kiện; lỗi thì thử lại có backoff; không gửi trùng |
 | AT-31 | Admin mở tổng quan và sidebar | Số đơn theo trạng thái khớp dữ liệu; chỉ tài khoản admin xem được |
 | AT-32 | Nhập sai mật khẩu nhiều lần từ thiết bị lạ, rồi chủ tài khoản đăng nhập từ thiết bị đã dùng | Thiết bị lạ nhận 429 kèm thời gian chờ; chủ tài khoản không bị khóa theo |
+| AT-33 | Mã giảm giá: mã đúng; viết thường có khoảng trắng; không có, đã tắt, chưa bắt đầu, hết hạn, chưa đủ tối thiểu; khách dùng lần hai; hai khách cùng lấy lượt cuối; mức giảm đổi sau quote; đơn có mã bị hủy | Chỉ trừ tiền hàng, tổng = hàng − giảm + phí; mỗi ca sai có mã lỗi riêng, không tạo đơn; song song chỉ một đơn được tạo; mức giảm đổi trả PRICE_CHANGED kèm quote mới; hủy đơn thì mã dùng lại được |
 
 ## 4. Kiểm tra bất biến sau các test lỗi
 
-`0 <= reserved <= on_hand`; tổng reservation RESERVED khớp reserved counter; COMMITTED không bị RELEASED sau đó; một payment/order; một refund/payment trong MVP; đơn CANCELLED không còn hàng đang giữ và không còn nghĩa vụ tiền chưa xử lý. Không có Order COMPLETED với Payment chưa SUCCEEDED. Snapshot tiền bằng tổng dòng + phí.
+`0 <= reserved <= on_hand`; tổng reservation RESERVED khớp reserved counter; COMMITTED không bị RELEASED sau đó; một payment/order; một refund/payment trong MVP; đơn CANCELLED không còn hàng đang giữ và không còn nghĩa vụ tiền chưa xử lý. Không có Order COMPLETED với Payment chưa SUCCEEDED. Snapshot tiền bằng tổng dòng − giảm giá + phí, và giảm giá không lớn hơn tổng dòng.
 
 Các kiểm tra trên cần chạy trong trạng thái đã ổn định hoặc đối chiếu tiến trình còn chạy; không kết luận sai chỉ vì đọc giữa hai transaction ở hai service.
 

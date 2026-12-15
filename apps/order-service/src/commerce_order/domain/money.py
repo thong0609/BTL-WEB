@@ -37,11 +37,18 @@ class OrderTotals:
     subtotal_amount: int
     shipping_fee_amount: int
     total_amount: int
+    discount_amount: int = 0
 
 
-def calculate_totals(lines: Iterable[tuple[int, int]], shipping_fee_amount: int) -> OrderTotals:
-    """Each line is (unit_price_amount, quantity); every intermediate sum is bounded."""
+def calculate_totals(
+    lines: Iterable[tuple[int, int]], shipping_fee_amount: int, discount_amount: int = 0
+) -> OrderTotals:
+    """Each line is (unit_price_amount, quantity); every intermediate sum is bounded.
+
+    A coupon discount comes off the goods only: never more than the subtotal, never the fee.
+    """
     validate_amount(shipping_fee_amount)
+    validate_amount(discount_amount)
     subtotal = 0
     count = 0
     for count, (price, quantity) in enumerate(lines, start=1):
@@ -50,8 +57,11 @@ def calculate_totals(lines: Iterable[tuple[int, int]], shipping_fee_amount: int)
         subtotal = validate_amount(subtotal + line_total(price, quantity))
     if count == 0:
         raise ValueError("An order must contain at least one line")
+    if discount_amount > subtotal:
+        raise ValueError("A discount cannot exceed the subtotal")
     return OrderTotals(
         subtotal_amount=subtotal,
         shipping_fee_amount=shipping_fee_amount,
-        total_amount=validate_amount(subtotal + shipping_fee_amount),
+        total_amount=validate_amount(subtotal - discount_amount + shipping_fee_amount),
+        discount_amount=discount_amount,
     )

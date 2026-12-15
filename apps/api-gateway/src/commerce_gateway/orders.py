@@ -24,7 +24,7 @@ async def _forward(
     if key := request.headers.get("Idempotency-Key"):
         headers["Idempotency-Key"] = key
     content: bytes | None = None
-    if request.method == "POST":
+    if request.method in {"POST", "PATCH"}:
         content_type = (
             request.headers.get("content-type", "application/json").split(";", 1)[0].strip().lower()
         )
@@ -49,7 +49,7 @@ async def _forward(
         ) from exc
     except httpx.RequestError as exc:
         raise ServiceError(503, "DEPENDENCY_UNAVAILABLE", "Order service is unavailable") from exc
-    if upstream.status_code not in {200, 202, 400, 401, 403, 404, 409, 429, 500, 503}:
+    if upstream.status_code not in {200, 201, 202, 400, 401, 403, 404, 409, 429, 500, 503}:
         raise ServiceError(502, "UPSTREAM_INVALID_RESPONSE", "Unexpected Order response")
     try:
         body = upstream.json()
@@ -105,6 +105,21 @@ async def admin_order_detail(id: UUID, request: Request) -> JSONResponse:
 @router.post("/orders/{id}/cancel")
 async def cancel_order(id: UUID, request: Request) -> JSONResponse:
     return await _forward(request, f"/api/v1/orders/{id}/cancel")
+
+
+@router.get("/admin/coupons")
+async def admin_coupons(request: Request) -> JSONResponse:
+    return await _forward(request, "/api/v1/admin/coupons", queries=False)
+
+
+@router.post("/admin/coupons")
+async def admin_create_coupon(request: Request) -> JSONResponse:
+    return await _forward(request, "/api/v1/admin/coupons", queries=False)
+
+
+@router.patch("/admin/coupons/{id}")
+async def admin_update_coupon(id: UUID, request: Request) -> JSONResponse:
+    return await _forward(request, f"/api/v1/admin/coupons/{id}", queries=False)
 
 
 @router.post("/admin/orders/{id}/{action}")

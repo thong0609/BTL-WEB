@@ -27,6 +27,11 @@ def creation_hash(request: CreateOrder) -> str:
     # leave the default out so retrying one of them still matches.
     if payload.get("locale") == "vi":
         del payload["locale"]
+    # Likewise for requests stored before coupons: no code and no discount are left out.
+    if payload.get("couponCode") is None:
+        payload.pop("couponCode", None)
+        if payload.get("expectedDiscountAmount") == "0":
+            del payload["expectedDiscountAmount"]
     return _digest(payload)
 
 

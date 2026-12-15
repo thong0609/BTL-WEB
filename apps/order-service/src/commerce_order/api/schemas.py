@@ -1,7 +1,8 @@
 """Order DTOs implementing the public camelCase/string-money contract."""
 
 from collections.abc import Iterable
-from typing import Annotated, Literal, Self
+from datetime import datetime
+from typing import Annotated, ClassVar, Literal, Self
 from uuid import UUID
 
 from pydantic import (
@@ -17,6 +18,7 @@ from pydantic import (
 
 from commerce_backend_common.order_events import CustomerLocale
 from commerce_backend_common.schemas import ApiModel, MoneyAmount, UtcDatetime
+from commerce_order.domain.coupons import normalize_code
 from commerce_order.domain.enums import (
     OrderAction,
     OrderStatus,
@@ -38,6 +40,18 @@ from commerce_order.domain.money import (
 Quantity = Annotated[int, Field(strict=True, ge=1, le=MAX_QUANTITY)]
 NonnegativeInt = Annotated[int, Field(strict=True, ge=0)]
 ShortNote = Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)]
+
+
+def _coupon_code(value: object) -> object:
+    if isinstance(value, str) and len(value) <= 64:
+        return normalize_code(value)
+    if isinstance(value, str):
+        raise ValueError("A coupon code has 3 to 32 letters, digits, '-' or '_'")
+    return value
+
+
+# Typed by the customer: "  sale10 " is SALE10. Stored codes are always upper case.
+CouponCode = Annotated[str, BeforeValidator(_coupon_code), Field(strict=True)]
 
 
 def _response_money(value: object) -> int:
@@ -83,6 +97,7 @@ class CartItem(RequestModel):
 
 class QuoteInput(RequestModel):
     items: list[CartItem] = Field(min_length=1, max_length=MAX_ORDER_ITEMS)
+    coupon_code: CouponCode | None = None
 
     @model_validator(mode="after")
     def unique_items(self) -> Self:
@@ -111,6 +126,15 @@ class CreateOrder(RequestModel):
     note: ShortNote = ""
     # The language of the order emails; the web sends the one the page is in.
     locale: CustomerLocale = "vi"
+    # The discount the customer saw for this code; a different one now is PRICE_CHANGED.
+    coupon_code: CouponCode | None = None
+    expected_discount_amount: InputMoney = 0
+
+    @model_validator(mode="after")
+    def discount_needs_code(self) -> Self:
+        if self.coupon_code is None and self.expected_discount_amount != 0:
+            raise ValueError("A discount needs a coupon code")
+        return self
 
     @model_validator(mode="after")
     def unique_items(self) -> Self:
@@ -138,6 +162,9 @@ class PricedSnapshot(ApiModel):
     items: list[QuoteItem]
     subtotal_amount: OutputMoney
     shipping_fee_amount: OutputMoney
+    # Taken off the subtotal by the coupon; the fee is never discounted.
+    discount_amount: OutputMoney = 0
+    coupon_code: str | None = None
     total_amount: OutputMoney
     currency: Literal["VND"]
 
@@ -146,15 +173,18 @@ class PricedSnapshot(ApiModel):
         _unique_products(item.product_id for item in self.items)
         if len({item.sku for item in self.items}) != len(self.items):
             raise ValueError("Duplicate SKUs are not allowed")
+        if self.coupon_code is None and self.discount_amount != 0:
+            raise ValueError("A discount needs a coupon code")
         totals = calculate_totals(
             ((item.unit_price_amount, item.quantity) for item in self.items),
             self.shipping_fee_amount,
+            self.discount_amount,
         )
         if (
             self.subtotal_amount != totals.subtotal_amount
             or self.total_amount != totals.total_amount
         ):
-            raise ValueError("Snapshot amounts do not match items and shipping fee")
+            raise ValueError("Snapshot amounts do not match items, discount and shipping fee")
         return self
 
 
@@ -251,3 +281,105 @@ class Complete(RequestModel):
         """Completion validates against the stored payment method, never a client field."""
         if method == PaymentMethod.COD and not self.cod_collected:
             raise ValueError("COD completion requires explicit collection confirmation")
+
+
+PercentOff = Annotated[int, Field(strict=True, ge=1, le=100)]
+PositiveInt = Annotated[int, Field(strict=True, ge=1, le=1_000_000)]
+CouponDescription = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
+
+
+class Coupon(ApiModel):
+    id: UUID
+    code: str
+    description: str | None
+    percent_off: PercentOff | None
+    amount_off: OutputMoney | None
+    max_discount_amount: OutputMoney | None
+    min_subtotal_amount: OutputMoney
+    starts_at: UtcDatetime
+    ends_at: UtcDatetime | None
+    usage_limit: PositiveInt | None
+    per_customer_limit: PositiveInt | None
+    is_active: StrictBool
+    # Orders using the code that are not cancelled or rejected.
+    used_count: NonnegativeInt
+    version: NonnegativeInt
+    created_at: UtcDatetime
+
+
+class CouponList(ApiModel):
+    items: list[Coupon]
+
+
+def check_coupon_fields(
+    percent_off: int | None,
+    amount_off: int | None,
+    max_discount_amount: int | None,
+    starts_at: datetime | None,
+    ends_at: datetime | None,
+) -> None:
+    if (percent_off is None) == (amount_off is None):
+        raise ValueError("Give either percentOff or amountOff")
+    if max_discount_amount is not None and percent_off is None:
+        raise ValueError("maxDiscountAmount only applies to a percentage coupon")
+    if amount_off == 0 or max_discount_amount == 0:
+        raise ValueError("Discount amounts must be greater than zero")
+    if starts_at is not None and ends_at is not None and ends_at <= starts_at:
+        raise ValueError("endsAt must be after startsAt")
+
+
+class CouponInput(RequestModel):
+    code: CouponCode
+    description: CouponDescription | None = None
+    percent_off: PercentOff | None = None
+    amount_off: InputMoney | None = None
+    max_discount_amount: InputMoney | None = None
+    min_subtotal_amount: InputMoney = 0
+    # Left out: the coupon works from now on.
+    starts_at: UtcDatetime | None = None
+    ends_at: UtcDatetime | None = None
+    usage_limit: PositiveInt | None = None
+    per_customer_limit: PositiveInt | None = 1
+    is_active: StrictBool = True
+
+    @model_validator(mode="after")
+    def consistent(self) -> Self:
+        check_coupon_fields(
+            self.percent_off,
+            self.amount_off,
+            self.max_discount_amount,
+            self.starts_at,
+            self.ends_at,
+        )
+        return self
+
+
+class CouponPatch(RequestModel):
+    """The code and the kind of discount stay; create a new code to offer something else."""
+
+    description: CouponDescription | None = None
+    percent_off: PercentOff | None = None
+    amount_off: InputMoney | None = None
+    max_discount_amount: InputMoney | None = None
+    min_subtotal_amount: InputMoney | None = None
+    starts_at: UtcDatetime | None = None
+    ends_at: UtcDatetime | None = None
+    usage_limit: PositiveInt | None = None
+    per_customer_limit: PositiveInt | None = None
+    is_active: StrictBool | None = None
+    expected_version: NonnegativeInt
+
+    # Fields where null means "none": no description, no cap, no end, no limit.
+    NULLABLE: ClassVar[frozenset[str]] = frozenset(
+        {"description", "max_discount_amount", "ends_at", "usage_limit", "per_customer_limit"}
+    )
+
+    @model_validator(mode="after")
+    def something_to_change(self) -> Self:
+        changed = self.model_fields_set - {"expected_version"}
+        if not changed:
+            raise ValueError("At least one field besides expectedVersion must be provided")
+        for name in changed - self.NULLABLE:
+            if getattr(self, name) is None:
+                raise ValueError(f"{name} must not be null")
+        return self
