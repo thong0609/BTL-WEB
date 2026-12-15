@@ -104,6 +104,7 @@ Caller Catalog đang theo [OpenAPI internal dự thảo](catalog-internal.openap
 | PATCH | `/admin/coupons/{id}` | Order ADMIN | Sửa hoặc tắt mã, cần `expectedVersion`; không đổi được mã và kiểu giảm |
 | GET | `/admin/reviews?page=&pageSize=&hidden=&productId=` | Order ADMIN | Mọi đánh giá kể cả đã ẩn, mới nhất trước |
 | PATCH | `/admin/reviews/{id}` | Order ADMIN | `{isHidden}`: ẩn hoặc hiện lại |
+| GET | `/admin/reports/revenue?from=&to=&groupBy=` | Order ADMIN | `RevenueReport`: doanh thu đơn COMPLETED theo ngày/tháng giờ Việt Nam, 10 sản phẩm bán chạy; mục 5F |
 | GET | `/admin/overview` | Gateway ADMIN | Tổng hợp đếm đơn và sắp hết hàng, có generatedAt |
 | GET/PUT | `/admin/demo/payment-scenario` | Payment ADMIN, chỉ môi trường demo | Cấu hình kịch bản mới, không sửa kết quả cũ |
 
@@ -309,6 +310,17 @@ Chỉ khách đã nhận hàng mới viết được (DEC-25). Đọc không c�
 - **`DELETE .../reviews/mine`:** 204; chưa có đánh giá thì 404 `NOT_FOUND`.
 - **Admin:** `GET /admin/reviews` trả `{items:[AdminReview], page, pageSize, total}` (`pageSize` tối đa 100, mặc định 20). `AdminReview` thêm `productId`, `productName`, `customerId`, `isHidden`. Lọc bằng `hidden=true|false` và `productId`. `PATCH /admin/reviews/{id}` nhận `{isHidden}` và trả `AdminReview`; id không có trả 404.
 - Route khách và admin trả `Cache-Control: no-store`. Gateway chuyển tiếp route công khai không kèm token và chỉ giữ cache công khai khi Order trả 200.
+
+## 5F. Báo cáo doanh thu (Order)
+
+Chỉ ADMIN (khách bị 403), `Cache-Control: no-store` (DEC-27).
+
+- **Query:** `from`, `to` (bắt buộc, `YYYY-MM-DD`, từ 2000-01-01 đến 2100-12-31, `to` không trước `from`), `groupBy` = `DAY` (mặc định) hoặc `MONTH`. Theo ngày tối đa 366 ngày, theo tháng tối đa 36 tháng; vượt thì 400 `VALIDATION_ERROR`. Hai ngày là ngày theo giờ Việt Nam, tính cả hai đầu.
+- **`RevenueReport`:** `{from, to, groupBy, timeZone:"Asia/Ho_Chi_Minh", totals, series, topProducts}`.
+- **`totals`:** `{orderCount, revenueAmount, subtotalAmount, discountAmount, shippingFeeAmount, itemsSold, averageOrderAmount}` của các đơn `COMPLETED` có `completed_at` trong khoảng. `revenueAmount = subtotalAmount − discountAmount + shippingFeeAmount`. `averageOrderAmount` làm tròn xuống, `"0"` khi không có đơn.
+- **`series`:** mỗi ngày (`YYYY-MM-DD`) hoặc tháng (`YYYY-MM`) của khoảng một mục `{period, orderCount, revenueAmount}`, kể cả kỳ bằng 0, theo thứ tự thời gian.
+- **`topProducts`:** tối đa 10 `{productId, productName, productSku, quantity, revenueAmount}`, nhiều số lượng trước. `revenueAmount` là tiền hàng trước giảm giá của đơn.
+- Tiền là chuỗi chữ số như mọi nơi khác. Gateway chỉ chuyển tiếp `from`, `to`, `groupBy`.
 
 ## 6. API nội bộ
 

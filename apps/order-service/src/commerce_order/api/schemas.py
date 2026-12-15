@@ -508,3 +508,41 @@ class AdminReviewPage(ApiModel):
 
 class ReviewModeration(RequestModel):
     is_hidden: StrictBool
+
+
+# Revenue report (admin). Days are Vietnam days; money of COMPLETED orders only.
+ReportGroup = Literal["DAY", "MONTH"]
+
+
+class RevenueTotals(ApiModel):
+    order_count: NonnegativeInt
+    revenue_amount: OutputMoney
+    subtotal_amount: OutputMoney
+    discount_amount: OutputMoney
+    shipping_fee_amount: OutputMoney
+    items_sold: NonnegativeInt
+    average_order_amount: OutputMoney
+
+
+class RevenuePoint(ApiModel):
+    period: Annotated[str, StringConstraints(pattern=r"^[0-9]{4}-[0-9]{2}(-[0-9]{2})?$")]
+    order_count: NonnegativeInt
+    revenue_amount: OutputMoney
+
+
+class TopProduct(ApiModel):
+    product_id: UUID
+    product_name: str
+    product_sku: str
+    quantity: NonnegativeInt
+    revenue_amount: OutputMoney
+
+
+class RevenueReport(ApiModel):
+    from_date: Annotated[str, Field(alias="from")]
+    to_date: Annotated[str, Field(alias="to")]
+    group_by: ReportGroup
+    time_zone: Literal["Asia/Ho_Chi_Minh"]
+    totals: RevenueTotals
+    series: list[RevenuePoint]
+    top_products: list[TopProduct]

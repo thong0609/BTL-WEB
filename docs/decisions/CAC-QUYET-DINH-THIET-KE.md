@@ -22,6 +22,7 @@ Ngày lập 24/10/2026. Phân biệt **đã xác nhận bởi người dùng** v
 | DEC-24 | Phí ship theo ba vùng, miễn phí từ một mức tiền hàng | Đề xuất | Cấu hình bằng env của Order; chưa có tỉnh thì báo mức cao nhất; mã giảm giá không đổi phí |
 | DEC-25 | Đánh giá sản phẩm thuộc Order, chỉ người đã nhận hàng | Đề xuất | Mỗi khách một đánh giá mỗi sản phẩm; admin ẩn/hiện; đánh giá ẩn không tính điểm |
 | DEC-26 | SEO: trang sản phẩm theo slug, dựng ở server | Đề xuất | Link cũ (id, slug cũ) chuyển 308; gateway không trả lời thì trang vẫn tải ở trình duyệt; cần `SITE_URL` |
+| DEC-27 | Báo cáo doanh thu từ đơn COMPLETED, theo ngày hoàn thành giờ Việt Nam | Đề xuất | Tính lúc đọc trong Order; doanh thu = tổng khách trả; bán chạy tính tiền hàng trước giảm giá |
 
 ## Các mục cần chốt trong buổi khởi động
 
@@ -573,3 +574,29 @@ Trang sản phẩm có địa chỉ `/products/{uuid}` và chỉ tải dữ li�
 - Mỗi lần mở trang sản phẩm, server gọi thêm Catalog và Order (điểm sao). Hai lời gọi này không cache, vì trang đã render theo từng request (ngôn ngữ lấy từ cookie).
 - Chưa có: trang danh mục có địa chỉ riêng, slug cho danh mục, `hreflang` cho bản tiếng Anh (hai ngôn ngữ dùng chung địa chỉ), sitemap chia nhiều file khi quá 5.000 sản phẩm.
 - Tài liệu: `docs/contracts/HTTP-API.md` (mục 3), `docs/contracts/openapi.yaml`, `apps/web/.env.example`. Test: `tests/test_catalog_slugs.py`, `tests/test_gateway.py`, web `tests/seo.test.ts`, `tests/browser/seo.spec.ts` (Next.js đọc từ gateway giả `tests/browser/seo-gateway.mjs`).
+
+### DEC-27 — Báo cáo doanh thu từ đơn COMPLETED, theo ngày hoàn thành giờ Việt Nam
+
+- **Ngày:** 16/12/2026
+- **Người đề xuất:** Claude theo yêu cầu của thong0609 (kế hoạch nâng cấp, đợt 1)
+- **Người duyệt:** Chưa có
+- **Trạng thái:** PROPOSED
+
+#### Bối cảnh và vấn đề
+
+Admin chỉ thấy số đơn theo trạng thái, không biết cửa hàng bán được bao nhiêu tiền trong một ngày, một tháng, và mặt hàng nào bán chạy. Cần chọn đơn nào được tính và tính vào ngày nào.
+
+#### Quyết định
+
+- Chỉ tính đơn `COMPLETED`: đã giao và (với COD) đã thu tiền. Đơn đang xử lý, đang giao, đã hủy, bị từ chối không phải doanh thu. Đơn được tính vào ngày `completed_at`, theo giờ Việt Nam (UTC+7, không có giờ mùa hè), không theo ngày đặt.
+- **Doanh thu** là tổng `total_amount` (tiền hàng − giảm giá + phí giao), tức số tiền khách đã trả. Báo cáo ghi kèm tiền hàng, giảm giá và phí giao để đối chiếu. Trung bình mỗi đơn làm tròn xuống đồng.
+- **Sản phẩm bán chạy:** 10 sản phẩm có số lượng bán lớn nhất (bằng nhau thì xét tiền hàng), kèm tiền hàng `line_total_amount` trước giảm giá. Giảm giá của đơn không chia xuống từng dòng nên không trừ ở đây. Tên và mã hàng lấy từ đơn hoàn thành gần nhất.
+- `GET /admin/reports/revenue?from&to&groupBy=DAY|MONTH` của Order, chỉ ADMIN. Ngày hoặc tháng không có đơn vẫn có trong `series` với giá trị 0. Tối đa 366 ngày khi xem theo ngày, 36 tháng khi xem theo tháng, ngày từ năm 2000 đến 2100. Mọi con số được đọc trong cùng một snapshot (REPEATABLE READ) nên tổng, biểu đồ và bảng khớp nhau.
+- Web: trang `/admin/reports` với chọn nhanh 7 ngày, 30 ngày, tháng này, 12 tháng, hoặc tự chọn khoảng; ô tổng, biểu đồ cột (tooltip khi rê chuột hoặc dùng bàn phím, có bảng số liệu) và bảng bán chạy.
+
+#### Hệ quả
+
+- Không có bảng hay migration mới: tính lúc đọc từ `orders` và `order_items`. Với lượng đơn của đồ án là đủ nhanh. Nhiều đơn hơn thì cần index `(status, completed_at)` hoặc bảng tổng hợp theo ngày.
+- Đơn chuyển sang `COMPLETED` hôm nay cho một đơn đặt từ tuần trước làm tăng doanh thu hôm nay; xem lại báo cáo cũ sau khi có đơn mới hoàn thành có thể cho số khác.
+- Chưa có: so sánh với kỳ trước, xuất Excel/CSV, doanh thu theo danh mục, lợi nhuận (chưa có giá vốn), hoàn tiền sau khi hoàn thành.
+- Tài liệu: `docs/contracts/HTTP-API.md` (mục 3, 5F), `docs/contracts/openapi.yaml`. Test: `tests/order/test_reports.py`, web `tests/reports.test.ts`, `tests/browser/reports.spec.ts`.

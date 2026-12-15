@@ -5,6 +5,7 @@ export const SITE_NAME = "Commerce";
 export const ADMIN_LINKS = [
   { href: "/admin", key: "overview" },
   { href: "/admin/orders", key: "orders" },
+  { href: "/admin/reports", key: "reports" },
   { href: "/admin/products", key: "products" },
   { href: "/admin/categories", key: "categories" },
   { href: "/admin/coupons", key: "coupons" },

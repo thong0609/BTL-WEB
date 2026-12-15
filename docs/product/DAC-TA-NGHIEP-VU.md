@@ -50,6 +50,7 @@ Khách chưa đăng nhập được xem hàng và dùng giỏ trên cùng trình
 | UC-ID-06 | Sổ địa chỉ, chọn Tỉnh → Phường/Xã (thêm sau MVP) | CUSTOMER | UI-05, trang Tài khoản | AT-34 |
 | UC-ORD-07 | Phí ship theo vùng (thêm sau MVP) | CUSTOMER | UI-05 | AT-35 |
 | UC-ORD-08 | Đánh giá sản phẩm đã mua (thêm sau MVP) | Mọi người xem; CUSTOMER viết; ADMIN ẩn/hiện | UI-02, UI-03, trang Đánh giá của admin | AT-36 |
+| UC-ADM-06 | Báo cáo doanh thu (thêm sau MVP) | ADMIN | Trang Báo cáo của admin | AT-38 |
 
 ## 3. Đặc tả từng use case
 
@@ -154,6 +155,10 @@ Phí giao hàng tính theo tỉnh/thành nhận hàng so với tỉnh của cử
 ### UC-ORD-08 — Đánh giá sản phẩm đã mua
 
 Thẻ sản phẩm ở trang chủ và trang danh sách hiện số sao trung bình và số đánh giá; sản phẩm chưa có đánh giá thì không hiện gì. Trang chi tiết có khu "Đánh giá của khách hàng": điểm trung bình, số đánh giá theo từng mức sao và 10 đánh giá mới nhất, bấm "Xem thêm" để tải tiếp. Mỗi đánh giá ghi tên rút gọn của người viết, số sao, ngày và nhận xét. Khách chưa đăng nhập được mời đăng nhập. Khách đã có đơn ở trạng thái Hoàn thành chứa sản phẩm thì chọn 1–5 sao, viết nhận xét không bắt buộc (tối đa 1.000 ký tự) và gửi; sau đó có thể sửa hoặc xóa. Mỗi khách chỉ có một đánh giá cho mỗi sản phẩm. Khách chưa nhận hàng thấy dòng "Bạn có thể đánh giá sau khi nhận được sản phẩm này". ADMIN xem mọi đánh giá ở `/admin/reviews`, lọc đang hiện/đã ẩn, ẩn hoặc hiện lại; không sửa được nội dung. Đánh giá bị ẩn không hiện cho người khác và không tính vào điểm; người viết vẫn thấy kèm thông báo đã bị ẩn. AT-36.
+
+### UC-ADM-06 — Báo cáo doanh thu
+
+ADMIN mở `/admin/reports`, chọn 7 ngày, 30 ngày (mặc định), tháng này, 12 tháng, hoặc tự chọn từ ngày, đến ngày và xem theo ngày hay theo tháng. Trang hiện doanh thu, số đơn hoàn thành, trung bình mỗi đơn, số sản phẩm đã bán, biểu đồ doanh thu từng ngày/tháng (kèm bảng số liệu) và 10 sản phẩm bán chạy. Chỉ đơn đã hoàn thành được tính, vào ngày hoàn thành theo giờ Việt Nam. Khoảng sai (ngày bắt đầu sau ngày kết thúc, quá 366 ngày hoặc 36 tháng) được báo ngay, không gửi đi. Khách không xem được báo cáo. AT-38.
 
 ## 4. Giới hạn và điểm phải review
 

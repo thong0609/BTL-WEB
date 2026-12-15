@@ -68,6 +68,7 @@ Khách chỉ được xem và thao tác với đơn hàng của chính mình. Kh
 - Địa chỉ chọn Tỉnh/Thành → Phường/Xã theo danh mục hai cấp từ 1/7/2025, và sổ địa chỉ tối đa 10 địa chỉ ở trang Tài khoản (mục 6.4 và 6.5).
 - Phí giao hàng theo vùng và miễn phí giao từ một mức tiền hàng (mục 6.5).
 - Tìm thấy được trên Google: địa chỉ sản phẩm đọc được (`/products/ten-san-pham`), trang có sẵn nội dung khi tải, mô tả và ảnh khi chia sẻ link, sitemap (mục 6.2).
+- Báo cáo doanh thu cho admin: doanh thu theo ngày/tháng và sản phẩm bán chạy (mục 7.8).
 - Đánh giá sản phẩm: chỉ khách đã nhận hàng mới viết được; điểm sao hiện ở thẻ sản phẩm và trang chi tiết; admin ẩn đánh giá không phù hợp (mục 6.2 và 7.7).
 
 ### 4.2. Giới hạn để phù hợp 8 tuần
@@ -267,6 +268,14 @@ Nhân viên không được tùy ý sửa giá hoặc tổng tiền của đơn 
 - Danh sách mọi đánh giá, mới nhất trước: sản phẩm (bấm để mở trang sản phẩm), số sao, nhận xét, người viết, ngày và trạng thái đang hiện hoặc đã ẩn. Lọc tất cả, đang hiện, đã ẩn; 20 đánh giá mỗi trang.
 - Ẩn hoặc hiện lại một đánh giá. Admin không sửa và không xóa nội dung của khách. Đánh giá ẩn không hiện cho khách khác và không tính vào điểm trung bình.
 
+### 7.8. Báo cáo doanh thu
+
+- Chọn khoảng thời gian: 7 ngày, 30 ngày, tháng này, 12 tháng, hoặc tự chọn từ ngày, đến ngày; xem theo ngày hoặc theo tháng.
+- Ô tổng: doanh thu (kèm tiền hàng, giảm giá, phí giao), số đơn hoàn thành, trung bình mỗi đơn, số sản phẩm đã bán.
+- Biểu đồ cột doanh thu từng ngày hoặc tháng; rê chuột hoặc dùng phím Tab lên một cột để xem số tiền và số đơn; có bảng số liệu.
+- 10 sản phẩm bán chạy: tên (mở trang sản phẩm), mã hàng, số lượng, tiền hàng.
+- Chỉ tính đơn đã hoàn thành, vào ngày hoàn thành theo giờ Việt Nam.
+
 ## 8. Quy trình đơn hàng và thanh toán
 
 ### 8.1. Trạng thái đơn
@@ -337,6 +346,7 @@ Trạng thái thanh toán độc lập với trạng thái đơn: một đơn đ
 | Kết quả đặt hàng | Chi tiết và xử lý đơn |
 | Đơn hàng của tôi | Mã giảm giá |
 | Chi tiết đơn | Đánh giá sản phẩm |
+| | Báo cáo doanh thu |
 
 Website cần dùng được trên máy tính và điện thoại. Các màn hình phải có trạng thái đang tải, dữ liệu trống và lỗi phù hợp. Nút và thông báo dùng ngôn ngữ dễ hiểu, không hiển thị thông tin kỹ thuật nội bộ cho khách.
 

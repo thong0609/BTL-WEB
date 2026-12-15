@@ -110,6 +110,7 @@ Frontend gọi gateway qua `/api/v1`. Gateway không chứa logic giữ hàng ho
 | Hủy đơn | `POST /orders/:id/cancel` | Order | Chủ đơn, đúng điều kiện |
 | Xử lý đơn | `GET /admin/orders`, `POST /admin/orders/:id/confirm`, `/dispatch`, `/complete`, `/cancel` | Order | Quản trị |
 | Mã giảm giá | `GET`/`POST /admin/coupons`, `PATCH /admin/coupons/:id`; khách gửi `couponCode` khi quote/đặt hàng | Order | Quản trị tạo mã; khách đăng nhập dùng mã |
+| Báo cáo doanh thu | `GET /admin/reports/revenue?from&to&groupBy` | Order | Quản trị |
 | Đánh giá | `GET /products/:id/reviews`, `GET /reviews/summary`; `GET`/`PUT`/`DELETE /products/:id/reviews/mine`; `GET /admin/reviews`, `PATCH /admin/reviews/:id` | Order | Ai cũng xem; khách đã nhận hàng viết; quản trị ẩn/hiện |
 
 Khi chưa xử lý xong, tạo đơn trả `202 Accepted` và `orderId`; frontend polling chi tiết đơn, dừng khi có kết quả cuối. MVP chưa cần WebSocket. Các lỗi có mã nghiệp vụ và thông báo rõ; cùng idempotency key với payload khác phải bị từ chối, không âm thầm dùng kết quả cũ.
@@ -1072,7 +1073,7 @@ MVP là bộ chức năng tối thiểu hoàn chỉnh để khách mua được 
 | Tồn kho | Một kho, nhập/điều chỉnh/giữ/xuất | Chưa mua hàng nhà cung cấp, nhiều kho, dự báo |
 | Quản trị | Sản phẩm, danh mục, tồn, đơn, tổng quan đơn giản | Chưa quản lý nhân sự và phân quyền theo từng thao tác |
 | Thông báo | Phản hồi trên web, tra cứu trạng thái | Chưa email, SMS, push |
-| Báo cáo | Đếm đơn theo trạng thái, cảnh báo sắp hết | Chưa lợi nhuận hoặc kế toán |
+| Báo cáo | Đếm đơn theo trạng thái, cảnh báo sắp hết; doanh thu đơn hoàn thành theo ngày/tháng và sản phẩm bán chạy (DEC-27) | Chưa lợi nhuận hoặc kế toán |
 | Ngôn ngữ/tiền | Giao diện và email tiếng Việt/tiếng Anh; nội dung danh mục, sản phẩm một ngôn ngữ; VND | Chưa dịch nội dung danh mục/sản phẩm, chưa đa tiền tệ |
 
 Các màn hình bắt buộc được liệt kê trong tài liệu mô tả website. Thông tin nhận hàng chọn từ sổ địa chỉ hoặc nhập lúc đặt, với tỉnh/thành và phường/xã chọn từ danh mục (DEC-23). Chưa sửa đơn đã tạo: khách hủy và đặt lại khi đủ điều kiện.
@@ -1144,7 +1145,7 @@ Chỉ chọn phần mở rộng sau khi MVP đạt nghiệm thu. Danh sách dư�
 | Phân quyền nhân viên | Phân chia công việc thực tế | Quyền theo thao tác và lịch sử thay đổi quyền |
 | Giao thất bại và nhận hàng trả về | Khép kín vận hành giao hàng | Lý do thất bại, kiểm nhận thực tế, quyết định nhập lại kho |
 | Tự hết hạn đơn chờ | Giảm giữ hàng kéo dài | Thời hạn rõ; xử lý cạnh tranh với xác nhận và thanh toán |
-| Báo cáo bán hàng | Hỗ trợ quyết định kinh doanh | Chốt định nghĩa doanh thu, đơn hoàn thành, hủy và hoàn tiền |
+| Báo cáo bán hàng | Hỗ trợ quyết định kinh doanh | Đã có doanh thu theo ngày/tháng và bán chạy (DEC-27: đơn COMPLETED, ngày hoàn thành giờ Việt Nam). Còn thiếu so sánh kỳ trước, xuất file, hoàn tiền sau hoàn thành |
 
 ### 11.3. Nhóm C — Thanh toán và giao nhận
 
