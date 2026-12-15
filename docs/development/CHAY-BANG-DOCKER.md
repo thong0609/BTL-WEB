@@ -91,6 +91,8 @@ Lưu ý:
 
 Mặc định mọi email đơn hàng và email đặt lại mật khẩu vào Mailpit (http://localhost:8025) và không ra Internet. Cấu hình dưới đây áp cho cả hai.
 
+Thử giá gạch ngang: dữ liệu demo mới tạo chưa có 30 ngày lịch sử giá nên chưa sản phẩm nào hiện giảm giá (DEC-21). Chạy `docker exec -i commerce-local-catalog-service-1 python - --apply < scripts/demo_sale.py` để hạ giá 3 sản phẩm (chuột Viper, chuột Flow 3, bàn phím K87). Chạy lại sau `local reset` hoặc khi hết 30 ngày.
+
 Thử quên mật khẩu: ở trang đăng nhập bấm **Quên mật khẩu?**, nhập email tài khoản, rồi mở email trong Mailpit và bấm link. Link dùng được một lần trong 30 phút. Muốn khách nhận thật trong Gmail, dùng một tài khoản Gmail làm hộp thư gửi:
 
 1. Bật **Xác minh 2 bước** cho tài khoản Gmail gửi (myaccount.google.com → Bảo mật).
