@@ -2,9 +2,10 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { useLocale, useMessages } from "@/i18n/client";
-import { fetchSuggestions, formatVND, type ProductSuggestion } from "@/lib/catalog";
+import { useMessages } from "@/i18n/client";
+import { fetchSuggestions, type ProductSuggestion } from "@/lib/catalog";
 import { highlightMatches } from "@/lib/search-text";
+import { PriceTag } from "./price-tag";
 import { ProductVisual } from "./product-visual";
 
 const MIN_CHARS = 2;
@@ -25,7 +26,6 @@ function Highlighted({ text, query }: { text: string; query: string }) {
 /** Site search: suggestions while typing (accent-insensitive), Enter for the full list. */
 export function SearchBox({ className = "" }: { className?: string }) {
   const m = useMessages();
-  const locale = useLocale();
   const router = useRouter();
   const params = useSearchParams();
   const pathname = usePathname();
@@ -182,7 +182,7 @@ export function SearchBox({ className = "" }: { className?: string }) {
               <span className="min-w-0 flex-1 truncate text-sm text-ink-soft">
                 <Highlighted text={item.name} query={shown?.query ?? query} />
               </span>
-              <span className="shrink-0 text-sm font-semibold tabular-nums text-ink">{formatVND(item.priceAmount, locale)}</span>
+              <PriceTag price={item.priceAmount} compareAt={item.compareAtPriceAmount} size="sm" className="shrink-0 justify-end" />
             </li>
           ))}
           {shown && (

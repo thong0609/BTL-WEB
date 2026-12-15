@@ -150,6 +150,12 @@ export const en: Messages = {
     generic: "Something went wrong. Please try again later.",
     detail: (text) => `(Details: ${text})`,
   },
+  price: {
+    now: "Price",
+    was: "Price before the reduction",
+    saved: (percent: number) => `${percent}% off`,
+    lowestBefore: "The crossed-out price is the lowest this product cost in the 30 days before the cut.",
+  },
   auth: {
     email: "Email",
     password: "Password",
@@ -569,6 +575,12 @@ export const en: Messages = {
       hide: "Hide category",
       show: "Show category",
     },
+    pricePreview: {
+      rule: "The crossed-out price is worked out by the system: shown only when the new price is below the lowest price of the last 30 days, for at most 30 days.",
+      willShow: "The storefront will show:",
+      noHistory: "No reduction shown: the product does not have 30 days of price history yet.",
+      noSale: (lowest: string) => `No reduction shown: the new price is not below the lowest of the last 30 days (${lowest}).`,
+    },
     productForm: {
       nameRequired: "The product name cannot be empty.",
       skuRequired: "The SKU cannot be empty.",
@@ -629,6 +641,7 @@ export const en: Messages = {
       identity: "Identity & price",
       name: "Product name",
       price: "List price",
+      saleUntil: (date: string) => `reduction shown until ${date}`,
       sku: "SKU",
       version: "Data version (expectedVersion)",
       changeStatus: "Change product status:",

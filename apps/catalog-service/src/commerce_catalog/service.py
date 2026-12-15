@@ -3,6 +3,7 @@
 import struct
 import tempfile
 import zlib
+from datetime import UTC, datetime
 from email.parser import BytesParser
 from email.policy import HTTP
 from pathlib import Path
@@ -16,6 +17,14 @@ from sqlalchemy.orm import selectinload
 
 from commerce_backend_common.errors import ServiceError
 from commerce_catalog.models import Category, Product, ProductImage
+from commerce_catalog.pricing import (
+    REFERENCE_WINDOW,
+    change_price,
+    database_now,
+    first_price,
+    lowest_price_since,
+    shown_reference,
+)
 from commerce_catalog.schemas import (
     MAX_BIGINT,
     MAX_INTEGER,
@@ -72,6 +81,7 @@ def image_view(img: ProductImage) -> ImageOut:
 def product_view(product: Product, availability: AvailabilityStatus = "UNKNOWN") -> ProductOut:
     ordered_images = sorted(product.images, key=lambda item: item.sort_order)
     specs = {str(k): str(v) for k, v in (product.specifications or {}).items()}
+    reference = shown_reference(product, datetime.now(UTC))
     return ProductOut(
         id=product.id,
         sku=product.sku,
@@ -81,6 +91,8 @@ def product_view(product: Product, availability: AvailabilityStatus = "UNKNOWN")
         description=product.description,
         specifications=specs,
         price_amount=product.price_amount,
+        compare_at_price_amount=reference[0] if reference else None,
+        sale_ends_at=reference[1] if reference else None,
         currency="VND",
         status=cast(ProductStatus, product.status),
         version=product.version,
@@ -496,14 +508,17 @@ async def suggest_products(session: AsyncSession, q: str) -> list[ProductSuggest
         if not rows and _fuzzy_allowed(q):
             rows = (await session.scalars(query(fuzzy=True))).all()
     suggestions = []
+    now = datetime.now(UTC)
     for product in rows:
         first = min(product.images, key=lambda img: img.sort_order, default=None)
+        reference = shown_reference(product, now)
         suggestions.append(
             ProductSuggestion(
                 id=product.id,
                 slug=product.slug,
                 name=product.name,
                 price_amount=product.price_amount,
+                compare_at_price_amount=reference[0] if reference else None,
                 currency="VND",
                 image_url=image_url(first.storage_key) if first else None,
             )
@@ -565,7 +580,13 @@ async def get_product(session: AsyncSession, product_id: UUID, *, admin: bool) -
         )
         if product is None or (not admin and product.status != "ACTIVE"):
             raise ServiceError(404, "NOT_FOUND", "Product not found")
-        return product_view(product)
+        view = product_view(product)
+        if admin:
+            now = await database_now(session)
+            view.recent_lowest_price_amount = await lowest_price_since(
+                session, product.id, now - REFERENCE_WINDOW, now
+            )
+        return view
 
 
 async def create_product(session: AsyncSession, body: ProductInput) -> ProductOut:
@@ -588,6 +609,7 @@ async def create_product(session: AsyncSession, body: ProductInput) -> ProductOu
         )
         product.images = []
         session.add(product)
+        first_price(session, product)
         try:
             await session.flush()
         except IntegrityError as exc:
@@ -633,7 +655,7 @@ async def patch_product(session: AsyncSession, product_id: UUID, body: ProductPa
         if body.specifications is not None:
             product.specifications = body.specifications
         if body.price_amount is not None:
-            product.price_amount = body.price_amount
+            await change_price(session, product, body.price_amount)
         if body.currency is not None:
             product.currency = body.currency
         if body.status is not None:

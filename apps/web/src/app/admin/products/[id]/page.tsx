@@ -1,5 +1,7 @@
 "use client";
 
+import { PriceTag } from "@/components/shop/price-tag";
+import { INTL_LOCALE } from "@/i18n/config";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -297,6 +299,12 @@ export default function AdminProductDetailPage() {
                     <strong className="text-base font-mono">
                       {formatVND(product.priceAmount, locale)} ({product.currency})
                     </strong>
+                    {product.compareAtPriceAmount && product.saleEndsAt ? (
+                      <span className="mt-1 block text-xs text-neutral-600">
+                        <PriceTag price={product.priceAmount} compareAt={product.compareAtPriceAmount} size="sm" />{" "}
+                        {d.saleUntil(new Date(product.saleEndsAt).toLocaleDateString(INTL_LOCALE[locale]))}
+                      </span>
+                    ) : null}
                   </div>
                   <div>
                     <span className="text-xs text-neutral-500 block">{d.sku}</span>

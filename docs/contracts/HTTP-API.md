@@ -90,6 +90,14 @@ Caller Catalog đang theo [OpenAPI internal dự thảo](catalog-internal.openap
 
 Tìm kiếm sản phẩm (`q` của `/products`, `/admin/products` và `/products/suggest`): mọi từ phải có trong tên hoặc SKU, không phân biệt hoa thường và dấu tiếng Việt ("ban phim" ra "Bàn phím", "den" ra "Đèn"). Nếu không có kết quả nào và `q` dài từ 4 ký tự, Catalog tìm các tên gần giống để chịu lỗi gõ ("keycron" ra "Keychron"); SKU luôn phải khớp đúng. Có `q` mà không gửi `sort` thì xếp theo `RELEVANCE`: tên bắt đầu bằng cụm tìm kiếm, rồi một từ bắt đầu bằng cụm đó, rồi phần còn lại. Cần extension `unaccent` và `pg_trgm`, do bootstrap database cài (`scripts/database.py bootstrap`), trước migration `0003_product_search`.
 
+Giá gạch ngang (`compareAtPriceAmount`, `saleEndsAt` trong `Product` và `ProductSuggestion`) do Catalog tự tính, client không gửi được; gửi các field này lên POST/PATCH sản phẩm bị 400.
+- Mỗi lần đổi giá, Catalog ghi một dòng lịch sử (bảng `product_prices`, migration `0004_price_history`).
+- Khi giá bị hạ, giá gạch ngang là giá **thấp nhất** sản phẩm đã có trong 30 ngày trước lần hạ. Nó chỉ hiện khi cao hơn giá mới và sản phẩm đã có đủ 30 ngày lịch sử giá.
+- Nhãn hiện tối đa 30 ngày (`saleEndsAt`). Tăng giá thì nhãn mất.
+- Hệ quả: tăng giá tạm rồi hạ lại, hoặc tạo sản phẩm mới với giá ảo rồi hạ ngay, đều không hiện giảm giá. Sản phẩm có sẵn trước migration 0004 bắt đầu lịch sử từ ngày tạo.
+- `recentLowestPriceAmount` (giá thấp nhất 30 ngày qua) chỉ có ở `GET /admin/products/{id}`, để form sửa giá xem trước nhãn.
+- Order không đổi: vẫn chụp `priceAmount` lúc báo giá và tạo đơn.
+
 Upload đề xuất JPEG/PNG/WebP tối đa 5 MiB/file, tối đa 5 ảnh/sản phẩm; kiểm tra magic bytes, decode hợp lệ, không chỉ tin Content-Type. Sắp ảnh bằng danh sách imageId trên PATCH sản phẩm trong transaction metadata, không nhận đường dẫn file tùy ý.
 
 `complete` nhận `{delivered:true,codCollected:true}` với COD; mô phỏng chỉ cần delivered. Khách không gọi được API thu COD hoặc truyền trạng thái tiền trực tiếp.

@@ -2195,6 +2195,12 @@
           "type": "string"
           "pattern": "^[0-9]+$"
           "example": "430000"
+        "compareAtPriceAmount":
+          "type":
+            - "string"
+            - "null"
+          "pattern": "^[0-9]+$"
+          "description": "Same as Product.compareAtPriceAmount."
         "currency":
           "type": "string"
           "enum":
@@ -2229,6 +2235,24 @@
           "type": "string"
           "pattern": "^[0-9]+$"
           "example": "430000"
+        "compareAtPriceAmount":
+          "type":
+            - "string"
+            - "null"
+          "pattern": "^[0-9]+$"
+          "description": "Crossed-out earlier price while a reduction is shown; null otherwise. Worked out by Catalog from the price history, never set by a client: the lowest price of the 30 days before the price was cut, only if the product has 30 days of history and the cut is at most 30 days old."
+        "saleEndsAt":
+          "type":
+            - "string"
+            - "null"
+          "format": "date-time"
+          "description": "When the reduction stops being shown; null when compareAtPriceAmount is null."
+        "recentLowestPriceAmount":
+          "type":
+            - "string"
+            - "null"
+          "pattern": "^[0-9]+$"
+          "description": "Admin product detail only: lowest price of the last 30 days (null with less history), so a form can preview what a new price would show. Always null on public endpoints and lists."
         "currency":
           "type": "string"
           "enum":

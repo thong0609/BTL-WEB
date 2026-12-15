@@ -14,8 +14,11 @@ import {
   isValidPriceString,
   isValidSlug,
   patchAdminProduct,
+  formatVND,
+  pricePreview,
 } from "@/lib/catalog";
-import { useMessages, useMessagesRef } from "@/i18n/client";
+import { PriceTag } from "@/components/shop/price-tag";
+import { useLocale, useMessages, useMessagesRef } from "@/i18n/client";
 import { adminErrorText } from "@/i18n/errors";
 
 export default function EditProductPage() {
@@ -41,6 +44,9 @@ export default function EditProductPage() {
   const [sku, setSku] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [priceAmount, setPriceAmount] = useState("");
+  const [savedPrice, setSavedPrice] = useState("");
+  const [recentLowest, setRecentLowest] = useState<string | null>(null);
+  const locale = useLocale();
   const [description, setDescription] = useState("");
   const [status, setStatus] = useState<ProductStatus>("DRAFT");
   const [specs, setSpecs] = useState<{ key: string; value: string }[]>([{ key: "", value: "" }]);
@@ -62,6 +68,8 @@ export default function EditProductPage() {
           setSku(prod.sku);
           setCategoryId(prod.categoryId);
           setPriceAmount(prod.priceAmount);
+          setSavedPrice(prod.priceAmount);
+          setRecentLowest(prod.recentLowestPriceAmount ?? null);
           setDescription(prod.description || "");
           setStatus(prod.status);
           if (prod.specifications && Object.keys(prod.specifications).length > 0) {
@@ -288,6 +296,11 @@ export default function EditProductPage() {
                   required
                   className="w-full border border-neutral-400 rounded px-3 py-2 text-sm focus:border-black focus:outline-none font-mono"
                 />
+                <PricePreviewNote
+                  preview={pricePreview(priceAmount, savedPrice, recentLowest)}
+                  price={priceAmount.trim()}
+                  locale={locale}
+                />
               </div>
 
               <div>
@@ -382,5 +395,34 @@ export default function EditProductPage() {
         )}
       </main>
     </div>
+  );
+}
+
+/** Under the price field: whether the storefront will show a reduction, and why not. */
+function PricePreviewNote({
+  preview,
+  price,
+  locale,
+}: {
+  preview: ReturnType<typeof pricePreview>;
+  price: string;
+  locale: ReturnType<typeof useLocale>;
+}) {
+  const m = useMessages();
+  const p = m.admin.pricePreview;
+  if (preview === null || preview.kind === "unchanged") {
+    return <p className="mt-1 text-xs text-neutral-500">{p.rule}</p>;
+  }
+  if (preview.kind === "sale") {
+    return (
+      <p role="status" className="mt-1 text-xs text-neutral-600">
+        {p.willShow} <PriceTag price={price} compareAt={preview.was} size="sm" />
+      </p>
+    );
+  }
+  return (
+    <p role="status" className="mt-1 text-xs text-neutral-600">
+      {preview.kind === "none" ? p.noSale(formatVND(preview.lowest, locale)) : p.noHistory}
+    </p>
   );
 }
