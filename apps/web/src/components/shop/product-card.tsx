@@ -1,5 +1,6 @@
 "use client";
 
+import { productPath } from "@/lib/seo";
 import Link from "next/link";
 import { useMessages } from "@/i18n/client";
 import type { Product } from "@/lib/catalog";
@@ -25,7 +26,7 @@ export function AvailabilityBadge({ value }: { value: string }) {
 export function ProductCard({ product, categoryName, categorySlug, rating }: { product: Product; categoryName?: string; categorySlug?: string; rating?: RatingSummary }) {
   const outOfStock = product.availability === "OUT_OF_STOCK";
   return (
-    <Link href={`/products/${product.id}`} className="group flex flex-col rounded-xl">
+    <Link href={productPath(product)} className="group flex flex-col rounded-xl">
       <div className={`relative aspect-square overflow-hidden rounded-xl bg-plate ${outOfStock ? "opacity-60" : ""}`}>
         <ProductVisual image={product.images?.[0]} name={product.name} category={categorySlug ?? categoryName} className="transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none" />
       </div>

@@ -3,7 +3,7 @@
 import struct
 import tempfile
 import zlib
-from datetime import UTC, datetime
+from datetime import datetime
 from email.parser import BytesParser
 from email.policy import HTTP
 from pathlib import Path
@@ -11,12 +11,13 @@ from typing import Literal, cast
 from uuid import UUID, uuid4
 
 from sqlalchemy import ColumnElement, Select, Text, and_, case, func, literal, select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from commerce_backend_common.errors import ServiceError
-from commerce_catalog.models import Category, Product, ProductImage
+from commerce_catalog.models import Category, Product, ProductImage, ProductSlug
 from commerce_catalog.pricing import (
     REFERENCE_WINDOW,
     change_price,
@@ -78,10 +79,13 @@ def image_view(img: ProductImage) -> ImageOut:
     )
 
 
-def product_view(product: Product, availability: AvailabilityStatus = "UNKNOWN") -> ProductOut:
+def product_view(
+    product: Product, now: datetime, availability: AvailabilityStatus = "UNKNOWN"
+) -> ProductOut:
+    """``now`` comes from the database clock, the one that wrote the price history."""
     ordered_images = sorted(product.images, key=lambda item: item.sort_order)
     specs = {str(k): str(v) for k, v in (product.specifications or {}).items()}
-    reference = shown_reference(product, datetime.now(UTC))
+    reference = shown_reference(product, now)
     return ProductOut(
         id=product.id,
         sku=product.sku,
@@ -507,8 +511,8 @@ async def suggest_products(session: AsyncSession, q: str) -> list[ProductSuggest
         rows = (await session.scalars(query(fuzzy=False))).all()
         if not rows and _fuzzy_allowed(q):
             rows = (await session.scalars(query(fuzzy=True))).all()
+        now = await database_now(session)
     suggestions = []
-    now = datetime.now(UTC)
     for product in rows:
         first = min(product.images, key=lambda img: img.sort_order, default=None)
         reference = shown_reference(product, now)
@@ -564,8 +568,9 @@ async def list_products(
             query, predicates = build(fuzzy=True)
             total = await session.scalar(count(predicates))
         rows = (await session.scalars(query.options(selectinload(Product.images)))).all()
+        now = await database_now(session)
         return Page[ProductOut](
-            items=[product_view(p) for p in rows],
+            items=[product_view(p, now) for p in rows],
             page=page,
             page_size=page_size,
             total=total or 0,
@@ -580,7 +585,7 @@ async def get_product(session: AsyncSession, product_id: UUID, *, admin: bool) -
         )
         if product is None or (not admin and product.status != "ACTIVE"):
             raise ServiceError(404, "NOT_FOUND", "Product not found")
-        view = product_view(product)
+        view = product_view(product, await database_now(session))
         if admin:
             now = await database_now(session)
             view.recent_lowest_price_amount = await lowest_price_since(
@@ -619,7 +624,7 @@ async def create_product(session: AsyncSession, body: ProductInput) -> ProductOu
             if "slug" in detail:
                 raise ServiceError(409, "CONFLICT", "Product slug is already in use") from exc
             raise ServiceError(409, "CONFLICT", "Product constraint violation") from exc
-        return product_view(product)
+        return product_view(product, await database_now(session))
 
 
 async def patch_product(session: AsyncSession, product_id: UUID, body: ProductPatch) -> ProductOut:
@@ -646,6 +651,7 @@ async def patch_product(session: AsyncSession, product_id: UUID, body: ProductPa
             if category is None:
                 raise ServiceError(404, "NOT_FOUND", "Category not found")
             product.category_id = body.category_id
+        old_slug = product.slug
         if body.slug is not None:
             product.slug = body.slug
         if body.name is not None:
@@ -689,7 +695,39 @@ async def patch_product(session: AsyncSession, product_id: UUID, body: ProductPa
             if "slug" in detail:
                 raise ServiceError(409, "CONFLICT", "Product slug is already in use") from exc
             raise ServiceError(409, "CONFLICT", "Product constraint violation") from exc
-        return product_view(product)
+        if product.slug != old_slug:
+            await remember_slug(session, old_slug, product.id)
+        return product_view(product, await database_now(session))
+
+
+async def remember_slug(session: AsyncSession, slug: str, product_id: UUID) -> None:
+    """Old links keep working: the slug now leads to this product (the latest to leave it)."""
+    statement = pg_insert(ProductSlug).values(slug=slug, product_id=product_id)
+    await session.execute(
+        statement.on_conflict_do_update(
+            index_elements=[ProductSlug.slug],
+            set_={"product_id": product_id, "created_at": func.now()},
+        )
+    )
+
+
+async def get_product_by_slug(session: AsyncSession, slug: str) -> ProductOut:
+    """The product with this slug, or the one that had it last; the caller compares slugs."""
+    async with session.begin():
+        await session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
+        product = await session.scalar(
+            select(Product).where(Product.slug == slug).options(selectinload(Product.images))
+        )
+        if product is None:
+            product = await session.scalar(
+                select(Product)
+                .join(ProductSlug, ProductSlug.product_id == Product.id)
+                .where(ProductSlug.slug == slug)
+                .options(selectinload(Product.images))
+            )
+        if product is None or product.status != "ACTIVE":
+            raise ServiceError(404, "NOT_FOUND", "Product not found")
+        return product_view(product, await database_now(session))
 
 
 # ─────────────────────────────────────────────────────────────────────────────

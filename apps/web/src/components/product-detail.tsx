@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AddToCart } from "@/components/add-to-cart";
 import { ProductReviews } from "@/components/product-reviews";
@@ -18,31 +17,39 @@ import {
   Category,
   Product,
   fetchCategories,
+  fetchProductBySlug,
   fetchProductDetail,
 } from "@/lib/catalog";
+import { productPath } from "@/lib/seo";
 
-export default function ProductDetailPage() {
+type Lookup = { kind: "slug" | "id"; value: string };
+
+/**
+ * A product's page. The server passes the product it read (SEO); when it could not, the
+ * browser reads it here, by slug or by an older id link, and shows the current address.
+ */
+export function ProductDetail({ initial, lookup }: { initial?: Product; lookup: Lookup }) {
   const m = useMessages();
-  const params = useParams();
-  const id = params?.id as string;
-
-  const [product, setProduct] = useState<Product | null>(null);
+  const [product, setProduct] = useState<Product | null>(initial ?? null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [rating, setRating] = useState<RatingSummary | undefined>(undefined);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initial);
   // The failure, worded at render time; the server's own text is not shown.
   const [error, setError] = useState<{ cause: unknown } | null>(null);
 
+  const { kind, value } = lookup;
+  const given = initial ?? null;
   useEffect(() => {
-    if (!id) return;
     const controller = new AbortController();
     Promise.all([
-      fetchProductDetail(id, controller.signal),
+      given ?? (kind === "id" ? fetchProductDetail(value, controller.signal) : fetchProductBySlug(value, controller.signal)),
       fetchCategories(1, 100, controller.signal).catch(() => ({ items: [] })),
     ])
       .then(([prod, catRes]) => {
         if (!controller.signal.aborted) {
+          // An older link: show the product's current address without loading the page again.
+          if (window.location.pathname !== productPath(prod)) window.history.replaceState(null, "", productPath(prod));
           setProduct(prod);
           setCategories(catRes.items);
           setActiveImageIdx(0);
@@ -57,7 +64,7 @@ export default function ProductDetailPage() {
         }
       });
     return () => controller.abort();
-  }, [id]);
+  }, [given, kind, value]);
 
   const category = categories.find((c) => c.id === product?.categoryId);
 

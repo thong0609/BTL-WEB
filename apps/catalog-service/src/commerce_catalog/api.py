@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Path, Query, Request
 from fastapi.responses import FileResponse
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -112,6 +112,17 @@ async def suggest_products(
         return SuggestionList(items=[])
     async with open_db_session(request) as session:
         return SuggestionList(items=await service.suggest_products(session, q))
+
+
+@public_router.get("/products/by-slug/{slug}", response_model=ProductOut)
+async def get_product_by_slug(
+    slug: Annotated[str, Path(max_length=180, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")],
+    request: Request,
+) -> ProductOut:
+    """A slug the product had before also finds it; the web then moves to the current one."""
+    async with open_db_session(request) as session:
+        product = await service.get_product_by_slug(session, slug)
+    return (await with_availability(request, [product]))[0]
 
 
 @public_router.get("/products/{id}", response_model=ProductOut)

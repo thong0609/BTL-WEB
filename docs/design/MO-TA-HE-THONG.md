@@ -146,7 +146,7 @@ Cơ chế bắt buộc:
 | Database | Bảng chính đề xuất |
 | --- | --- |
 | `identity_db` | `users`, `refresh_sessions`, `user_identities` |
-| `catalog_db` | `products`, `categories`, `product_images` |
+| `catalog_db` | `products`, `categories`, `product_images`, `product_prices`, `product_slugs` |
 | `inventory_db` | `stock_items`, `reservations`, `reservation_items`, `inventory_operations`, `stock_movements`, `processed_messages`, `outbox_messages` |
 | `orders_db` | `orders`, `order_items`, `order_status_history`, `order_workflows`, `idempotency_requests`, `order_action_requests`, `processed_messages`, `outbox_messages`, `coupons`, `product_reviews` |
 | `payments_db` | `payment_attempts`, `refund_attempts`, `payment_status_history`, `demo_configuration`, `demo_configuration_history`, `processed_messages`, `outbox_messages` |
@@ -295,6 +295,18 @@ Metadata ảnh; file thật nằm trong volume của Catalog.
 | `created_at` | timestamptz | Thời điểm tải lên. |
 
 CHECK size_bytes > 0, sort_order >= 0; UQ(product_id, sort_order). Không cần is_primary trùng chức năng. Backup cả file và metadata; upload DB/file lỗi phải có cleanup file mồ côi.
+
+#### F.6B. catalog_db — product_slugs
+
+Slug sản phẩm từng có, để link cũ vẫn tìm được sản phẩm (DEC-26). Ghi khi admin đổi slug, trong cùng transaction.
+
+| Field | Kiểu / yêu cầu | Ý nghĩa |
+| --- | --- | --- |
+| `slug` | varchar(180), PK | Slug cũ. |
+| `product_id` | uuid, FK products.id ON DELETE CASCADE | Sản phẩm rời slug này gần nhất. |
+| `created_at` | timestamptz | Lúc slug bị rời; ghi lại khi một sản phẩm khác rời cùng slug. |
+
+Index (product_id). Tra slug ưu tiên `products.slug`, rồi mới đến bảng này.
 
 #### F.7. inventory_db — stock_items
 

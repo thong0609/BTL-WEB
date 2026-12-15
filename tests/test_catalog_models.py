@@ -32,6 +32,7 @@ def test_catalog_mapping_compiles_for_postgresql() -> None:
         "products",
         "product_images",
         "product_prices",
+        "product_slugs",
     }
     dialect = postgresql.dialect()
     for table in tables:

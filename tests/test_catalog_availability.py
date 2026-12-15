@@ -87,11 +87,11 @@ def fake_catalog(monkeypatch: pytest.MonkeyPatch) -> None:
         yield None
 
     async def list_products(_s: Any, **kw: Any) -> service.Page[service.ProductOut]:
-        items = [service.product_view(p) for p in products.values()]
+        items = [service.product_view(p, datetime.now(UTC)) for p in products.values()]
         return service.Page(items=items, page=1, page_size=kw["page_size"], total=len(items))
 
     async def get_product(_s: Any, product_id: UUID, *, admin: bool) -> service.ProductOut:
-        return service.product_view(products[product_id])
+        return service.product_view(products[product_id], datetime.now(UTC))
 
     monkeypatch.setattr("commerce_catalog.api.open_db_session", no_db)
     monkeypatch.setattr(service, "list_products", list_products)
@@ -198,7 +198,7 @@ def test_pages_above_fifty_products_are_split_into_inventory_batches(
         yield None
 
     async def list_products(_s: Any, **kw: Any) -> service.Page[service.ProductOut]:
-        items = [service.product_view(p) for p in many]
+        items = [service.product_view(p, datetime.now(UTC)) for p in many]
         return service.Page(items=items, page=1, page_size=kw["page_size"], total=len(items))
 
     monkeypatch.setattr("commerce_catalog.api.open_db_session", no_db)

@@ -10,6 +10,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from urllib.parse import quote
 from uuid import UUID, uuid4
@@ -183,7 +184,8 @@ class FakeAsyncSession:
     async def execute(self, statement: Any, params: Any = None) -> Any:
         if self.store.fail_on_execute:
             raise SQLAlchemyError("simulated query failure")
-        return None
+        # Stands for the database clock (``select now()``); other statements read nothing.
+        return SimpleNamespace(scalar_one=lambda: datetime.now(UTC))
 
     def add(self, obj: Any) -> None:
         now = datetime.now(UTC)
@@ -630,13 +632,13 @@ def test_full_catalog_lifecycle_and_edge_cases(
         )
         prod.images = []
         prods[prod.id] = prod
-        return service.product_view(prod)
+        return service.product_view(prod, datetime.now(UTC))
 
     async def fake_get_product(_s: Any, pid: UUID, *, admin: bool) -> service.ProductOut:
         prod = prods.get(pid)
         if prod is None or (not admin and prod.status != "ACTIVE"):
             raise ServiceError(404, "NOT_FOUND", "Product not found")
-        return service.product_view(prod)
+        return service.product_view(prod, datetime.now(UTC))
 
     async def fake_list_products(
         _s: Any,
@@ -673,7 +675,9 @@ def test_full_catalog_lifecycle_and_edge_cases(
             items.sort(key=lambda p: p.created_at, reverse=True)
         start = (page - 1) * page_size
         return service.Page(
-            items=[service.product_view(p) for p in items[start : start + page_size]],
+            items=[
+                service.product_view(p, datetime.now(UTC)) for p in items[start : start + page_size]
+            ],
             page=page,
             page_size=page_size,
             total=len(items),
@@ -713,7 +717,7 @@ def test_full_catalog_lifecycle_and_edge_cases(
             for idx, iid in enumerate(body.image_ids):
                 id_map[iid].sort_order = idx
         prod.version += 1
-        return service.product_view(prod)
+        return service.product_view(prod, datetime.now(UTC))
 
     async def fake_upload_image(
         _s: Any, pid: UUID, data: bytes, alt_text: str | None, storage_root: Path

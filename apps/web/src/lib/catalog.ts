@@ -3,7 +3,7 @@
  * Strictly aligned with docs/contracts/openapi.yaml.
  */
 
-import { apiRequest } from "./api-client";
+import { ApiError, apiRequest } from "./api-client";
 import { DEFAULT_LOCALE, type Locale } from "@/i18n/config";
 import { formatMoney } from "@/i18n/format";
 
@@ -238,6 +238,12 @@ export async function fetchSuggestions(q: string, signal?: AbortSignal): Promise
 
 export async function fetchProductDetail(id: string, signal?: AbortSignal): Promise<Product> {
   return apiRequest<Product>(`/products/${id}`, { signal });
+}
+
+/** By the readable address; a slug the product had before also finds it. */
+export async function fetchProductBySlug(slug: string, signal?: AbortSignal): Promise<Product> {
+  if (!isValidSlug(slug)) throw new ApiError("Product not found", "NOT_FOUND", 404);
+  return apiRequest<Product>(`/products/by-slug/${slug}`, { signal });
 }
 
 // ──────────────────────────────────────────────

@@ -1,5 +1,6 @@
 "use client";
 
+import { productPath } from "@/lib/seo";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { useLocale, useMessages } from "@/i18n/client";
@@ -53,7 +54,7 @@ export function DeskMat({ products, categories }: { products: Product[] | null; 
         return (
           <Link
             key={product.id}
-            href={`/products/${product.id}`}
+            href={productPath(product)}
             aria-label={`${product.name}, ${formatVND(product.priceAmount, locale)}`}
             className="mat-item group absolute block rounded-lg"
             style={style}

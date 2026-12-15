@@ -79,6 +79,7 @@ Caller Catalog đang theo [OpenAPI internal dự thảo](catalog-internal.openap
 | POST | `/auth/google/link/begin` | Identity, đã login, Origin/Referer | 204 + cookie `googleLinkTicket` |
 | GET | `/products`, `/products/{id}`, `/categories` | Catalog public | Chỉ dữ liệu bán công khai |
 | GET | `/products/suggest?q=` | Catalog public | Tối đa 8 sản phẩm ACTIVE cho gợi ý khi gõ; không kèm tồn kho |
+| GET | `/products/by-slug/{slug}` | Catalog public | `Product` ACTIVE có slug này, hoặc từng có slug này (DEC-26); `slug` trong kết quả là slug hiện tại. Slug sai dạng trả 400, không có trả 404 |
 | GET | `/products/{id}/reviews?page=&pageSize=` | Order public | `ReviewPage`: điểm tổng hợp và đánh giá đang hiện, mới nhất trước; mục 5E |
 | GET | `/reviews/summary?productId=&productId=` | Order public | `{items:[RatingSummary]}` cho 1–100 sản phẩm |
 | GET/PUT/DELETE | `/products/{id}/reviews/mine` | Order CUSTOMER | Đánh giá của chính mình: xem, viết hoặc sửa, xóa (204) |

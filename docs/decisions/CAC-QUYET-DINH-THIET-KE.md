@@ -21,6 +21,7 @@ Ngày lập 24/10/2026. Phân biệt **đã xác nhận bởi người dùng** v
 | DEC-23 | Sổ địa chỉ thuộc Identity; đơn bắt buộc chọn Tỉnh → Phường/Xã | Đề xuất | Đơn chép địa chỉ và mã; tối đa 10 địa chỉ; admin không xem được sổ của khách |
 | DEC-24 | Phí ship theo ba vùng, miễn phí từ một mức tiền hàng | Đề xuất | Cấu hình bằng env của Order; chưa có tỉnh thì báo mức cao nhất; mã giảm giá không đổi phí |
 | DEC-25 | Đánh giá sản phẩm thuộc Order, chỉ người đã nhận hàng | Đề xuất | Mỗi khách một đánh giá mỗi sản phẩm; admin ẩn/hiện; đánh giá ẩn không tính điểm |
+| DEC-26 | SEO: trang sản phẩm theo slug, dựng ở server | Đề xuất | Link cũ (id, slug cũ) chuyển 308; gateway không trả lời thì trang vẫn tải ở trình duyệt; cần `SITE_URL` |
 
 ## Các mục cần chốt trong buổi khởi động
 
@@ -545,3 +546,30 @@ Khách cần điểm sao và nhận xét để chọn hàng. Đánh giá của n
 - Tính điểm lúc đọc dùng index `(product_id, created_at)`; với số đánh giá của đồ án là đủ nhanh. Nhiều dữ liệu hơn thì chuyển sang bảng tổng hợp cập nhật khi ghi.
 - Chưa có: ảnh trong đánh giá, trả lời của cửa hàng, bình chọn "hữu ích", lọc theo số sao, báo cáo đánh giá xấu, đánh giá theo từng đơn.
 - Tài liệu: `docs/contracts/HTTP-API.md` (mục 3, 5, 5E), `docs/contracts/openapi.yaml`. Test: `tests/order/test_reviews.py`, web `tests/reviews.test.ts`, `tests/browser/reviews.spec.ts`.
+
+### DEC-26 — SEO: trang sản phẩm theo slug, dựng ở server
+
+- **Ngày:** 15/12/2026
+- **Người đề xuất:** Claude theo yêu cầu của thong0609 (kế hoạch nâng cấp, đợt 1)
+- **Người duyệt:** Chưa có
+- **Trạng thái:** PROPOSED
+
+#### Bối cảnh và vấn đề
+
+Trang sản phẩm có địa chỉ `/products/{uuid}` và chỉ tải dữ liệu ở trình duyệt. Công cụ tìm kiếm và trang chia sẻ link (Zalo, Facebook) nhận một trang chưa có tên, giá hay mô tả. Không có sitemap, không có thẻ mô tả riêng cho từng sản phẩm.
+
+#### Quyết định
+
+- Địa chỉ sản phẩm là `/products/{slug}` (slug admin đặt, đã duy nhất). Catalog thêm `GET /products/by-slug/{slug}`: tìm theo slug hiện tại, không có thì theo slug sản phẩm từng có.
+- Admin đổi slug thì Catalog lưu slug cũ vào bảng `product_slugs` (migration Catalog `0005_product_slugs`). Một slug cũ dẫn tới sản phẩm rời nó gần nhất; sản phẩm đang giữ slug luôn được ưu tiên.
+- Next.js đọc sản phẩm ở server qua `GATEWAY_URL` để trả HTML có sẵn nội dung, kèm `title`, `description`, link canonical, Open Graph và dữ liệu schema.org `Product` (giá, còn hàng, điểm sao khi có đánh giá). Link cũ theo id hoặc theo slug cũ được chuyển 308 sang địa chỉ hiện tại. Slug không có trả 404 thật, kèm `noindex`.
+- Gateway không trả lời trong 3 giây thì trang vẫn hiện như trước: trình duyệt tự tải sản phẩm và đổi địa chỉ trên thanh URL sang slug (không tải lại trang). Như vậy SEO không làm trang hỏng khi gateway chậm.
+- `sitemap.xml` liệt kê trang chủ, danh sách và mọi sản phẩm đang bán (đọc lúc được hỏi, tối đa 5.000 sản phẩm). `robots.txt` chặn khu admin, tài khoản, đặt hàng, đơn hàng, đăng nhập và `/api/`.
+- Địa chỉ công khai của shop lấy từ `SITE_URL` (chỉ origin). Không đặt thì dùng `http://localhost:3100`.
+
+#### Hệ quả
+
+- Cần chạy migration Catalog `0005` trên database dùng chung. Image web giữ `GATEWAY_URL` lúc chạy; đặt `SITE_URL` đúng tên miền khi đưa lên mạng.
+- Mỗi lần mở trang sản phẩm, server gọi thêm Catalog và Order (điểm sao). Hai lời gọi này không cache, vì trang đã render theo từng request (ngôn ngữ lấy từ cookie).
+- Chưa có: trang danh mục có địa chỉ riêng, slug cho danh mục, `hreflang` cho bản tiếng Anh (hai ngôn ngữ dùng chung địa chỉ), sitemap chia nhiều file khi quá 5.000 sản phẩm.
+- Tài liệu: `docs/contracts/HTTP-API.md` (mục 3), `docs/contracts/openapi.yaml`, `apps/web/.env.example`. Test: `tests/test_catalog_slugs.py`, `tests/test_gateway.py`, web `tests/seo.test.ts`, `tests/browser/seo.spec.ts` (Next.js đọc từ gateway giả `tests/browser/seo-gateway.mjs`).

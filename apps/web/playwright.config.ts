@@ -10,11 +10,15 @@ export default defineConfig({
   reporter: "list",
   // Vietnamese browsers, as the specs read Vietnamese text; language.spec.ts sets its own.
   use: { baseURL: "http://127.0.0.1:3191", locale: "vi-VN", trace: "retain-on-failure", screenshot: "only-on-failure" },
-  webServer: {
-    command: "node node_modules/next/dist/bin/next dev --webpack --hostname 127.0.0.1 --port 3191",
-    url: "http://127.0.0.1:3191",
-    reuseExistingServer: false,
-    timeout: 120_000,
-    env: { GATEWAY_URL: "http://127.0.0.1:3192", NEXT_TELEMETRY_DISABLED: "1" },
-  },
+  webServer: [
+    // What the Next server itself reads while rendering (tests/browser/seo.spec.ts).
+    { command: "node tests/browser/seo-gateway.mjs", port: 3192, reuseExistingServer: false },
+    {
+      command: "node node_modules/next/dist/bin/next dev --webpack --hostname 127.0.0.1 --port 3191",
+      url: "http://127.0.0.1:3191",
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: { GATEWAY_URL: "http://127.0.0.1:3192", SITE_URL: "https://shop.example.test", NEXT_TELEMETRY_DISABLED: "1" },
+    },
+  ],
 });

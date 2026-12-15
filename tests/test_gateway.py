@@ -48,6 +48,16 @@ def test_inventory_forwarding(method, path, status):
     assert request.headers["x-request-id"] == response.headers["x-request-id"]
 
 
+def test_product_slugs_are_checked_before_reaching_catalog():
+    def unexpected(request):
+        raise AssertionError("A malformed slug must not reach Catalog")
+
+    app = create_app(Settings(_env_file=None), transport=httpx.MockTransport(unexpected))
+    with TestClient(app) as client:
+        for slug in ("Chuot", "chuot_g102", "a--b", "-a", "%2e%2e", "a" * 181):
+            assert client.get(f"/api/v1/products/by-slug/{slug}").status_code in {400, 404, 422}
+
+
 def test_inventory_gateway_does_not_expose_internal_paths():
     def unexpected(request):
         raise AssertionError("Unknown route must not call an upstream")
@@ -64,6 +74,7 @@ def test_inventory_gateway_does_not_expose_internal_paths():
         ("GET", "/api/v1/categories?page=1", 200, False),
         ("GET", "/api/v1/products?q=keyboard", 200, False),
         ("GET", f"/api/v1/products/{uuid4()}", 200, False),
+        ("GET", "/api/v1/products/by-slug/chuot-g102", 200, False),
         ("GET", "/api/v1/admin/categories", 200, True),
         ("POST", "/api/v1/admin/categories", 201, True),
         ("PATCH", f"/api/v1/admin/categories/{uuid4()}", 200, True),

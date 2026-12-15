@@ -58,7 +58,7 @@ test("typing shows accent-insensitive suggestions once typing pauses, and Enter 
   await expect(options.nth(1)).toHaveAttribute("aria-selected", "true");
   await box.press("ArrowUp");
   await box.press("Enter");
-  await expect(page).toHaveURL(`/products/${keyboard.id}`, OPEN);
+  await expect(page).toHaveURL(`/products/${keyboard.slug}`, OPEN);
 });
 
 test("Escape closes the list, Enter without a choice searches, and results sort by relevance", async ({ page }) => {
@@ -88,5 +88,5 @@ test("a click on a suggestion opens it; no match offers only the full search", a
 
   await box.fill("ban");
   await suggestions(page).filter({ hasText: "Bộ kê tay" }).click();
-  await expect(page).toHaveURL(`/products/${wristRest.id}`, OPEN);
+  await expect(page).toHaveURL(`/products/${wristRest.slug}`, OPEN);
 });

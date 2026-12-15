@@ -7,6 +7,11 @@ export const en: Messages = {
     description:
       "Buy mice, keyboards, headphones, monitors and computer accessories; order and track your orders online.",
   },
+  notFound: {
+    title: "Page not found",
+    text: "The page you are looking for does not exist, or the product is no longer sold.",
+    browse: "Browse products",
+  },
   language: {
     label: "Language",
     vi: "Tiếng Việt",

@@ -1,10 +1,11 @@
 """Forward only the public and ADMIN Catalog routes; Catalog enforces ADMIN authorization."""
 
 import re
+from typing import Annotated
 from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Path, Request, Response
 
 from commerce_backend_common.errors import ServiceError
 
@@ -67,6 +68,15 @@ async def list_products(request: Request) -> Response:
 @router.get("/api/v1/products/suggest")
 async def suggest_products(request: Request) -> Response:
     return await forward(request, "/api/v1/products/suggest")
+
+
+# Readable product links (SEO). The pattern keeps anything but a slug off the Catalog path.
+@router.get("/api/v1/products/by-slug/{slug}")
+async def get_product_by_slug(
+    slug: Annotated[str, Path(max_length=180, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")],
+    request: Request,
+) -> Response:
+    return await forward(request, f"/api/v1/products/by-slug/{slug}")
 
 
 @router.get("/api/v1/products/{id}")
