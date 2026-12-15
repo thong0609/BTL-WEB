@@ -48,7 +48,7 @@ def create_app(
             app.state.catalog_client = client
             app.state.identity_client = identity
             app.state.quote_service = QuoteService(
-                CatalogClient(client, config.catalog_service_token), config.shipping_fee_amount
+                CatalogClient(client, config.catalog_service_token), config.shipping_policy()
             )
             # An injected verifier (tests) wins; otherwise Identity vouches for every token.
             app.state.token_verifier = token_verifier or IdentityTokenVerifier(identity)

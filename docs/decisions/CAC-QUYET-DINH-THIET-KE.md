@@ -8,7 +8,7 @@ Ngày lập 24/10/2026. Phân biệt **đã xác nhận bởi người dùng** v
 | DEC-02 | Nhóm 5 người, định hướng microservices | Người dùng xác nhận | Cần contract và tích hợp sớm |
 | DEC-03 | Payment riêng, mô phỏng thuộc MVP | Người dùng xác nhận | 5 service nghiệp vụ; test thành công/thất bại/chậm và hoàn mô phỏng |
 | DEC-04 | Next.js/TypeScript + FastAPI/Python; PostgreSQL/SQLAlchemy/Alembic/RabbitMQ/Compose | Frontend Next.js/TypeScript và backend FastAPI được người dùng xác nhận; thư viện phụ trợ là đề xuất | Thay frontend Vite và backend NestJS trước đây; khóa phiên bản và kiểm tra tích hợp |
-| DEC-05 | Một kho, VND, COD và phí ship cố định | Đề xuất kế thừa | Giảm biến thể quy trình; giá trị phí chưa chốt |
+| DEC-05 | Một kho, VND, COD và phí ship cố định | Đề xuất kế thừa | Giảm biến thể quy trình; phần phí ship được DEC-24 thay bằng phí theo vùng |
 | DEC-06 | Một payment/order, một refund toàn phần/payment | Đề xuất | Retry cùng ID; thất bại đặt đơn mới sau hủy xong; không trả một phần |
 | DEC-07 | Order điều phối, không có Saga service riêng | Đề xuất | Workflow lưu DB và outbox, không chỉ giữ RAM |
 | DEC-08 | Outbox/inbox + unique operationId | Đề xuất cần thiết cho luồng | Gửi/nhận có thể trùng; không tuyên bố exactly-once |
@@ -19,6 +19,7 @@ Ngày lập 24/10/2026. Phân biệt **đã xác nhận bởi người dùng** v
 | DEC-21 | Giá gạch ngang tự tính từ lịch sử giá, không nhập tay | Đề xuất | Chặn "giảm giá ảo"; sản phẩm mới phải đủ 30 ngày lịch sử mới hiện giảm |
 | DEC-22 | Mã giảm giá thuộc Order, lượt dùng đếm từ đơn | Đề xuất | Chỉ trừ tiền hàng; khóa dòng mã khi tạo đơn; đơn hủy trả lại lượt |
 | DEC-23 | Sổ địa chỉ thuộc Identity; đơn bắt buộc chọn Tỉnh → Phường/Xã | Đề xuất | Đơn chép địa chỉ và mã; tối đa 10 địa chỉ; admin không xem được sổ của khách |
+| DEC-24 | Phí ship theo ba vùng, miễn phí từ một mức tiền hàng | Đề xuất | Cấu hình bằng env của Order; chưa có tỉnh thì báo mức cao nhất; mã giảm giá không đổi phí |
 
 ## Các mục cần chốt trong buổi khởi động
 
@@ -483,6 +484,32 @@ Trước đây khách gõ địa chỉ tự do, mỗi lần đặt phải gõ l�
 
 - Khi danh mục thay đổi (sáp nhập, đổi tên), chạy lại script. Địa chỉ trong sổ có mã không còn trong danh mục được trả với `current: false`; web yêu cầu sửa trước khi dùng. Đơn đã đặt không bị ảnh hưởng vì đã chép địa chỉ chữ.
 - Danh mục nguồn ghi 9 đơn vị là "thành phố trung ương", trong đó có Quảng Ninh, Bắc Ninh và Đồng Nai; nhóm cần đối chiếu với Nghị quyết của Quốc hội trước khi dùng thông tin này. Web và đơn chỉ dùng tên, không dùng loại.
-- Phí ship vẫn là một mức cố định; mã tỉnh trên đơn cho phép tính phí theo vùng về sau.
+- Mã tỉnh trên đơn được dùng để tính phí theo vùng (DEC-24).
 - Chưa có: kiểm tra số nhà/tên đường có thật, bản đồ, địa chỉ quốc tế.
 - Tài liệu: `docs/contracts/HTTP-API.md` (mục 2, 3, 5, 5D), `docs/contracts/openapi.yaml`. Test: `tests/test_identity_addresses.py`, `tests/order/test_schemas.py`, web `tests/addresses.test.ts`, `tests/browser/address-book.spec.ts`.
+
+### DEC-24 — Phí ship theo ba vùng, miễn phí từ một mức tiền hàng
+
+- **Ngày:** 15/12/2026
+- **Người đề xuất:** Claude theo yêu cầu của thong0609 (kế hoạch nâng cấp, đợt 1)
+- **Người duyệt:** Chưa có
+- **Trạng thái:** PROPOSED (thay phần "phí ship cố định" của DEC-05)
+
+#### Bối cảnh và vấn đề
+
+Trước đây mọi đơn có cùng một phí ship. Các shop thật tính phí theo nơi nhận (giao trong tỉnh rẻ hơn giao ra miền khác) và miễn phí cho đơn từ một mức tiền. Đơn đã có mã tỉnh từ DEC-23.
+
+#### Quyết định
+
+- Ba vùng so với tỉnh của cửa hàng (`SHIPPING_ORIGIN_PROVINCE`, mặc định `79`): cùng tỉnh, cùng miền, khác miền. 34 tỉnh/thành được chia thành miền Bắc (15), Trung (11), Nam (8) trong `commerce_order/domain/shipping.py`; test kiểm tra đủ 34 tỉnh của danh mục.
+- Mỗi vùng một mức phí cấu hình bằng env. Mức không đặt thì lấy `SHIPPING_FEE_AMOUNT`, nên cấu hình cũ vẫn chạy với phí phẳng như trước. Không có phí nào thì quote trả 503 như trước.
+- Tiền hàng trước mã giảm giá từ `FREE_SHIPPING_MIN_SUBTOTAL` thì phí là 0. Mã giảm giá không làm đổi phí, nên phần mã (DEC-22) không cần sửa.
+- Quote nhận `provinceCode` (không bắt buộc). Chưa có tỉnh thì báo mức cao nhất, `shippingZone: null`, nên khách chọn tỉnh không bao giờ thấy phí tăng. Tạo đơn tính phí theo tỉnh của người nhận; phí khách đã thấy khác thì trả `PRICE_CHANGED` như với giá.
+- Web gửi tỉnh đang chọn khi xem giá, tự xem giá lại khi đổi tỉnh, ghi vùng cạnh phí ("nội tỉnh", "cùng miền", "khác miền") và cho biết còn thiếu bao nhiêu để được miễn phí.
+
+#### Hệ quả
+
+- Không cần migration: đơn đã lưu `shipping_fee_amount`. Vùng của đơn suy ra được từ `shipping_province_code`.
+- Đổi phí chỉ cần đổi env và khởi động lại Order. Đơn đang xem giá sẽ gặp `PRICE_CHANGED` một lần.
+- Chưa có: phí theo cân nặng hoặc kích thước, phí theo phường/xã, admin sửa phí trên giao diện, phí thật từ GHN/GHTK (đợt 2).
+- Tài liệu: `docs/contracts/HTTP-API.md` (mục 2), `docs/contracts/openapi.yaml`, `apps/order-service/.env.example`. Test: `tests/order/test_shipping.py`, web `tests/orders.test.ts`, `tests/browser/shipping.spec.ts`.

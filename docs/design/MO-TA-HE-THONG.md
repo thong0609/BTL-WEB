@@ -17,7 +17,7 @@ Bản cập nhật này bổ sung kiến trúc kỹ thuật cụ thể tại m�
 
 **Đã chốt:** một cửa hàng duy nhất, nhóm 5 người, định hướng microservices. Không phải sàn cho nhiều người bán.
 
-**Giả định còn cần chốt:** thực hiện trong 8 tuần; một kho, VND, một mức phí giao hàng; phụ kiện máy tính là ngành hàng minh họa. MVP giữ COD và bổ sung thanh toán mô phỏng qua Payment Service theo quyết định mới.
+**Giả định còn cần chốt:** thực hiện trong 8 tuần; một kho, VND, phí giao hàng theo ba vùng (DEC-24); phụ kiện máy tính là ngành hàng minh họa. MVP giữ COD và bổ sung thanh toán mô phỏng qua Payment Service theo quyết định mới.
 
 **Đã chốt bổ sung:** Payment Service mô phỏng thuộc MVP, cùng Identity, Catalog, Inventory và Order. Không tích hợp cổng thanh toán thật.
 
@@ -402,7 +402,7 @@ Thông tin đơn, dữ liệu khách tại lúc đặt và trạng thái phản 
 | `shipping_ward_code` | varchar(5), NULL | Mã phường/xã. CHECK: hai mã cùng NULL hoặc cùng có. |
 | `customer_note` | text, NULL | Ghi chú khách. |
 | `subtotal_amount` | bigint | Tổng quantity × unit_price_amount các dòng. |
-| `shipping_fee_amount` | bigint | Phí ship chốt lúc đặt. |
+| `shipping_fee_amount` | bigint | Phí ship chốt lúc đặt, theo vùng của tỉnh nhận hàng (DEC-24); 0 khi được miễn phí. |
 | `total_amount` | bigint | subtotal_amount + shipping_fee_amount. |
 | `currency` | varchar(3) DEFAULT VND | Tiền tệ. |
 | `cancel_reason` | text, NULL | Lý do hủy. |

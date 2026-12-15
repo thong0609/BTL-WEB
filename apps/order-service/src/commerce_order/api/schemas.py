@@ -37,6 +37,7 @@ from commerce_order.domain.money import (
     parse_money_string,
     validate_amount,
 )
+from commerce_order.domain.shipping import ShippingZone
 
 Quantity = Annotated[int, Field(strict=True, ge=1, le=MAX_QUANTITY)]
 NonnegativeInt = Annotated[int, Field(strict=True, ge=0)]
@@ -96,13 +97,20 @@ class CartItem(RequestModel):
     quantity: Quantity
 
 
+ProvinceCode = Annotated[str, StringConstraints(strict=True, pattern=r"^[0-9]{2}$")]
+
+
 class QuoteInput(RequestModel):
     items: list[CartItem] = Field(min_length=1, max_length=MAX_ORDER_ITEMS)
     coupon_code: CouponCode | None = None
+    # Where it goes, for the fee (DEC-24); without it the quote shows the highest fee.
+    province_code: ProvinceCode | None = None
 
     @model_validator(mode="after")
     def unique_items(self) -> Self:
         _unique_products(item.product_id for item in self.items)
+        if self.province_code is not None and self.province_code not in divisions.provinces():
+            raise ValueError("provinceCode is not one of the 34 provinces")
         return self
 
 
@@ -124,7 +132,7 @@ class RecipientInput(RequestModel):
 
     name: RecipientName
     phone: RecipientPhone
-    province_code: Annotated[str, StringConstraints(strict=True, pattern=r"^[0-9]{2}$")]
+    province_code: ProvinceCode
     ward_code: Annotated[str, StringConstraints(strict=True, pattern=r"^[0-9]{5}$")]
     street_address: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=3, max_length=300)
@@ -224,6 +232,10 @@ class PricedSnapshot(ApiModel):
 
 class Quote(PricedSnapshot):
     quoted_at: UtcDatetime
+    # How the fee was set: null when no province was given (the highest fee is shown).
+    shipping_zone: ShippingZone | None = None
+    # Goods from this amount ship free; null when the shop has no such offer.
+    free_shipping_min_subtotal_amount: OutputMoney | None = None
 
 
 class OrderAccepted(ApiModel):

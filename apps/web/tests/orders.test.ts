@@ -4,7 +4,7 @@ import { afterEach, test } from "node:test";
 import { ApiError } from "../src/lib/api-client";
 import { createSessionManager } from "../src/lib/auth/session";
 import { addToCart, cartKey, clearOrderSession, mutate, readCart, readPending } from "../src/lib/order-intent";
-import { actionPath, createPayload, formatMoney, normalizeRecipient, recipientErrors, serverRecipientErrors, orderPost, orderWriteTimeoutMs, parseAccepted, parseCart, parseOrder, parseQuote, parseStatusCounts, shouldPoll, userError } from "../src/lib/orders";
+import { actionPath, createPayload, formatMoney, freeShippingGap, normalizeRecipient, recipientErrors, serverRecipientErrors, orderPost, orderWriteTimeoutMs, parseAccepted, parseCart, parseOrder, parseQuote, parseStatusCounts, shouldPoll, userError } from "../src/lib/orders";
 import { MESSAGES } from "../src/i18n/messages";
 
 const fixture = JSON.parse(readFileSync(new URL("../../../docs/order/fixtures/http.json", import.meta.url), "utf-8"));
@@ -184,4 +184,17 @@ test("order counts must cover every status and add up to the total", () => {
     { byStatus, requiresAttention: "1", total: 8 },
     { byStatus: [], requiresAttention: 0, total: 0 },
   ]) assert.throws(() => parseStatusCounts(bad), (e: unknown) => e instanceof ApiError && e.code === "INVALID_RESPONSE");
+});
+
+test("a quote says how the fee was set, and how much more ships free", () => {
+  const base = { items: [{ productId: "10000000-0000-4000-8000-000000000011", quantity: 2, sku: "M", name: "Chuột", unitPriceAmount: "200000", lineTotalAmount: "400000", catalogVersion: 1 }], subtotalAmount: "400000", shippingFeeAmount: "40000", discountAmount: "0", couponCode: null, totalAmount: "440000", currency: "VND", quotedAt: "2026-12-15T02:00:00Z" };
+  assert.equal(parseQuote({ ...base, shippingZone: "OTHER_REGION", freeShippingMinSubtotalAmount: "1000000" }).shippingZone, "OTHER_REGION");
+  assert.equal(parseQuote({ ...base, shippingZone: null, freeShippingMinSubtotalAmount: null }).shippingZone, null);
+  // Older Order versions send neither field.
+  assert.equal(parseQuote(base).shippingZone, undefined);
+  assert.throws(() => parseQuote({ ...base, shippingZone: "MOON" }));
+  assert.throws(() => parseQuote({ ...base, freeShippingMinSubtotalAmount: "-1" }));
+  assert.equal(freeShippingGap({ subtotalAmount: "400000", freeShippingMinSubtotalAmount: "1000000" }), "600000");
+  assert.equal(freeShippingGap({ subtotalAmount: "1000000", freeShippingMinSubtotalAmount: "1000000" }), null);
+  assert.equal(freeShippingGap({ subtotalAmount: "1", freeShippingMinSubtotalAmount: null }), null);
 });

@@ -262,7 +262,7 @@ Ngoài `DATABASE_ENABLED=true` cho cả năm service, luồng đặt hàng cần
 | Catalog: `INVENTORY_SERVICE_TOKEN` | Inventory: `INVENTORY_CATALOG_TOKEN` |
 | Order: `PAYMENT_SERVICE_TOKEN` | Payment: `INTERNAL_SERVICE_TOKEN` |
 
-Identity cần `JWT_PRIVATE_KEY_PEM` (RSA ≥ 2048 bit, PEM trong dấu nháy kép) và `AUTH_TRUSTED_ORIGINS=http://localhost:3100`; Order cần `SHIPPING_FEE_AMOUNT`.
+Identity cần `JWT_PRIVATE_KEY_PEM` (RSA ≥ 2048 bit, PEM trong dấu nháy kép) và `AUTH_TRUSTED_ORIGINS=http://localhost:3100`; Order cần `SHIPPING_FEE_AMOUNT`; phí theo vùng và mức miễn phí là tùy chọn (xem `apps/order-service/.env.example`, DEC-24).
 
 **Giới hạn tần suất (Identity).** `POST /auth/login`, `POST /auth/register` và `POST /auth/google/link/begin` trả `429 RATE_LIMITED` khi một khóa vượt ngưỡng trong một cửa sổ (khóa là email đã chuẩn hóa với login/register, là `user_id` với link/begin; không theo IP). Các biến dưới đây không bí mật, đều có giá trị mặc định và phải là số nguyên ≥ 1 (giá trị 0 hoặc âm làm service không khởi động). Bộ đếm nằm trong bộ nhớ từng process: chạy nhiều instance thì mỗi instance đếm riêng, và khởi động lại thì bộ đếm về 0.
 

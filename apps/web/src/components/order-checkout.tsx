@@ -7,7 +7,7 @@ import { fetchProductDetail, formatVND, type Product } from "@/lib/catalog";
 import { ProductVisual } from "./shop/product-visual";
 import { ApiError } from "@/lib/api-client";
 import { cartKey, mutate, readPending, saveCart, type PendingRequest } from "@/lib/order-intent";
-import { couponError, createPayload, formatMoney, normalizeCouponCode, paymentMethodOf, normalizeRecipient, object, orderPost, parseAccepted, parseCart, parseQuote, RECIPIENT_FIELDS, recipientErrors, serverRecipientErrors, userError, type CartItem, type CreateOrder, type Quote, type RecipientErrors, type RecipientField, type RecipientInput } from "@/lib/orders";
+import { couponError, createPayload, formatMoney, normalizeCouponCode, paymentMethodOf, normalizeRecipient, object, orderPost, parseAccepted, parseCart, parseQuote, freeShippingGap, RECIPIENT_FIELDS, recipientErrors, serverRecipientErrors, userError, type CartItem, type CreateOrder, type Quote, type RecipientErrors, type RecipientField, type RecipientInput } from "@/lib/orders";
 import { ADDRESS_LIMIT, addAddress, addressOf, listAddresses, recipientOf, type Address } from "@/lib/addresses";
 import { AddressFields, isWardIn, useDivisions } from "./address-fields";
 import { SessionGate, type Session } from "./order-session";
@@ -82,12 +82,17 @@ function Checkout({ session }: { session: Session }) {
   function choose(id: string) {
     setChoice(id); setFieldErrors({});
     const found = book?.find((a) => a.id === id);
-    if (found) setRecipient(recipientOf(found));
+    if (found) { setRecipient(recipientOf(found)); requoteFor(found.provinceCode); }
+  }
+  /** A quote shown for another province has another fee: ask again (Order would refuse the old one). */
+  function requoteFor(province: string) {
+    if (quote && province !== recipient.provinceCode) void getQuote(coupon, province);
   }
   function edit(next: RecipientInput, field: RecipientField) {
     typed.current = true;
     // A changed saved address is a new address: it may be kept in the book.
     setRecipient(next); setChoice(""); clearField(field);
+    requoteFor(next.provinceCode);
   }
   /** Keeps what was typed in the book when asked; an order never waits on, or fails with, the book. */
   async function remember(r: RecipientInput) {
@@ -104,18 +109,19 @@ function Checkout({ session }: { session: Session }) {
       catch { setError(say((t) => t.checkout.pendingUnreadable)); }
     });
   }, [session.user.id]);
-  const quoteFor = (code: string | null) => orderPost("/orders/quote", session.request, code ? { items: cart, couponCode: code } : { items: cart }, parseQuote);
+  // The fee is that of the province chosen (DEC-24); without one it is the highest.
+  const quoteFor = (code: string | null, province = recipient.provinceCode) => orderPost("/orders/quote", session.request, { items: cart, ...(code ? { couponCode: code } : {}), ...(province ? { provinceCode: province } : {}) }, parseQuote);
   /** A new quote with the applied code; a code that stopped working is dropped, and said so. */
-  async function getQuote(code: string | null = coupon) {
+  async function getQuote(code: string | null = coupon, province = recipient.provinceCode) {
     if (active.current || !cart.length) return;
     active.current = true; setBusy(true); setError(null); setNotice(null);
     try {
-      try { setQuote(await quoteFor(code)); }
+      try { setQuote(await quoteFor(code, province)); }
       catch (e) {
         const reason = couponError(e, m, locale);
         if (!reason) throw e;
         setCoupon(null); setCouponProblem(say((t) => couponError(e, t, locale) ?? reason));
-        setQuote(await quoteFor(null));
+        setQuote(await quoteFor(null, province));
       }
     }
     catch (e) { setError(failed(e)); }
@@ -218,7 +224,7 @@ function Checkout({ session }: { session: Session }) {
     <section className="panel h-fit" aria-label={m.checkout.cartAria}>
       <h2 className="text-2xl font-bold">{m.checkout.cart}</h2>
       {!cart.length && !quote && <p className="mt-6 text-ink-soft">{m.checkout.empty} <Link href="/products" className="text-link">{m.checkout.browse}</Link></p>}
-      {quote ? <QuoteSummary quote={quote} /> : !!cart.length && <ul className="mt-4 divide-y divide-rule">{cart.map((item, index) => {
+      {quote ? <QuoteSummary quote={quote} quoted /> : !!cart.length && <ul className="mt-4 divide-y divide-rule">{cart.map((item, index) => {
         const product = products[item.productId];
         return <li key={item.productId} className="flex items-center gap-4 py-3">
           <span className="h-14 w-14 shrink-0 overflow-hidden rounded-md bg-plate">{product && <ProductVisual image={product.images[0]} name={product.name} size={112} />}</span>
@@ -254,12 +260,19 @@ function CouponBox({ applied, discount, text, problem, disabled, onText, onApply
 function FieldError({ id, text }: { id: string; text?: string }) {
   return text ? <p id={id} className="mt-1 text-sm text-bad">{text}</p> : null;
 }
-export function QuoteSummary({ quote }: { quote: Pick<Quote, "items" | "subtotalAmount" | "shippingFeeAmount" | "totalAmount" | "discountAmount" | "couponCode"> }) {
+export function QuoteSummary({ quote, quoted = false }: { quote: Pick<Quote, "items" | "subtotalAmount" | "shippingFeeAmount" | "totalAmount" | "discountAmount" | "couponCode"> & Partial<Pick<Quote, "shippingZone" | "freeShippingMinSubtotalAmount">>; quoted?: boolean }) {
   const m = useMessages();
   const locale = useLocale();
   const money = (amount: string) => formatMoney(amount, locale);
+  const t = m.orders.ship;
+  // A quote says how the fee was set; an order shows only what it was.
+  const zone = !quoted ? null : quote.shippingZone ? t.zones[quote.shippingZone] : t.estimate;
+  const fee = quote.shippingFeeAmount === "0" ? t.free : money(quote.shippingFeeAmount);
+  const gap = quoted ? freeShippingGap({ subtotalAmount: quote.subtotalAmount, freeShippingMinSubtotalAmount: quote.freeShippingMinSubtotalAmount ?? null }) : null;
   return <div className="mt-5">
     <ul className="divide-y divide-rule">{quote.items.map((item) => <li key={item.productId} className="flex justify-between gap-4 py-4"><div><p className="font-medium">{item.name}</p><p className="mt-1 text-sm text-muted">{item.quantity} × {money(item.unitPriceAmount)}</p></div><span className="whitespace-nowrap text-sm">{money(item.lineTotalAmount)}</span></li>)}</ul>
-    <dl className="space-y-3 border-t border-rule pt-4 text-sm tabular-nums"><div className="flex justify-between"><dt>{m.orders.subtotal}</dt><dd>{money(quote.subtotalAmount)}</dd></div>{quote.couponCode && <div className="flex justify-between text-ok"><dt>{m.orders.discount(quote.couponCode)}</dt><dd>−{money(quote.discountAmount)}</dd></div>}<div className="flex justify-between"><dt>{m.orders.shippingFee}</dt><dd>{money(quote.shippingFeeAmount)}</dd></div><div className="flex justify-between font-display text-xl font-bold"><dt>{m.orders.total}</dt><dd>{money(quote.totalAmount)}</dd></div></dl>
+    <dl className="space-y-3 border-t border-rule pt-4 text-sm tabular-nums"><div className="flex justify-between"><dt>{m.orders.subtotal}</dt><dd>{money(quote.subtotalAmount)}</dd></div>{quote.couponCode && <div className="flex justify-between text-ok"><dt>{m.orders.discount(quote.couponCode)}</dt><dd>−{money(quote.discountAmount)}</dd></div>}<div className="flex justify-between"><dt>{m.orders.shippingFee}{zone && quote.shippingFeeAmount !== "0" && <span className="text-muted"> ({zone})</span>}</dt><dd className={quote.shippingFeeAmount === "0" ? "text-ok" : undefined}>{fee}</dd></div><div className="flex justify-between font-display text-xl font-bold"><dt>{m.orders.total}</dt><dd>{money(quote.totalAmount)}</dd></div></dl>
+    {quoted && !quote.shippingZone && <p className="mt-3 text-xs text-muted">{t.pickProvince}</p>}
+    {gap ? <p className="mt-3 text-sm text-ink-soft">{t.freeGap(money(gap))}</p> : quoted && quote.freeShippingMinSubtotalAmount != null && quote.shippingFeeAmount === "0" && <p className="mt-3 text-sm text-ok">{t.freeReached}</p>}
   </div>;
 }

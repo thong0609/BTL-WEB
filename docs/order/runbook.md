@@ -9,7 +9,7 @@ Chạy lệnh từ root repository. Máy Mạnh dùng `.venv\Scripts\python.exe`
 - Nếu đã có `.env`, giữ nguyên. Máy mới copy `apps/order-service/.env.example` thành `.env` trong cùng thư mục; copy `apps/api-gateway/.env.example` và `apps/web/.env.example` tương tự.
 - `DATABASE_URL`: tài khoản `order_runtime`; `MIGRATION_DATABASE_URL`: `order_migrator`; schema `commerce_orders`. Không dùng tài khoản quản trị để chạy API/worker.
 - Supabase dùng Session pooler theo cấu hình nhóm, `DB_SSL_MODE=verify-full` và CA đúng máy. Chỉ bật `DATABASE_ENABLED=true` sau khi cấu hình xong.
-- Quote mới cần `CATALOG_BASE_URL`, `CATALOG_SERVICE_TOKEN` và `SHIPPING_FEE_AMOUNT` do nhóm chốt; **không có phí ship mặc định 30000**.
+- Quote mới cần `CATALOG_BASE_URL`, `CATALOG_SERVICE_TOKEN` và `SHIPPING_FEE_AMOUNT` do nhóm chốt; **không có phí ship mặc định 30000**. Phí theo vùng (`SHIPPING_FEE_SAME_PROVINCE|SAME_REGION|OTHER_REGION`, `SHIPPING_ORIGIN_PROVINCE`) và `FREE_SHIPPING_MIN_SUBTOTAL` là tùy chọn (DEC-24).
 - Worker cần `BROKER_ENABLED=true` và broker/vhost đúng môi trường. Recovery mặc định tắt; chỉ bật sau khi có API/token Inventory/Payment thật.
 - Frontend chỉ có `GATEWAY_URL`; không đưa URL database, secret nội bộ hoặc key Supabase vào frontend.
 

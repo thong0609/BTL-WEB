@@ -8,6 +8,7 @@ from pydantic_settings import SettingsConfigDict
 
 from commerce_backend_common.database import DatabaseSettings
 from commerce_order.domain.money import PG_BIGINT_MAX, parse_money_string
+from commerce_order.domain.shipping import REGIONS, ShippingPolicy
 
 
 class Settings(DatabaseSettings):
@@ -25,6 +26,12 @@ class Settings(DatabaseSettings):
     inventory_service_token: SecretStr | None = None
     payment_service_token: SecretStr | None = None
     shipping_fee_amount: int | None = Field(default=None, ge=0, le=PG_BIGINT_MAX)
+    # Fees by zone (DEC-24); each one left unset is SHIPPING_FEE_AMOUNT.
+    shipping_origin_province: str = "79"
+    shipping_fee_same_province: int | None = Field(default=None, ge=0, le=PG_BIGINT_MAX)
+    shipping_fee_same_region: int | None = Field(default=None, ge=0, le=PG_BIGINT_MAX)
+    shipping_fee_other_region: int | None = Field(default=None, ge=0, le=PG_BIGINT_MAX)
+    free_shipping_min_subtotal: int | None = Field(default=None, ge=1, le=PG_BIGINT_MAX)
     order_outbox_batch_size: int = Field(default=20, ge=1, le=100)
     order_outbox_lease_seconds: float = Field(default=60, ge=1, le=3600)
     order_outbox_max_attempts: int = Field(default=10, ge=1, le=100)
@@ -55,7 +62,42 @@ class Settings(DatabaseSettings):
             raise ValueError("Service URL must be an HTTP(S) origin without credentials or path")
         return value
 
-    @field_validator("shipping_fee_amount", mode="before")
+    @field_validator("shipping_origin_province")
+    @classmethod
+    def known_province(cls, value: str) -> str:
+        if value not in REGIONS:
+            raise ValueError("Shipping origin must be the code of one of the 34 provinces")
+        return value
+
+    def shipping_policy(self) -> ShippingPolicy | None:
+        """None when a zone has no fee at all: quotes then answer 503, as before."""
+        fees = [
+            self.shipping_fee_amount if fee is None else fee
+            for fee in (
+                self.shipping_fee_same_province,
+                self.shipping_fee_same_region,
+                self.shipping_fee_other_region,
+            )
+        ]
+        if any(fee is None for fee in fees):
+            return None
+        same_province, same_region, other_region = (int(fee or 0) for fee in fees)
+        return ShippingPolicy(
+            self.shipping_origin_province,
+            same_province,
+            same_region,
+            other_region,
+            self.free_shipping_min_subtotal,
+        )
+
+    @field_validator(
+        "shipping_fee_amount",
+        "shipping_fee_same_province",
+        "shipping_fee_same_region",
+        "shipping_fee_other_region",
+        "free_shipping_min_subtotal",
+        mode="before",
+    )
     @classmethod
     def integer_fee(cls, value: object) -> object:
         if value is None or type(value) is int:

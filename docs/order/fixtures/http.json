@@ -14,7 +14,8 @@
             "productId": "10000000-0000-4000-8000-000000000011",
             "quantity": 2
           }
-        ]
+        ],
+        "provinceCode": "79"
       },
       "expectedHttpStatus": 200,
       "responseBody": {
@@ -35,7 +36,9 @@
         "couponCode": null,
         "totalAmount": "430000",
         "currency": "VND",
-        "quotedAt": "2026-11-07T02:00:00Z"
+        "quotedAt": "2026-11-07T02:00:00Z",
+        "shippingZone": "SAME_PROVINCE",
+        "freeShippingMinSubtotalAmount": null
       }
     },
     {
