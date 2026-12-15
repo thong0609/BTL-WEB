@@ -64,7 +64,9 @@ test("C1 a code takes money off the goods, goes into the order, and can be remov
   await expect(page.getByRole("button", { name: /Đặt hàng · 390\.000/ })).toBeVisible();
   await page.getByLabel("Họ tên người nhận").fill(input.recipient.name);
   await page.getByLabel("Số điện thoại").fill(input.recipient.phone);
-  await page.getByLabel("Địa chỉ giao hàng").fill(input.recipient.address);
+  await page.getByLabel("Tỉnh/Thành phố").selectOption(input.recipient.provinceCode);
+  await page.getByLabel("Phường/Xã", { exact: true }).selectOption(input.recipient.wardCode);
+  await page.getByLabel("Số nhà, tên đường").fill(input.recipient.streetAddress);
   await page.getByRole("button", { name: /Đặt hàng ·/ }).click();
   await expect(page).toHaveURL(`/orders/${accepted.orderId}`, { timeout: 20_000 });
   const order = seen.find((s) => s.path === "/api/v1/orders" && s.method === "POST")?.body as Record<string, unknown>;
@@ -115,7 +117,9 @@ test("C3 a code that runs out before the order is placed is dropped, with the re
   await page.getByRole("button", { name: "Áp dụng" }).click();
   await page.getByLabel("Họ tên người nhận").fill(input.recipient.name);
   await page.getByLabel("Số điện thoại").fill(input.recipient.phone);
-  await page.getByLabel("Địa chỉ giao hàng").fill(input.recipient.address);
+  await page.getByLabel("Tỉnh/Thành phố").selectOption(input.recipient.provinceCode);
+  await page.getByLabel("Phường/Xã", { exact: true }).selectOption(input.recipient.wardCode);
+  await page.getByLabel("Số nhà, tên đường").fill(input.recipient.streetAddress);
   await page.getByRole("button", { name: /Đặt hàng · 390\.000/ }).click();
   await expect(page.getByText("Mã đã hết lượt sử dụng.")).toBeVisible();
   await expect(page.getByText(/Mã giảm giá không còn dùng được nên tổng tiền đã thay đổi/)).toBeVisible();

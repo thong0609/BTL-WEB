@@ -65,6 +65,7 @@ Khách chỉ được xem và thao tác với đơn hàng của chính mình. Kh
 - Quên mật khẩu: link đặt lại qua email, dùng một lần.
 - Giá gạch ngang và phần trăm giảm khi hạ giá. Hệ thống tự lấy từ lịch sử giá (giá thấp nhất 30 ngày trước khi hạ), admin không nhập tay được, nên không thể làm "giảm giá ảo".
 - Mã giảm giá (mục 6.5 và 7.6): admin tạo mã, khách nhập ở trang đặt hàng. Mã giảm theo % hoặc theo số tiền, có hạn dùng, đơn tối thiểu và giới hạn lượt dùng.
+- Địa chỉ chọn Tỉnh/Thành → Phường/Xã theo danh mục hai cấp từ 1/7/2025, và sổ địa chỉ tối đa 10 địa chỉ ở trang Tài khoản (mục 6.4 và 6.5).
 
 ### 4.2. Giới hạn để phù hợp 8 tuần
 
@@ -94,7 +95,7 @@ Ví dụ: An muốn mua một chuột và một bàn phím.
 3. An thêm một chuột và một bàn phím vào giỏ.
 4. An kiểm tra số lượng và tiền hàng dự kiến.
 5. An đăng nhập để tiếp tục đặt hàng; các sản phẩm trong giỏ vẫn được giữ lại.
-6. An nhập tên người nhận, số điện thoại, địa chỉ và ghi chú nếu có.
+6. An nhập tên người nhận, số điện thoại, chọn tỉnh/thành, phường/xã, nhập số nhà, tên đường và ghi chú nếu có. Lần sau, địa chỉ đã lưu được điền sẵn.
 7. Website hiển thị tiền hàng, phí giao hàng, tổng tiền và phương thức thanh toán.
 8. An xác nhận đặt hàng. Website kiểm tra lại giá, tình trạng bán và tồn kho.
 9. Nếu hợp lệ, website giữ hàng và xử lý phương thức thanh toán: tạo nghĩa vụ COD hoặc chờ thanh toán mô phỏng thành công, sau đó tiếp nhận đơn. Trong lúc chờ vẫn có mã đơn để tra cứu.
@@ -153,16 +154,20 @@ Giỏ hàng là danh sách dự định mua, không bảo đảm giá hoặc t�
 
 Khôi phục mật khẩu và xác minh email được xem là phần bổ sung, chưa bắt buộc cho bản demo đầu tiên.
 
+Trang Tài khoản của khách có Sổ địa chỉ: tối đa 10 địa chỉ, mỗi địa chỉ có tên gợi nhớ (không bắt buộc, ví dụ "Nhà"), người nhận, số điện thoại, tỉnh/thành, phường/xã và số nhà, tên đường. Khách thêm, sửa, xóa (có hỏi lại) và đặt một địa chỉ làm mặc định. Địa chỉ đầu tiên tự là mặc định. Đủ 10 thì nút thêm được thay bằng thông báo. Địa chỉ có phường/xã không còn trong danh mục được đánh dấu cần sửa. Tài khoản admin không có sổ địa chỉ, và admin không xem được sổ của khách.
+
 ### 6.5. Đặt hàng
 
 Thông tin bắt buộc:
 
 - Tên người nhận.
 - Số điện thoại liên hệ.
-- Địa chỉ đủ để giao hàng.
+- Địa chỉ: chọn tỉnh/thành, rồi chọn phường/xã thuộc tỉnh đó (có ô gõ để lọc, không cần dấu), rồi nhập số nhà, tên đường. Đổi tỉnh thì phải chọn lại phường/xã.
 - Phương thức thanh toán: COD hoặc thanh toán mô phỏng.
 
 Thông tin tùy chọn: ghi chú của khách, mã giảm giá.
+
+Nếu sổ địa chỉ có địa chỉ dùng được, trang điền sẵn địa chỉ mặc định và có ô "Địa chỉ đã lưu" để chọn địa chỉ khác hoặc "Địa chỉ khác". Khi nhập địa chỉ mới (hoặc sửa địa chỉ vừa điền), khách có thể tick "Lưu địa chỉ này vào sổ địa chỉ"; việc lưu không làm chậm hay chặn việc đặt hàng.
 
 Mã giảm giá nhập ở khung giỏ hàng, không phân biệt chữ hoa và thường. Mã đúng thì hiện "Mã X: giảm Y", bảng giá thêm dòng "Giảm giá (X)" và tổng tiền đã trừ phần giảm. Khách có thể bỏ mã. Mã chỉ trừ vào tiền hàng, không trừ phí giao. Mã không dùng được thì báo lý do ngay dưới ô nhập và giữ nguyên bảng giá: mã không có hoặc đã tắt, hết hạn, chưa đủ tiền hàng tối thiểu (kèm số tiền), hết lượt, khách đã dùng. Nếu mã hết lượt trong lúc khách đang điền thông tin thì đơn không được tạo. Web bỏ mã và yêu cầu xem lại giá trước khi đặt.
 

@@ -2,12 +2,23 @@
 
 from datetime import datetime, timedelta
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Header, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from commerce_backend_common.errors import ServiceError
 from commerce_identity.access_tokens import AccessTokenService
+from commerce_identity.addresses import (
+    Address,
+    AddressInput,
+    AddressList,
+    AddressPatch,
+    add_address,
+    delete_address,
+    list_addresses,
+    update_address,
+)
 from commerce_identity.auth_service import (
     LoginResult,
     UserView,
@@ -278,3 +289,62 @@ async def identities(
             IdentityResponse(provider="GOOGLE", email=email) for _provider, email in view.identities
         ],
     )
+
+
+async def _signed_in(
+    session: AsyncSession, auth: AuthComponents, authorization: str | None
+) -> UserView:
+    return await get_current_user(
+        session, authorization=authorization, access_tokens=_require_signing(auth)
+    )
+
+
+AuthorizationHeader = Annotated[str | None, Header()]
+
+
+@users_router.get("/me/addresses", response_model=AddressList)
+async def my_addresses(
+    response: Response,
+    session: SessionDep,
+    auth: AuthDep,
+    authorization: AuthorizationHeader = None,
+) -> AddressList:
+    user = await _signed_in(session, auth, authorization)
+    response.headers["Cache-Control"] = "no-store"
+    return await list_addresses(session, user)
+
+
+@users_router.post("/me/addresses", status_code=201, response_model=Address)
+async def add_my_address(
+    body: AddressInput,
+    response: Response,
+    session: SessionDep,
+    auth: AuthDep,
+    authorization: AuthorizationHeader = None,
+) -> Address:
+    user = await _signed_in(session, auth, authorization)
+    response.headers["Cache-Control"] = "no-store"
+    return await add_address(session, user, body)
+
+
+@users_router.patch("/me/addresses/{address_id}", response_model=Address)
+async def update_my_address(
+    address_id: UUID,
+    body: AddressPatch,
+    response: Response,
+    session: SessionDep,
+    auth: AuthDep,
+    authorization: AuthorizationHeader = None,
+) -> Address:
+    user = await _signed_in(session, auth, authorization)
+    response.headers["Cache-Control"] = "no-store"
+    return await update_address(session, user, address_id, body)
+
+
+@users_router.delete("/me/addresses/{address_id}", status_code=204)
+async def delete_my_address(
+    address_id: UUID, session: SessionDep, auth: AuthDep, authorization: AuthorizationHeader = None
+) -> Response:
+    user = await _signed_in(session, auth, authorization)
+    await delete_address(session, user, address_id)
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})

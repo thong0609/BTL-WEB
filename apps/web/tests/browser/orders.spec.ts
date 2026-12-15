@@ -8,8 +8,10 @@ const quoted = examples.find((e: { name: string }) => e.name === "quote").respon
 const input = examples.find((e: { name: string }) => e.name === "create_cod").requestBody;
 const accepted = examples.find((e: { name: string }) => e.name === "create_cod").responseBody;
 const customerId = "10000000-0000-4000-8000-000000000001";
+// What Order keeps: the street with the ward and province names, and the codes.
+const recipientView = { name: input.recipient.name, phone: input.recipient.phone, address: `${input.recipient.streetAddress}, Phường Bến Thành, Thành phố Hồ Chí Minh`, provinceCode: input.recipient.provinceCode, wardCode: input.recipient.wardCode };
 function detail(patch: Record<string, unknown> = {}) {
-  return { ...quoted, id: accepted.orderId, orderNumber: "ORDER-UI-001", customerId, paymentId: "10000000-0000-4000-8000-000000000201", status: "AWAITING_CONFIRMATION", paymentStatus: "AWAITING_COLLECTION", paymentMethod: "COD", recipient: input.recipient, note: "", createdAt: quoted.quotedAt, workflow: { phase: "IDLE", state: "DONE", requiresAttention: false }, history: [{ fromStatus: "PROCESSING", toStatus: "AWAITING_CONFIRMATION", reason: null, createdAt: quoted.quotedAt }], allowedActions: ["CANCEL"], ...patch };
+  return { ...quoted, id: accepted.orderId, orderNumber: "ORDER-UI-001", customerId, paymentId: "10000000-0000-4000-8000-000000000201", status: "AWAITING_CONFIRMATION", paymentStatus: "AWAITING_COLLECTION", paymentMethod: "COD", recipient: recipientView, note: "", createdAt: quoted.quotedAt, workflow: { phase: "IDLE", state: "DONE", requiresAttention: false }, history: [{ fromStatus: "PROCESSING", toStatus: "AWAITING_CONFIRMATION", reason: null, createdAt: quoted.quotedAt }], allowedActions: ["CANCEL"], ...patch };
 }
 function ok(route: Route, json: unknown, status = 200) { return route.fulfill({ status, json, headers: { "Cache-Control": "no-store" } }); }
 function failure(route: Route, code: string, status: number, details?: unknown) { return ok(route, { code, message: "test response", requestId: "ui-test-request", ...(details ? { details } : {}) }, status); }
@@ -48,7 +50,9 @@ async function checkout(page: Page) {
   await expect(page.getByText("430.000 ₫", { exact: true }).first()).toBeVisible();
   await page.getByLabel("Họ tên người nhận").fill(input.recipient.name);
   await page.getByLabel("Số điện thoại").fill(input.recipient.phone);
-  await page.getByLabel("Địa chỉ giao hàng").fill(input.recipient.address);
+  await page.getByLabel("Tỉnh/Thành phố").selectOption(input.recipient.provinceCode);
+  await page.getByLabel("Phường/Xã", { exact: true }).selectOption(input.recipient.wardCode);
+  await page.getByLabel("Số nhà, tên đường").fill(input.recipient.streetAddress);
 }
 
 test("checkout shows which delivery field is wrong and sends nothing, even for autofilled values", async ({ page }) => {
@@ -60,20 +64,30 @@ test("checkout shows which delivery field is wrong and sends nothing, even for a
     return true;
   });
   await checkout(page);
-  // Autofill sets the value without a user edit, which the browser's minlength check ignores.
-  await page.getByLabel("Địa chỉ giao hàng").evaluate((el) => { if (el instanceof HTMLTextAreaElement) el.value = "Hanoi"; });
+  // The form has noValidate: the checks are the page's own, the same as Order's.
+  await page.getByLabel("Số nhà, tên đường").fill(" 1 ");
   await page.getByLabel("Số điện thoại").fill("+84 374 680 461");
   await page.getByRole("button", { name: /Đặt hàng ·/ }).click();
-  await expect(page.getByText(/Địa chỉ cần ít nhất 10 ký tự/)).toBeVisible();
-  await expect(page.getByLabel("Địa chỉ giao hàng")).toBeFocused();
-  await expect(page.getByLabel("Địa chỉ giao hàng")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByText(/Nhập số nhà, tên đường/)).toBeVisible();
+  await expect(page.getByLabel("Số nhà, tên đường")).toBeFocused();
+  await expect(page.getByLabel("Số nhà, tên đường")).toHaveAttribute("aria-invalid", "true");
   expect(posts).toHaveLength(0);
-  await page.getByLabel("Địa chỉ giao hàng").fill(input.recipient.address);
+  // Changing the province empties the ward, which must be chosen again.
+  await page.getByLabel("Tỉnh/Thành phố").selectOption("01");
+  await page.getByLabel("Số nhà, tên đường").fill(input.recipient.streetAddress);
+  await page.getByRole("button", { name: /Đặt hàng ·/ }).click();
+  await expect(page.getByText(/Chọn phường\/xã thuộc tỉnh/)).toBeVisible();
+  await expect(page.getByLabel("Phường/Xã", { exact: true })).toBeFocused();
+  expect(posts).toHaveLength(0);
+  await page.getByLabel("Tỉnh/Thành phố").selectOption(input.recipient.provinceCode);
+  await page.getByLabel("Tìm phường/xã").fill("ben thanh");
+  await page.getByLabel("Phường/Xã", { exact: true }).selectOption(input.recipient.wardCode);
   await page.getByRole("button", { name: /Đặt hàng ·/ }).click();
   // The first visit to the order page compiles it in the dev server, which can take longer than 5s.
   await expect(page).toHaveURL(`/orders/${accepted.orderId}`, { timeout: 20_000 });
   expect(posts).toHaveLength(1);
   expect((posts[0] as { recipient: { phone: string } }).recipient.phone).toBe("+84374680461");
+  expect((posts[0] as { recipient: unknown }).recipient).toEqual({ ...input.recipient, phone: "+84374680461" });
 });
 
 test("checkout renders quote; timeout and reload retry original body/key without another order", async ({ page }, testInfo) => {
@@ -97,7 +111,7 @@ test("checkout renders quote; timeout and reload retry original body/key without
   // The page is in Vietnamese, so the order emails will be too.
   expect((attempts[0].body as { locale?: string }).locale).toBe("vi");
   const storage = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
-  expect(storage).not.toContain("only-ui-test"); expect(storage).not.toContain(input.recipient.address);
+  expect(storage).not.toContain("only-ui-test"); expect(storage).not.toContain(input.recipient.streetAddress);
 });
 
 test("price change displays new quote and needs explicit confirmation with a new key", async ({ page }) => {
@@ -218,7 +232,7 @@ test("foreign order is not displayed; customer cannot open admin UI or forge adm
   });
   await login(page, `/orders/${accepted.orderId}`);
   await expect(page.locator("main").getByRole("alert")).toBeVisible();
-  await expect(page.getByText(input.recipient.address)).toHaveCount(0);
+  await expect(page.getByText(recipientView.address)).toHaveCount(0);
   await page.goto("/admin/orders");
   await expect(page.getByText("Trang này chỉ dành cho quản trị viên.", { exact: false })).toBeVisible();
 });

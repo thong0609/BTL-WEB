@@ -2,11 +2,13 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { findPlace, fullAddress, parseDivisions } from "../src/lib/divisions";
 import { createPayload, parseCart, parseQuote, type Order, type OrderAction, type OrderStatus, type Quote } from "../src/lib/orders";
 
 export type Role = "CUSTOMER" | "ADMIN";
 export type DemoReply = { status: number; body: unknown };
 const examples = JSON.parse(readFileSync(fileURLToPath(new URL("../../../docs/order/fixtures/http.json", import.meta.url)), "utf8")).examples;
+const divisions = parseDivisions(JSON.parse(readFileSync(fileURLToPath(new URL("../public/data/vn-divisions.json", import.meta.url)), "utf8")));
 const quote: Quote = parseQuote(examples.find((e: { name: string }) => e.name === "quote").responseBody);
 export const demoCart = quote.items.map((i) => ({ productId: i.productId, quantity: i.quantity }));
 export const demoAccounts = {
@@ -97,9 +99,12 @@ export class OrderDemo {
       const body = raw as ReturnType<typeof createPayload>;
       const price = this.priced(body.items);
       if (body.expectedShippingFeeAmount !== price.shippingFeeAmount || body.items.some((i, n) => i.expectedUnitPriceAmount !== price.items[n].unitPriceAmount || i.expectedCatalogVersion !== price.items[n].catalogVersion)) return fail("PRICE_CHANGED", 409, { quote: price });
-      if (!["COD", "SIMULATED"].includes(body.paymentMethod) || !body.recipient?.name?.trim() || !/^\+?[0-9]{8,15}$/.test(body.recipient.phone) || typeof body.recipient.address !== "string" || body.recipient.address.trim().length < 10) return fail("VALIDATION_ERROR", 400);
+      if (!["COD", "SIMULATED"].includes(body.paymentMethod) || !body.recipient?.name?.trim() || !/^\+?[0-9]{8,15}$/.test(body.recipient.phone) || typeof body.recipient.streetAddress !== "string" || body.recipient.streetAddress.trim().length < 3) return fail("VALIDATION_ERROR", 400);
+      const place = findPlace(divisions, body.recipient.provinceCode, body.recipient.wardCode);
+      if (!place) return fail("VALIDATION_ERROR", 400);
+      const { name, phone, provinceCode, wardCode, streetAddress } = body.recipient;
       const id = randomUUID(), now = new Date().toISOString();
-      const row: Order = { ...price, id, orderNumber: `DEMO-${String(this.orders.size + 1).padStart(4, "0")}`, customerId: demoAccounts.CUSTOMER.id, status: "PROCESSING", paymentStatus: "PENDING", paymentId: randomUUID(), paymentMethod: body.paymentMethod, recipient: structuredClone(body.recipient), note: body.note, createdAt: now, workflow: { phase: "CHECKOUT", state: "WAITING", requiresAttention: false }, history: [{ fromStatus: null, toStatus: "PROCESSING", reason: null, createdAt: now }], allowedActions: [] };
+      const row: Order = { ...price, id, orderNumber: `DEMO-${String(this.orders.size + 1).padStart(4, "0")}`, customerId: demoAccounts.CUSTOMER.id, status: "PROCESSING", paymentStatus: "PENDING", paymentId: randomUUID(), paymentMethod: body.paymentMethod, recipient: { name, phone, address: fullAddress(streetAddress.trim(), place), provinceCode, wardCode }, note: body.note, createdAt: now, workflow: { phase: "CHECKOUT", state: "WAITING", requiresAttention: false }, history: [{ fromStatus: null, toStatus: "PROCESSING", reason: null, createdAt: now }], allowedActions: [] };
       this.orders.set(id, row); this.jobs.set(id, { at: Date.now() + this.delayMs, kind: "checkout" });
       return ok({ orderId: id, orderNumber: row.orderNumber, status: row.status }, 202);
     } catch { return fail("VALIDATION_ERROR", 400); }

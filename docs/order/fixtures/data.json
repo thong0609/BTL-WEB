@@ -93,7 +93,9 @@
   "recipient": {
     "name": "Khách thử A",
     "phone": "0900000001",
-    "address": "Địa chỉ giả lập số 12, khu thử nghiệm, TP Hồ Chí Minh"
+    "provinceCode": "79",
+    "wardCode": "26743",
+    "streetAddress": "Địa chỉ giả lập số 12, khu thử nghiệm"
   },
   "scenarios": [
     {

@@ -45,6 +45,10 @@ ROUTES = [
     ("POST", "/api/v1/auth/password/reset"),
     ("GET", "/api/v1/users/me"),
     ("GET", "/api/v1/users/me/identities"),
+    ("GET", "/api/v1/users/me/addresses"),
+    ("POST", "/api/v1/users/me/addresses"),
+    ("PATCH", "/api/v1/users/me/addresses/10000000-0000-4000-8000-000000000001"),
+    ("DELETE", "/api/v1/users/me/addresses/10000000-0000-4000-8000-000000000001"),
     ("GET", "/api/v1/auth/google/start"),
     ("GET", "/api/v1/auth/google/callback"),
     ("POST", "/api/v1/auth/google/link/begin"),
@@ -418,3 +422,19 @@ def test_forgot_password_202_reaches_the_browser_with_no_body():
     assert response.status_code == 202 and response.content == b""
     assert response.headers["cache-control"] == "no-store"
     assert json.loads(seen[0].content) == {"email": "a@b.co", "locale": "en"}
+
+
+def test_address_book_patch_body_is_forwarded_and_ids_must_be_uuids():
+    app, seen = gateway(lambda request: httpx.Response(200, json={"id": "x"}))
+    with TestClient(app) as client:
+        path = "/api/v1/users/me/addresses/10000000-0000-4000-8000-000000000001"
+        response = client.patch(path, json={"isDefault": True})
+        assert response.status_code == 200
+        assert json.loads(seen[0].content) == {"isDefault": True}
+        assert seen[0].headers["content-type"] == "application/json"
+        assert (
+            client.patch(path, content=b"x", headers={"Content-Type": "text/plain"}).status_code
+            == 400
+        )
+        assert client.delete("/api/v1/users/me/addresses/not-a-uuid").status_code in {400, 404, 422}
+    assert len(seen) == 1

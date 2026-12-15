@@ -33,12 +33,14 @@ Quote không giữ giá hoặc tồn. `POST /orders` gửi snapshot giá khách 
 {
   "items": [{"productId":"11111111-1111-4111-8111-111111111111","quantity":2,"expectedUnitPriceAmount":"200000","expectedCatalogVersion":3}],
   "expectedShippingFeeAmount":"30000",
-  "recipient":{"name":"Nguyễn An","phone":"0901234567","address":"12 đường A, phường B, TP Hồ Chí Minh"},
+  "recipient":{"name":"Nguyễn An","phone":"0901234567","provinceCode":"79","wardCode":"26743","streetAddress":"12 Nguyễn Trãi"},
   "paymentMethod":"SIMULATED",
   "note":"Gọi trước khi giao",
   "locale":"vi"
 }
 ```
+
+Người nhận (DEC-23): `provinceCode` (2 chữ số) và `wardCode` (5 chữ số) là mã đơn vị hành chính hai cấp áp dụng từ 1/7/2025 (34 tỉnh/thành, 3.321 phường/xã/đặc khu), `streetAddress` là số nhà, tên đường (3–300 ký tự). Cả ba đều bắt buộc. Phường/xã phải thuộc tỉnh đã chọn; sai thì trả 400 `VALIDATION_ERROR` với field `body.recipient`. Order lưu địa chỉ đầy đủ dạng chữ `"12 Nguyễn Trãi, Phường Bến Thành, Thành phố Hồ Chí Minh"` vào `shipping_address`, cùng hai mã ở `shipping_province_code` và `shipping_ward_code`. Chi tiết đơn trả `recipient: {name, phone, address, provinceCode, wardCode}`; đơn tạo trước thay đổi này có hai mã là `null`. Danh mục đơn vị nằm trong `packages/backend-common/.../data/vn_divisions.json` và bản giống hệt cho web ở `apps/web/public/data/vn-divisions.json`; cập nhật bằng `scripts/update_divisions.py`.
 
 `locale` (`vi` hoặc `en`, không bắt buộc, mặc định `vi`) là ngôn ngữ của email thông báo đơn; web gửi ngôn ngữ trang đang hiển thị. Order lưu ở `orders.customer_locale` và đưa vào event `OrderStatusChanged`. Khi tính hash idempotency, `locale: "vi"` được coi như không gửi, nên key lưu trước khi có field này vẫn replay đúng.
 
@@ -66,6 +68,10 @@ Caller Catalog đang theo [OpenAPI internal dự thảo](catalog-internal.openap
 | POST | `/auth/password/reset` | Identity, public, cần token trong email | 204, đặt mật khẩu mới và thu hồi mọi phiên |
 | GET | `/users/me` | Identity, đã login | Hồ sơ |
 | GET | `/users/me/identities` | Identity, đã login | `{hasPassword, identities:[{provider, email}]}` |
+| GET | `/users/me/addresses` | Identity, đã login, ACTIVE | `{items:[Address], limit:10}`; mục 5D |
+| POST | `/users/me/addresses` | Identity, đã login, ACTIVE | 201 `Address` |
+| PATCH | `/users/me/addresses/{addressId}` | Identity, chủ địa chỉ | 200 `Address` |
+| DELETE | `/users/me/addresses/{addressId}` | Identity, chủ địa chỉ | 204 |
 | GET | `/auth/google/start` | Identity, public, mở bằng trình duyệt | 302 sang Google + cookie `googleOAuth` |
 | GET | `/auth/google/callback` | Identity, public, Google gọi qua trình duyệt | Trang HTML (popup) hoặc 302 (redirect); xem mục 5A |
 | POST | `/auth/google/link/begin` | Identity, đã login, Origin/Referer | 204 + cookie `googleLinkTicket` |
@@ -145,6 +151,7 @@ Xác thực của Order: mỗi request có Bearer được Order kiểm bằng I
 | RESET_LINK_INVALID | 400 của `/auth/password/reset` | Link đặt lại mật khẩu không dùng được (mọi lý do cùng một mã); mời yêu cầu link mới |
 | RATE_LIMITED | 429 của `/auth/login`, `/auth/register`, `/auth/password/forgot`, `/auth/google/link/begin` | Message chung `Too many requests`; chờ `details.retryAfterSeconds` giây rồi thử lại; xem mục 5B |
 | NOT_FOUND | 404 | Không lộ tài nguyên người khác |
+| ADDRESS_LIMIT_REACHED | 409 của `POST /users/me/addresses` | Sổ đã có 10 địa chỉ; `details.limit` là 10. Xóa bớt rồi thêm |
 | PRICE_CHANGED | 409 trước tạo đơn | Xem quote mới, xác nhận lại |
 | COUPON_INVALID | 409 của quote/tạo đơn | Mã không có, đã tắt hoặc chưa tới ngày bắt đầu (cùng một mã lỗi để không lộ mã sắp chạy) |
 | COUPON_EXPIRED | 409 của quote/tạo đơn | Mã đã hết hạn |
@@ -269,6 +276,16 @@ Các endpoint này chạy trong Identity và trình duyệt gọi qua Next rewri
 - **Hết hạn:** worker của Payment chuyển payment còn PENDING sang FAILED (`PAYOS_LINK_EXPIRED`) sau `expiresAt + PAYOS_LATE_WEBHOOK_SECONDS` (mặc định 120 giây, để webhook đến muộn vẫn được nhận). Order nhận `PaymentFailed`, hủy đơn và trả hàng về kho.
 - **payOS lỗi:** không gọi được payOS, payOS trả 429/5xx hoặc trả dữ liệu hỏng thì lệnh được xử lý lại sau 5 giây, đơn vẫn chờ. payOS từ chối hẳn (4xx, `code` khác `"00"`) thì payment FAILED (`PAYOS_LINK_FAILED`) và đơn bị hủy.
 - **Hoàn tiền:** payOS không có API hoàn tiền, nên đơn PAYOS không có thao tác CANCEL sau khi đã thanh toán; cửa hàng giao đơn như bình thường.
+
+## 5D. Sổ địa chỉ (Identity)
+
+Mỗi khách lưu tối đa 10 địa chỉ giao hàng. Đơn hàng chỉ chép địa chỉ lúc đặt, không trỏ tới dòng trong sổ, nên sửa hoặc xóa địa chỉ không đổi đơn cũ. Mọi route cần Bearer của tài khoản ACTIVE (DISABLED trả 403 `FORBIDDEN`) và trả `Cache-Control: no-store`. Địa chỉ của người khác trả 404 `NOT_FOUND`, giống như id không tồn tại. Admin không có route xem sổ của khách; admin chỉ thấy địa chỉ đã chép vào đơn.
+
+- **`Address`:** `{id, label, recipientName, phone, provinceCode, provinceName, wardCode, wardName, streetAddress, fullAddress, isDefault, current, createdAt, updatedAt}`. `current: false` nghĩa là mã phường/xã không còn trong danh mục (sau khi danh mục được cập nhật); khi đó `provinceName`/`wardName`/`fullAddress` có thể là `null` và web yêu cầu sửa trước khi dùng.
+- **`POST`:** nhận `{label?, recipientName, phone, provinceCode, wardCode, streetAddress, isDefault?}`. Quy tắc giống người nhận của đơn; `label` tối đa 40 ký tự, chuỗi rỗng thành `null`; số điện thoại được bỏ khoảng trắng, dấu chấm, gạch và ngoặc. Địa chỉ đầu tiên luôn là mặc định. Đủ 10 thì trả 409 `ADDRESS_LIMIT_REACHED`; giới hạn được kiểm khi đang khóa dòng user nên hai request đồng thời không vượt được 10.
+- **`PATCH`:** gửi ít nhất một field. `provinceCode` và `wardCode` phải gửi cùng nhau; chỉ `label` được là `null`; `isDefault` chỉ nhận `true` (đặt địa chỉ khác làm mặc định để đổi).
+- **`DELETE`:** xóa địa chỉ mặc định thì địa chỉ cập nhật gần nhất còn lại thành mặc định.
+- Danh sách xếp địa chỉ mặc định trước, rồi theo thời gian cập nhật mới nhất. Database chỉ cho một địa chỉ mặc định mỗi user (unique index một phần).
 
 ## 6. API nội bộ
 

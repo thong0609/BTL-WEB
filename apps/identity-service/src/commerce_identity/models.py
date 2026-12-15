@@ -120,3 +120,36 @@ class PasswordResetToken(CreatedAtMixin, Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     # Set when the link was used, or when a newer link replaced it. Never cleared.
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class UserAddress(CreatedAtMixin, UpdatedAtMixin, Base):
+    """A saved delivery address. Orders copy the address; they never point at this row."""
+
+    __tablename__ = "user_addresses"
+    __table_args__ = (
+        CheckConstraint("province_code ~ '^[0-9]{2}$'", name="province_code_format"),
+        CheckConstraint("ward_code ~ '^[0-9]{5}$'", name="ward_code_format"),
+        CheckConstraint("phone ~ '^[+]?[0-9]{8,15}$'", name="phone_format"),
+        CheckConstraint("length(recipient_name) >= 1", name="recipient_name_nonempty"),
+        CheckConstraint("length(street_address) >= 1", name="street_address_nonempty"),
+        Index("ix_user_addresses_user_id", "user_id"),
+        # At most one default address per user.
+        Index(
+            "uq_user_addresses_one_default_per_user",
+            "user_id",
+            unique=True,
+            postgresql_where=text("is_default"),
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey(f"{SPEC.schema}.users.id", ondelete="CASCADE"), nullable=False
+    )
+    label: Mapped[str | None] = mapped_column(String(40))
+    recipient_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    phone: Mapped[str] = mapped_column(String(16), nullable=False)
+    province_code: Mapped[str] = mapped_column(String(2), nullable=False)
+    ward_code: Mapped[str] = mapped_column(String(5), nullable=False)
+    street_address: Mapped[str] = mapped_column(String(300), nullable=False)
+    is_default: Mapped[bool] = mapped_column(nullable=False, server_default=text("false"))

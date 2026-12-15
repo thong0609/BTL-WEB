@@ -59,7 +59,9 @@
         "recipient": {
           "name": "Khách thử A",
           "phone": "0900000001",
-          "address": "Địa chỉ giả lập số 12, khu thử nghiệm, TP Hồ Chí Minh"
+          "provinceCode": "79",
+          "wardCode": "26743",
+          "streetAddress": "Số 12 đường giả lập, khu thử nghiệm"
         },
         "paymentMethod": "COD",
         "note": "Dữ liệu giả lập Step 1"
@@ -93,7 +95,9 @@
         "recipient": {
           "name": "Khách thử A",
           "phone": "0900000001",
-          "address": "Địa chỉ giả lập số 12, khu thử nghiệm, TP Hồ Chí Minh"
+          "provinceCode": "79",
+          "wardCode": "26743",
+          "streetAddress": "Số 12 đường giả lập, khu thử nghiệm"
         },
         "paymentMethod": "SIMULATED",
         "note": "Dữ liệu giả lập Step 1"

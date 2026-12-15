@@ -21,7 +21,7 @@ Khách chưa đăng nhập được xem hàng và dùng giỏ trên cùng trình
 | BR-11 | Một kho, VND, phí ship cố định cấu hình server. Hoàn mô phỏng toàn bộ gồm phí ship trước giao |
 | BR-12 | Giao thất bại đánh dấu cần xử lý; không tự hoàn tồn trước khi kiểm nhận hàng thực tế |
 
-Đầu vào đề xuất: tên 1–150 ký tự sau trim, điện thoại 8–15 chữ số và dấu `+` đầu nếu có, địa chỉ 10–1.000 ký tự, ghi chú/lý do tối đa 1.000. Mật khẩu 10–128 ký tự. Tối đa 50 SKU/đơn, số lượng mỗi SKU 1–999; đây là giới hạn sản phẩm để nhóm review, không cam kết hiệu năng. Chặn payload trùng SKU thay vì tự gộp âm thầm khi checkout.
+Đầu vào đề xuất: tên 1–150 ký tự sau trim, điện thoại 8–15 chữ số và dấu `+` đầu nếu có, địa chỉ gồm tỉnh/thành và phường/xã chọn từ danh mục cộng số nhà, tên đường 3–300 ký tự (DEC-23), ghi chú/lý do tối đa 1.000. Mật khẩu 10–128 ký tự. Tối đa 50 SKU/đơn, số lượng mỗi SKU 1–999; đây là giới hạn sản phẩm để nhóm review, không cam kết hiệu năng. Chặn payload trùng SKU thay vì tự gộp âm thầm khi checkout.
 
 ## 2. Danh mục use case
 
@@ -47,6 +47,7 @@ Khách chưa đăng nhập được xem hàng và dùng giỏ trên cùng trình
 | UC-ADM-05 | Tổng quan quản trị (thêm sau MVP) | ADMIN | UI-A01 | AT-31 |
 | UC-ID-05 | Giới hạn đăng nhập/đăng ký sai (thêm sau MVP) | Mọi người | UI-04 | AT-32 |
 | UC-ORD-06 | Mã giảm giá (thêm sau MVP) | CUSTOMER, ADMIN | UI-05, trang Mã giảm giá của admin | AT-33 |
+| UC-ID-06 | Sổ địa chỉ, chọn Tỉnh → Phường/Xã (thêm sau MVP) | CUSTOMER | UI-05, trang Tài khoản | AT-34 |
 
 ## 3. Đặc tả từng use case
 
@@ -137,6 +138,10 @@ ADMIN vào `/admin` thấy số đơn chờ xác nhận, cần xử lý, chuẩn
 ### UC-ORD-06 — Mã giảm giá
 
 ADMIN tạo mã ở `/admin/coupons`. Mã giảm theo % (có thể đặt mức giảm tối đa) hoặc giảm một số tiền, kèm tiền hàng tối thiểu, thời điểm hết hạn, tổng lượt dùng và số lượt mỗi khách (mặc định 1). ADMIN có thể tắt hoặc bật lại mã. Khách nhập mã ở trang đặt hàng, không phân biệt hoa thường. Bảng giá hiện dòng "Giảm giá (MÃ)", và tổng tiền đã trừ phần giảm. Mã chỉ trừ vào tiền hàng, không trừ phí giao. Mã không dùng được thì web nói rõ lý do: không có hoặc đã tắt, hết hạn, đơn chưa đủ tối thiểu (kèm số tiền), hết lượt, khách đã dùng. Bảng giá giữ nguyên như trước khi nhập mã. Lúc bấm đặt hàng, Order kiểm tra lại mã. Nếu mã vừa hết lượt thì đơn không được tạo; web bỏ mã và yêu cầu xem lại giá. Đơn bị hủy hoặc bị từ chối trả lại lượt dùng. AT-33.
+
+### UC-ID-06 — Sổ địa chỉ và chọn Tỉnh → Phường/Xã
+
+Khi đặt hàng, khách chọn tỉnh/thành, rồi chọn phường/xã thuộc tỉnh đó (gõ để lọc, không cần dấu), rồi nhập số nhà, tên đường. Danh mục là hai cấp áp dụng từ 1/7/2025: 34 tỉnh/thành, 3.321 phường/xã/đặc khu. Đơn lưu địa chỉ đầy đủ dạng chữ và mã tỉnh, mã phường/xã. Ở trang Tài khoản, khách lưu tối đa 10 địa chỉ, sửa, xóa và chọn một địa chỉ mặc định. Trang đặt hàng điền sẵn địa chỉ mặc định, cho chọn địa chỉ khác trong sổ, hoặc nhập địa chỉ mới và tick "Lưu vào sổ địa chỉ". Lưu thất bại thì đơn vẫn được đặt. Sửa hay xóa địa chỉ trong sổ không đổi đơn đã đặt. Địa chỉ có phường/xã không còn trong danh mục được đánh dấu "cần sửa" và không được điền sẵn. Chỉ khách thấy sổ của mình; admin không có sổ và không xem được sổ của khách, chỉ thấy địa chỉ trên đơn. AT-34.
 
 ## 4. Giới hạn và điểm phải review
 

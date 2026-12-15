@@ -17,8 +17,11 @@ export type CartItem = { productId: string; quantity: number };
 export type QuoteItem = CartItem & { sku: string; name: string; unitPriceAmount: string; lineTotalAmount: string; catalogVersion: number };
 /** totalAmount = subtotalAmount − discountAmount + shippingFeeAmount; a coupon never discounts the fee. */
 export type Quote = { items: QuoteItem[]; subtotalAmount: string; shippingFeeAmount: string; discountAmount: string; couponCode: string | null; totalAmount: string; currency: "VND"; quotedAt: string };
-export type Recipient = { name: string; phone: string; address: string };
-export type CreateOrder = { items: (CartItem & { expectedUnitPriceAmount: string; expectedCatalogVersion: number })[]; expectedShippingFeeAmount: string; recipient: Recipient; paymentMethod: PaymentMethod; note: string; locale: Locale; couponCode?: string; expectedDiscountAmount?: string };
+/** The recipient as stored on an order: the full address, and the codes (null on older orders). */
+export type Recipient = { name: string; phone: string; address: string; provinceCode?: string | null; wardCode?: string | null };
+/** What checkout sends: a ward of a province (2025 unit codes) and the street. */
+export type RecipientInput = { name: string; phone: string; provinceCode: string; wardCode: string; streetAddress: string };
+export type CreateOrder = { items: (CartItem & { expectedUnitPriceAmount: string; expectedCatalogVersion: number })[]; expectedShippingFeeAmount: string; recipient: RecipientInput; paymentMethod: PaymentMethod; note: string; locale: Locale; couponCode?: string; expectedDiscountAmount?: string };
 export type OrderSummary = { id: string; orderNumber: string; status: OrderStatus; paymentStatus: PaymentStatus | null; totalAmount: string; currency: "VND"; createdAt: string };
 export type OrderPage = { items: OrderSummary[]; page: number; pageSize: number; total: number };
 export type OrderStatusCounts = { byStatus: Record<OrderStatus, number>; requiresAttention: number; total: number };
@@ -90,7 +93,8 @@ export function parseStatusCounts(v: unknown): OrderStatusCounts {
 export function parseOrder(v: unknown): Order {
   const row = priced(v); summary(row);
   const who = object(row.recipient), flow = object(row.workflow);
-  if (!isUuid(row.customerId) || (row.paymentId !== null && !isUuid(row.paymentId)) || !among(PAYMENT_METHODS, row.paymentMethod) || !text(who.name) || !text(who.phone) || !text(who.address) || (row.note !== null && !text(row.note)) || !["CHECKOUT", "IDLE", "CANCELLATION", "DISPATCH", "COMPLETION"].includes(flow.phase as string) || !["RUNNING", "WAITING", "DONE", "NEEDS_ATTENTION"].includes(flow.state as string) || typeof flow.requiresAttention !== "boolean" || !Array.isArray(row.allowedActions) || !row.allowedActions.every((a) => among(ORDER_ACTIONS, a)) || !Array.isArray(row.history)) return invalid();
+  const code = (v: unknown) => v === undefined || v === null || text(v);
+  if (!isUuid(row.customerId) || (row.paymentId !== null && !isUuid(row.paymentId)) || !among(PAYMENT_METHODS, row.paymentMethod) || !text(who.name) || !text(who.phone) || !text(who.address) || !code(who.provinceCode) || !code(who.wardCode) || (row.note !== null && !text(row.note)) || !["CHECKOUT", "IDLE", "CANCELLATION", "DISPATCH", "COMPLETION"].includes(flow.phase as string) || !["RUNNING", "WAITING", "DONE", "NEEDS_ATTENTION"].includes(flow.state as string) || typeof flow.requiresAttention !== "boolean" || !Array.isArray(row.allowedActions) || !row.allowedActions.every((a) => among(ORDER_ACTIONS, a)) || !Array.isArray(row.history)) return invalid();
   for (const raw of row.history) {
     const h = object(raw);
     if ((h.fromStatus !== null && !status(h.fromStatus)) || !status(h.toStatus) || (h.reason !== null && !text(h.reason)) || !date(h.createdAt)) return invalid();
@@ -105,7 +109,7 @@ export function awaitingTransfer(order: Order): boolean { return order.paymentMe
 /** Reads a payment method from form data or a stored request; anything unknown is COD. */
 export function paymentMethodOf(v: unknown): PaymentMethod { return among(PAYMENT_METHODS, v) ? v : "COD"; }
 /** `locale` is the language the page is in: Order writes the order emails in it. */
-export function createPayload(quote: Quote, recipient: Recipient, paymentMethod: PaymentMethod, note: string, locale: Locale): CreateOrder {
+export function createPayload(quote: Quote, recipient: RecipientInput, paymentMethod: PaymentMethod, note: string, locale: Locale): CreateOrder {
   const body: CreateOrder = { items: quote.items.map((i) => ({ productId: i.productId, quantity: i.quantity, expectedUnitPriceAmount: i.unitPriceAmount, expectedCatalogVersion: i.catalogVersion })), expectedShippingFeeAmount: quote.shippingFeeAmount, recipient, paymentMethod, note, locale };
   // The discount the customer saw: Order answers PRICE_CHANGED if the code now gives another one.
   if (quote.couponCode) { body.couponCode = quote.couponCode; body.expectedDiscountAmount = quote.discountAmount; }
@@ -141,21 +145,25 @@ export function userError(error: unknown, m: Messages, context: "order" | "auth"
   const text = among(KNOWN_CODES, error.code) ? t[error.code] : error.status === 404 ? t.notAvailable : error.status === 0 ? t.noAnswer : t.unfinished;
   return error.requestId ? `${text} ${t.reference(error.requestId)}` : text;
 }
-export type RecipientField = keyof Recipient;
+export type RecipientField = keyof RecipientInput;
+export const RECIPIENT_FIELDS: readonly RecipientField[] = ["name", "phone", "provinceCode", "wardCode", "streetAddress"];
 /** Which fields are wrong; the text for each is m.orders.recipient[field]. */
 export type RecipientErrors = Partial<Record<RecipientField, true>>;
-/** Same limits as Order's Recipient schema, checked before sending. */
-export const recipientRules = { nameMax: 150, addressMin: 10, addressMax: 1000, phone: /^\+?[0-9]{8,15}$/ } as const;
+/** Same limits as Order's RecipientInput schema, checked before sending. */
+export const recipientRules = { nameMax: 150, streetMin: 3, streetMax: 300, phone: /^\+?[0-9]{8,15}$/ } as const;
 /** Trims every field and removes the spaces, dots, dashes and brackets people type in phone numbers. */
-export function normalizeRecipient(input: Recipient): Recipient {
-  return { name: input.name.trim(), phone: input.phone.replace(/[\s.()-]/g, ""), address: input.address.trim() };
+export function normalizeRecipient(input: RecipientInput): RecipientInput {
+  return { name: input.name.trim(), phone: input.phone.replace(/[\s.()-]/g, ""), provinceCode: input.provinceCode.trim(), wardCode: input.wardCode.trim(), streetAddress: input.streetAddress.trim() };
 }
-/** Field errors for a normalized recipient; empty when Order would accept it. */
-export function recipientErrors(r: Recipient): RecipientErrors {
+/** Field errors for a normalized recipient; empty when Order would accept it. `isWardOf` checks the unit list. */
+export function recipientErrors(r: RecipientInput, isWardOf: (provinceCode: string, wardCode: string) => boolean = () => true): RecipientErrors {
   const errors: RecipientErrors = {};
   if (!r.name || r.name.length > recipientRules.nameMax) errors.name = true;
   if (!recipientRules.phone.test(r.phone)) errors.phone = true;
-  if ([...r.address].length < recipientRules.addressMin || [...r.address].length > recipientRules.addressMax) errors.address = true;
+  if (!/^[0-9]{2}$/.test(r.provinceCode)) errors.provinceCode = true;
+  else if (!/^[0-9]{5}$/.test(r.wardCode) || !isWardOf(r.provinceCode, r.wardCode)) errors.wardCode = true;
+  const street = [...r.streetAddress].length;
+  if (street < recipientRules.streetMin || street > recipientRules.streetMax) errors.streetAddress = true;
   return errors;
 }
 /** Which recipient fields a VALIDATION_ERROR names (details.fields[].field like "body.recipient.phone"). */
@@ -166,8 +174,10 @@ export function serverRecipientErrors(error: unknown): RecipientErrors {
   if (!Array.isArray(fields)) return errors;
   for (const item of fields) {
     const path = typeof item === "object" && item !== null && "field" in item ? String(item.field) : "";
-    const match = /(?:^|\.)recipient\.(name|phone|address)$/.exec(path);
+    const match = /(?:^|\.)recipient\.(name|phone|provinceCode|wardCode|streetAddress)$/.exec(path);
     if (match) errors[match[1] as RecipientField] = true;
+    // A ward of another province fails the whole recipient: point at the ward.
+    else if (/(?:^|\.)recipient$/.test(path)) errors.wardCode = true;
   }
   return errors;
 }

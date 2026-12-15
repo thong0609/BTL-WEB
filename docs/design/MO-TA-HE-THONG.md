@@ -223,6 +223,23 @@ Liên kết tài khoản với nhà cung cấp danh tính ngoài. Mỗi người
 | `provider_email` | varchar(254), NULL | Email do provider cung cấp. |
 | `created_at` | timestamptz | Thời điểm liên kết. |
 
+#### F.3B. identity_db — user_addresses
+
+Sổ địa chỉ giao hàng của khách (DEC-23). Tối đa 10 dòng mỗi user, kiểm khi đang khóa dòng `users`. Đơn hàng chép địa chỉ, không tham chiếu tới bảng này.
+
+| Field | Kiểu / yêu cầu | Ý nghĩa |
+| --- | --- | --- |
+| `id` | uuid, PK | Mã địa chỉ. |
+| `user_id` | uuid, FK users.id ON DELETE CASCADE | Chủ địa chỉ. |
+| `label` | varchar(40), NULL | Tên gợi nhớ ("Nhà", "Công ty"). |
+| `recipient_name` | varchar(150) | Người nhận. |
+| `phone` | varchar(16) | Số điện thoại, `+` và 8–15 chữ số. |
+| `province_code` | varchar(2) | Mã tỉnh/thành. |
+| `ward_code` | varchar(5) | Mã phường/xã; phải thuộc tỉnh, kiểm ở API theo danh mục. |
+| `street_address` | varchar(300) | Số nhà, tên đường. |
+| `is_default` | boolean DEFAULT false | Địa chỉ mặc định. Partial UNIQUE (user_id) WHERE is_default. |
+| `created_at`, `updated_at` | timestamptz | Thời điểm tạo, sửa. |
+
 #### F.4. catalog_db — categories
 
 Danh mục phẳng trong MVP, chưa có cây danh mục.
@@ -380,7 +397,9 @@ Thông tin đơn, dữ liệu khách tại lúc đặt và trạng thái phản 
 | `payment_version` | integer, NULL | Phiên bản Payment đã áp dụng, tránh ghi đè bởi event cũ. |
 | `recipient_name` | varchar(150) | Tên người nhận snapshot. |
 | `recipient_phone` | varchar(30) | Số liên hệ snapshot, lưu chuỗi. |
-| `shipping_address` | text | Địa chỉ đầy đủ snapshot. |
+| `shipping_address` | text | Địa chỉ đầy đủ snapshot: số nhà, đường, phường/xã, tỉnh/thành. |
+| `shipping_province_code` | varchar(2), NULL | Mã tỉnh/thành (danh mục hai cấp từ 1/7/2025, DEC-23). NULL ở đơn cũ. |
+| `shipping_ward_code` | varchar(5), NULL | Mã phường/xã. CHECK: hai mã cùng NULL hoặc cùng có. |
 | `customer_note` | text, NULL | Ghi chú khách. |
 | `subtotal_amount` | bigint | Tổng quantity × unit_price_amount các dòng. |
 | `shipping_fee_amount` | bigint | Phí ship chốt lúc đặt. |
@@ -620,7 +639,7 @@ Không dùng transaction chung bao trùm 5 miền dữ liệu/service, dù cùng
 
 **Ví dụ:** một đơn mua 2 chuột giá 200.000 đồng và phí ship 30.000 đồng có subtotal 400.000, total 430.000. Order lưu giá snapshot; Inventory giữ 2 đơn vị; Payment ghi amount 430.000. Nếu thanh toán mô phỏng thất bại, giữ lịch sử FAILED, giải phóng 2 đơn vị và kết thúc hủy; không xóa dấu vết payment. Nếu thanh toán thành công rồi hủy trước giao, refund là 430.000 đồng, bao gồm phí ship chưa thực hiện.
 
-**Những bảng không có trong MVP:** carts/cart_items phía server, addresses, roles/permissions động, product_variants, shipments tích hợp, notifications, seller_accounts. Chỉ bổ sung khi feature tương ứng được duyệt.
+**Những bảng không có trong MVP:** carts/cart_items phía server, roles/permissions động, product_variants, shipments tích hợp, notifications, seller_accounts. Chỉ bổ sung khi feature tương ứng được duyệt.
 
 #### F.23. Bổ sung để khớp hợp đồng HTTP và màn hình demo
 
@@ -1025,7 +1044,7 @@ MVP là bộ chức năng tối thiểu hoàn chỉnh để khách mua được 
 | Báo cáo | Đếm đơn theo trạng thái, cảnh báo sắp hết | Chưa lợi nhuận hoặc kế toán |
 | Ngôn ngữ/tiền | Giao diện và email tiếng Việt/tiếng Anh; nội dung danh mục, sản phẩm một ngôn ngữ; VND | Chưa dịch nội dung danh mục/sản phẩm, chưa đa tiền tệ |
 
-Các màn hình bắt buộc được liệt kê trong tài liệu mô tả website. Thông tin nhận hàng nhập lúc đặt; chưa có sổ địa chỉ. Chưa sửa đơn đã tạo: khách hủy và đặt lại khi đủ điều kiện.
+Các màn hình bắt buộc được liệt kê trong tài liệu mô tả website. Thông tin nhận hàng chọn từ sổ địa chỉ hoặc nhập lúc đặt, với tỉnh/thành và phường/xã chọn từ danh mục (DEC-23). Chưa sửa đơn đã tạo: khách hủy và đặt lại khi đủ điều kiện.
 
 Không đưa thêm tính năng mới vào MVP sau khi khóa phạm vi trừ khi thay thế một hạng mục tương đương và cập nhật tiêu chí nghiệm thu.
 
@@ -1077,7 +1096,7 @@ Chỉ chọn phần mở rộng sau khi MVP đạt nghiệm thu. Danh sách dư�
 
 | Feature | Giá trị | Điều kiện/phạm vi bổ sung |
 | --- | --- | --- |
-| Sổ địa chỉ | Khách không nhập lại mỗi lần mua | Địa chỉ mặc định; đơn vẫn lưu snapshot riêng |
+| Sổ địa chỉ (đã làm, DEC-23) | Khách không nhập lại mỗi lần mua | Địa chỉ mặc định; đơn vẫn lưu snapshot riêng |
 | Khôi phục mật khẩu, xác minh email | Khách tự quản lý tài khoản | Liên kết có thời hạn, giới hạn thử và luồng gửi email |
 | Thông báo email | Khách biết đơn được tiếp nhận/giao/hủy | Gửi lại khi lỗi, chống gửi trùng, lịch sử gửi |
 | Giỏ hàng nhiều thiết bị | Tiếp tục mua trên thiết bị khác | Quy tắc gộp giỏ trước/sau đăng nhập |

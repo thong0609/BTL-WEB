@@ -16,6 +16,7 @@ from pydantic import (
     model_validator,
 )
 
+from commerce_backend_common import divisions
 from commerce_backend_common.order_events import CustomerLocale
 from commerce_backend_common.schemas import ApiModel, MoneyAmount, UtcDatetime
 from commerce_order.domain.coupons import normalize_code
@@ -110,18 +111,51 @@ class ConfirmedItem(CartItem):
     expected_catalog_version: NonnegativeInt
 
 
-class Recipient(RequestModel):
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)]
-    phone: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^\+?[0-9]{8,15}$")]
-    address: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=10, max_length=1000)
+RecipientName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)
+]
+RecipientPhone = Annotated[
+    str, StringConstraints(strip_whitespace=True, pattern=r"^\+?[0-9]{8,15}$")
+]
+
+
+class RecipientInput(RequestModel):
+    """Where to deliver: a ward of a province (codes of the 2025 unit list) and the street."""
+
+    name: RecipientName
+    phone: RecipientPhone
+    province_code: Annotated[str, StringConstraints(strict=True, pattern=r"^[0-9]{2}$")]
+    ward_code: Annotated[str, StringConstraints(strict=True, pattern=r"^[0-9]{5}$")]
+    street_address: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=3, max_length=300)
     ]
+
+    @model_validator(mode="after")
+    def known_place(self) -> Self:
+        if divisions.place(self.province_code, self.ward_code) is None:
+            raise ValueError("wardCode is not a ward of provinceCode")
+        return self
+
+    def full_address(self) -> str:
+        found = divisions.place(self.province_code, self.ward_code)
+        assert found is not None  # checked by known_place
+        return divisions.full_address(self.street_address, found)
+
+
+class Recipient(ApiModel):
+    """As stored on the order. Orders placed before provinces were recorded have null codes."""
+
+    name: str
+    phone: str
+    address: str
+    province_code: str | None = None
+    ward_code: str | None = None
 
 
 class CreateOrder(RequestModel):
     items: list[ConfirmedItem] = Field(min_length=1, max_length=MAX_ORDER_ITEMS)
     expected_shipping_fee_amount: InputMoney
-    recipient: Recipient
+    recipient: RecipientInput
     payment_method: PaymentMethod
     note: ShortNote = ""
     # The language of the order emails; the web sends the one the page is in.

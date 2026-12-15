@@ -34,7 +34,7 @@ Lần đầu mất vài phút để build image. Lệnh làm lần lượt:
    - 6 danh mục;
    - 24 sản phẩm có tồn kho, mỗi sản phẩm một ảnh minh họa (`scripts/seed_images/`);
    - 2 mã giảm giá: `CHAOBAN` (giảm 10%, tối đa 100.000 ₫, đơn từ 300.000 ₫, mỗi khách 1 lần) và `GIAM50K` (giảm 50.000 ₫ cho đơn từ 1.000.000 ₫, 100 lượt);
-   - 4 khách hàng;
+   - 4 khách hàng, mỗi người một địa chỉ mặc định trong sổ địa chỉ;
    - 8 đơn hàng ở đủ các trạng thái. Đơn chỉ được tạo khi cửa hàng chưa có đơn nào.
 
 Cuối cùng lệnh in địa chỉ và nơi lấy mật khẩu:

@@ -52,6 +52,10 @@ class OrderRecord(UUIDPrimaryKey, Timestamps, Base):
         ),
         CheckConstraint("currency = 'VND'", name="currency_vnd"),
         CheckConstraint("customer_locale IN ('vi', 'en')", name="customer_locale_valid"),
+        CheckConstraint(
+            "(shipping_province_code IS NULL) = (shipping_ward_code IS NULL)",
+            name="shipping_place_complete",
+        ),
         CheckConstraint("version >= 0", name="version_nonnegative"),
         CheckConstraint("payment_version >= 0", name="payment_version_nonnegative"),
         Index("ix_orders_customer_created_id", "customer_id", "created_at", "id"),
@@ -84,7 +88,11 @@ class OrderRecord(UUIDPrimaryKey, Timestamps, Base):
     payment_version: Mapped[int | None] = mapped_column(Integer)
     recipient_name: Mapped[str] = mapped_column(String(150))
     recipient_phone: Mapped[str] = mapped_column(String(30))
+    # The full address as written for the order; the codes are NULL on orders placed before
+    # provinces and wards were recorded.
     shipping_address: Mapped[str] = mapped_column(Text)
+    shipping_province_code: Mapped[str | None] = mapped_column(String(2))
+    shipping_ward_code: Mapped[str | None] = mapped_column(String(5))
     customer_note: Mapped[str | None] = mapped_column(Text)
     subtotal_amount: Mapped[int] = mapped_column(BigInteger)
     shipping_fee_amount: Mapped[int] = mapped_column(BigInteger)

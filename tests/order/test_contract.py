@@ -21,6 +21,7 @@ SPEC = yaml.safe_load(
         "QuoteInput",
         "ConfirmedItem",
         "Recipient",
+        "RecipientInput",
         "CreateOrder",
         "QuoteItem",
         "Quote",
