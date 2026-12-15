@@ -664,6 +664,55 @@
           "$ref": "#/components/responses/NotFound"
         "503":
           "$ref": "#/components/responses/Unavailable"
+  "/admin/reports/revenue":
+    "get":
+      "operationId": "get_admin_reports_revenue"
+      "tags":
+        - "admin"
+      "summary": "Revenue of COMPLETED orders by Vietnam day or month, with the 10 best sellers"
+      "security":
+        -
+          "bearerAuth": []
+      "parameters":
+        -
+          "name": "from"
+          "in": "query"
+          "required": true
+          "schema":
+            "type": "string"
+            "format": "date"
+        -
+          "name": "to"
+          "in": "query"
+          "required": true
+          "schema":
+            "type": "string"
+            "format": "date"
+        -
+          "name": "groupBy"
+          "in": "query"
+          "required": false
+          "schema":
+            "type": "string"
+            "enum":
+              - "DAY"
+              - "MONTH"
+            "default": "DAY"
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/RevenueReport"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
   "/admin/reviews":
     "get":
       "operationId": "get_admin_reviews"
@@ -2643,6 +2692,120 @@
         - "comment"
         - "createdAt"
         - "updatedAt"
+      "additionalProperties": false
+    "RevenueTotals":
+      "type": "object"
+      "description": "COMPLETED orders of the range. revenueAmount = subtotal − discount + shipping; averageOrderAmount is rounded down, 0 without orders."
+      "properties":
+        "orderCount":
+          "type": "integer"
+          "minimum": 0
+        "revenueAmount":
+          "type": "string"
+          "pattern": "^[0-9]+$"
+        "subtotalAmount":
+          "type": "string"
+          "pattern": "^[0-9]+$"
+        "discountAmount":
+          "type": "string"
+          "pattern": "^[0-9]+$"
+        "shippingFeeAmount":
+          "type": "string"
+          "pattern": "^[0-9]+$"
+        "itemsSold":
+          "type": "integer"
+          "minimum": 0
+        "averageOrderAmount":
+          "type": "string"
+          "pattern": "^[0-9]+$"
+      "required":
+        - "orderCount"
+        - "revenueAmount"
+        - "subtotalAmount"
+        - "discountAmount"
+        - "shippingFeeAmount"
+        - "itemsSold"
+        - "averageOrderAmount"
+      "additionalProperties": false
+    "RevenuePoint":
+      "type": "object"
+      "description": "One Vietnam day (YYYY-MM-DD) or month (YYYY-MM); present with zeros when nothing completed."
+      "properties":
+        "period":
+          "type": "string"
+          "pattern": "^[0-9]{4}-[0-9]{2}(-[0-9]{2})?$"
+        "orderCount":
+          "type": "integer"
+          "minimum": 0
+        "revenueAmount":
+          "type": "string"
+          "pattern": "^[0-9]+$"
+      "required":
+        - "period"
+        - "orderCount"
+        - "revenueAmount"
+      "additionalProperties": false
+    "TopProduct":
+      "type": "object"
+      "description": "Goods sold (before the order's discount); name and SKU of the latest completed order."
+      "properties":
+        "productId":
+          "type": "string"
+          "format": "uuid"
+        "productName":
+          "type": "string"
+        "productSku":
+          "type": "string"
+        "quantity":
+          "type": "integer"
+          "minimum": 0
+        "revenueAmount":
+          "type": "string"
+          "pattern": "^[0-9]+$"
+      "required":
+        - "productId"
+        - "productName"
+        - "productSku"
+        - "quantity"
+        - "revenueAmount"
+      "additionalProperties": false
+    "RevenueReport":
+      "type": "object"
+      "properties":
+        "from":
+          "type": "string"
+          "format": "date"
+        "to":
+          "type": "string"
+          "format": "date"
+        "groupBy":
+          "type": "string"
+          "enum":
+            - "DAY"
+            - "MONTH"
+        "timeZone":
+          "type": "string"
+          "enum":
+            - "Asia/Ho_Chi_Minh"
+        "totals":
+          "$ref": "#/components/schemas/RevenueTotals"
+        "series":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/RevenuePoint"
+        "topProducts":
+          "type": "array"
+          "maxItems": 10
+          "items":
+            "$ref": "#/components/schemas/TopProduct"
+      "required":
+        - "from"
+        - "to"
+        - "groupBy"
+        - "timeZone"
+        - "totals"
+        - "series"
+        - "topProducts"
       "additionalProperties": false
     "RatingSummary":
       "type": "object"

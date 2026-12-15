@@ -146,6 +146,15 @@ async def admin_order_action(
     return await _forward(request, f"/api/v1/admin/orders/{id}/{action}")
 
 
+@router.get("/admin/reports/revenue")
+async def admin_revenue_report(request: Request) -> Response:
+    return await _forward(
+        request,
+        "/api/v1/admin/reports/revenue",
+        allowed_queries=frozenset({"from", "to", "groupBy"}),
+    )
+
+
 # Product reviews (DEC-25): reading is public, writing is the customer's, hiding the admin's.
 REVIEW_PAGE = frozenset({"page", "pageSize"})
 
