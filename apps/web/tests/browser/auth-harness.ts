@@ -168,6 +168,8 @@ export async function installApi(context: BrowserContext, initial: Partial<Api> 
       return reply(route, { status: 204 });
     }
     if (path === "/users/me") return reply(route, { status: 200, json: USER });
+    // An empty address book (tests/browser/address-book.spec.ts has a working one).
+    if (path === "/users/me/addresses" && method === "GET") return reply(route, { status: 200, json: { items: [], limit: 10 } });
     if (path === "/users/me/identities") {
       const { hasPassword, google } = api.identities;
       return reply(route, {

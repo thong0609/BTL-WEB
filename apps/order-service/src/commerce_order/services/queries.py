@@ -124,7 +124,11 @@ class OrderQueries:
                     for item in items
                 ],
                 recipient=Recipient(
-                    name=row.recipient_name, phone=row.recipient_phone, address=row.shipping_address
+                    name=row.recipient_name,
+                    phone=row.recipient_phone,
+                    address=row.shipping_address,
+                    province_code=row.shipping_province_code,
+                    ward_code=row.shipping_ward_code,
                 ),
                 note=row.customer_note,
                 subtotal_amount=row.subtotal_amount,

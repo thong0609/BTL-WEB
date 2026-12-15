@@ -28,7 +28,7 @@ test("a quote's discount comes off the goods, and the total must add up", () => 
 });
 
 test("the order repeats the discount the customer saw, and only when a code is applied", () => {
-  const recipient = { name: "A", phone: "0900000001", address: "12 Đường Thử, Quận 1" };
+  const recipient = { name: "A", phone: "0900000001", provinceCode: "79", wardCode: "26743", streetAddress: "12 Đường Thử" };
   const withCode = createPayload(parseQuote(quote({ discountAmount: "40000", couponCode: "SALE10", totalAmount: "390000" })), recipient, "COD", "", "vi");
   assert.equal(withCode.couponCode, "SALE10");
   assert.equal(withCode.expectedDiscountAmount, "40000");

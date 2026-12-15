@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AuthCard } from "./auth-card";
 import { SignInMethods } from "./sign-in-methods";
+import { AddressBook } from "./address-book";
 import { roleLabel, statusLabel } from "@/lib/auth/account";
 import { isActiveUser } from "@/lib/auth/guard";
 import { useAuth } from "@/lib/auth/provider";
@@ -78,6 +79,7 @@ export function AccountView() {
         </p>
       ) : null}
       <SignInMethods />
+      {user.role === "CUSTOMER" && isActiveUser(user) ? <AddressBook /> : null}
       <button
         type="button"
         onClick={onLogout}

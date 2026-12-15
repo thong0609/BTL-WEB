@@ -43,7 +43,7 @@ test("cart rejects duplicated/invalid IDs, boolean quantity and over 50 lines", 
   for (const value of [[{ productId: "not-uuid", quantity: 2 }], [{ ...create.items[0], quantity: true }], [create.items[0], create.items[0]], new Array(51).fill(create.items[0])]) assert.throws(() => parseCart(value));
 });
 test("detail uses saved names/prices, validates actions, and polls only active workflows", () => {
-  const raw = { ...quote, id: accepted.orderId, orderNumber: accepted.orderNumber, customerId: "10000000-0000-4000-8000-000000000001", status: "PROCESSING", paymentStatus: null, paymentId: null, paymentMethod: "COD", recipient: create.recipient, note: create.note, createdAt: quote.quotedAt, workflow: { phase: "CHECKOUT", state: "WAITING", requiresAttention: false }, history: [], allowedActions: [] };
+  const raw = { ...quote, id: accepted.orderId, orderNumber: accepted.orderNumber, customerId: "10000000-0000-4000-8000-000000000001", status: "PROCESSING", paymentStatus: null, paymentId: null, paymentMethod: "COD", recipient: { name: create.recipient.name, phone: create.recipient.phone, address: "Số 12 đường giả lập, khu thử nghiệm, Phường Bến Thành, Thành phố Hồ Chí Minh", provinceCode: "79", wardCode: "26743" }, note: create.note, createdAt: quote.quotedAt, workflow: { phase: "CHECKOUT", state: "WAITING", requiresAttention: false }, history: [], allowedActions: [] };
   const detail = parseOrder(raw);
   assert.equal(detail.items[0].name, quote.items[0].name);
   assert.equal(shouldPoll(detail), true);
@@ -146,20 +146,27 @@ test("order writes wait longer than the default; a gateway timeout keeps the int
 });
 
 test("recipient is checked before sending, with the same limits as Order", () => {
-  const ok = normalizeRecipient({ name: " Tô Huy Thông ", phone: "+84 374-680.461", address: " Số 1 Đại Cồ Việt, Hà Nội " });
-  assert.deepEqual(ok, { name: "Tô Huy Thông", phone: "+84374680461", address: "Số 1 Đại Cồ Việt, Hà Nội" });
+  const ok = normalizeRecipient({ name: " Tô Huy Thông ", phone: "+84 374-680.461", provinceCode: "01", wardCode: " 00166", streetAddress: " Số 1 Đại Cồ Việt " });
+  assert.deepEqual(ok, { name: "Tô Huy Thông", phone: "+84374680461", provinceCode: "01", wardCode: "00166", streetAddress: "Số 1 Đại Cồ Việt" });
   assert.deepEqual(recipientErrors(ok), {});
-  // The reported case: an autofilled five-letter address passed the browser's minlength check.
-  const short = recipientErrors(normalizeRecipient({ name: "A", phone: "0374680461", address: "Hanoi" }));
-  assert.deepEqual(Object.keys(short), ["address"]);
-  assert.equal(short.address, true);
-  assert.deepEqual(Object.keys(recipientErrors({ name: "", phone: "12ab", address: "x".repeat(1001) })), ["name", "phone", "address"]);
-  assert.equal(recipientErrors({ name: "A", phone: "1234567", address: "1234567890" }).phone !== undefined, true);
+  const place = { provinceCode: "79", wardCode: "26743" };
+  assert.deepEqual(Object.keys(recipientErrors(normalizeRecipient({ name: "A", phone: "0374680461", ...place, streetAddress: " 1 " }))), ["streetAddress"]);
+  assert.deepEqual(Object.keys(recipientErrors({ name: "", phone: "12ab", ...place, streetAddress: "x".repeat(301) })), ["name", "phone", "streetAddress"]);
+  assert.equal(recipientErrors({ name: "A", phone: "1234567", ...place, streetAddress: "12 Lê Lợi" }).phone !== undefined, true);
+  // No province: only the province is marked; a ward is asked for once there is one.
+  assert.deepEqual(Object.keys(recipientErrors({ name: "A", phone: "0374680461", provinceCode: "", wardCode: "", streetAddress: "12 Lê Lợi" })), ["provinceCode"]);
+  assert.deepEqual(Object.keys(recipientErrors({ name: "A", phone: "0374680461", provinceCode: "79", wardCode: "", streetAddress: "12 Lê Lợi" })), ["wardCode"]);
+  // A ward of another province, by the unit list.
+  const onlyBenThanh = (p: string, w: string) => p === "79" && w === "26743";
+  assert.deepEqual(Object.keys(recipientErrors({ name: "A", phone: "0374680461", provinceCode: "01", wardCode: "26743", streetAddress: "12 Lê Lợi" }, onlyBenThanh)), ["wardCode"]);
 });
 
 test("server validation errors are mapped back to the recipient fields", () => {
-  const error = new ApiError("bad", "VALIDATION_ERROR", 400, "req", { fields: [{ field: "body.recipient.address", type: "string_too_short" }, { field: "body.note", type: "x" }] });
-  assert.deepEqual(Object.keys(serverRecipientErrors(error)), ["address"]);
+  const error = new ApiError("bad", "VALIDATION_ERROR", 400, "req", { fields: [{ field: "body.recipient.streetAddress", type: "string_too_short" }, { field: "body.note", type: "x" }] });
+  assert.deepEqual(Object.keys(serverRecipientErrors(error)), ["streetAddress"]);
+  // Order checks the province/ward pair on the whole recipient.
+  const pair = new ApiError("bad", "VALIDATION_ERROR", 400, "req", { fields: [{ field: "body.recipient", type: "value_error" }] });
+  assert.deepEqual(Object.keys(serverRecipientErrors(pair)), ["wardCode"]);
   assert.deepEqual(serverRecipientErrors(new ApiError("bad", "PRICE_CHANGED", 409)), {});
   assert.deepEqual(serverRecipientErrors(new ApiError("bad", "VALIDATION_ERROR", 400, "req", "not-an-object")), {});
 });

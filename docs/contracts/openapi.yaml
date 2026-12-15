@@ -392,6 +392,123 @@
           "$ref": "#/components/responses/Forbidden"
         "503":
           "$ref": "#/components/responses/Unavailable"
+  "/users/me/addresses":
+    "get":
+      "operationId": "get_users_me_addresses"
+      "tags":
+        - "users"
+      "summary": "The current customer's address book"
+      "description": "Default address first, then the most recently updated. Only the owner sees an address book; there is no admin route for it."
+      "security":
+        -
+          "bearerAuth": []
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AddressList"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
+    "post":
+      "operationId": "post_users_me_addresses"
+      "tags":
+        - "users"
+      "summary": "Save an address (at most 10); the first one is the default"
+      "security":
+        -
+          "bearerAuth": []
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/AddressInput"
+      "responses":
+        "201":
+          "description": "Created"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Address"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "409":
+          "description": "ADDRESS_LIMIT_REACHED: the book already has 10 addresses (details.limit)"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Error"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
+  "/users/me/addresses/{addressId}":
+    "parameters":
+      -
+        "name": "addressId"
+        "in": "path"
+        "required": true
+        "schema":
+          "type": "string"
+          "format": "uuid"
+    "patch":
+      "operationId": "patch_users_me_address"
+      "tags":
+        - "users"
+      "summary": "Change an address; isDefault true makes it the default"
+      "security":
+        -
+          "bearerAuth": []
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/AddressPatch"
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Address"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "404":
+          "$ref": "#/components/responses/NotFound"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
+    "delete":
+      "operationId": "delete_users_me_address"
+      "tags":
+        - "users"
+      "summary": "Delete an address; deleting the default makes the next one default"
+      "security":
+        -
+          "bearerAuth": []
+      "responses":
+        "204":
+          "description": "Deleted"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "404":
+          "$ref": "#/components/responses/NotFound"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
   "/products":
     "get":
       "operationId": "get_products"
@@ -2197,6 +2314,145 @@
         - "provider"
         - "email"
       "additionalProperties": false
+    "AddressInput":
+      "type": "object"
+      "description": "Same rules as an order's RecipientInput; the ward must belong to the province. The phone may contain spaces, dots, dashes and brackets, which are removed."
+      "properties":
+        "label":
+          "type":
+            - "string"
+            - "null"
+          "maxLength": 40
+          "description": "Blank becomes null"
+        "recipientName":
+          "type": "string"
+          "minLength": 1
+          "maxLength": 150
+        "phone":
+          "type": "string"
+        "provinceCode":
+          "type": "string"
+          "pattern": "^[0-9]{2}$"
+        "wardCode":
+          "type": "string"
+          "pattern": "^[0-9]{5}$"
+        "streetAddress":
+          "type": "string"
+          "minLength": 3
+          "maxLength": 300
+        "isDefault":
+          "type": "boolean"
+          "default": false
+      "required":
+        - "recipientName"
+        - "phone"
+        - "provinceCode"
+        - "wardCode"
+        - "streetAddress"
+      "additionalProperties": false
+    "AddressPatch":
+      "type": "object"
+      "description": "At least one field. provinceCode and wardCode are sent together. Only label may be null. isDefault accepts only true."
+      "properties":
+        "label":
+          "type":
+            - "string"
+            - "null"
+          "maxLength": 40
+        "recipientName":
+          "type": "string"
+          "minLength": 1
+          "maxLength": 150
+        "phone":
+          "type": "string"
+        "provinceCode":
+          "type": "string"
+          "pattern": "^[0-9]{2}$"
+        "wardCode":
+          "type": "string"
+          "pattern": "^[0-9]{5}$"
+        "streetAddress":
+          "type": "string"
+          "minLength": 3
+          "maxLength": 300
+        "isDefault":
+          "const": true
+      "minProperties": 1
+      "additionalProperties": false
+    "Address":
+      "type": "object"
+      "description": "current is false when the ward is no longer in the unit list; the names and fullAddress are then null."
+      "properties":
+        "id":
+          "type": "string"
+          "format": "uuid"
+        "label":
+          "type":
+            - "string"
+            - "null"
+        "recipientName":
+          "type": "string"
+        "phone":
+          "type": "string"
+        "provinceCode":
+          "type": "string"
+        "provinceName":
+          "type":
+            - "string"
+            - "null"
+        "wardCode":
+          "type": "string"
+        "wardName":
+          "type":
+            - "string"
+            - "null"
+        "streetAddress":
+          "type": "string"
+        "fullAddress":
+          "type":
+            - "string"
+            - "null"
+        "isDefault":
+          "type": "boolean"
+        "current":
+          "type": "boolean"
+        "createdAt":
+          "type": "string"
+          "format": "date-time"
+        "updatedAt":
+          "type": "string"
+          "format": "date-time"
+      "required":
+        - "id"
+        - "label"
+        - "recipientName"
+        - "phone"
+        - "provinceCode"
+        - "provinceName"
+        - "wardCode"
+        - "wardName"
+        - "streetAddress"
+        - "fullAddress"
+        - "isDefault"
+        - "current"
+        - "createdAt"
+        - "updatedAt"
+      "additionalProperties": false
+    "AddressList":
+      "type": "object"
+      "properties":
+        "items":
+          "type": "array"
+          "maxItems": 10
+          "items":
+            "$ref": "#/components/schemas/Address"
+        "limit":
+          "type": "integer"
+          "const": 10
+      "required":
+        - "items"
+        - "limit"
+      "additionalProperties": false
     "UserIdentities":
       "type": "object"
       "properties":
@@ -2648,6 +2904,32 @@
       "additionalProperties": false
     "Recipient":
       "type": "object"
+      "description": "The recipient as stored on the order. address is the full address (street, ward, province). The codes are null on orders placed before provinces and wards were recorded."
+      "properties":
+        "name":
+          "type": "string"
+        "phone":
+          "type": "string"
+        "address":
+          "type": "string"
+        "provinceCode":
+          "type":
+            - "string"
+            - "null"
+          "pattern": "^[0-9]{2}$"
+        "wardCode":
+          "type":
+            - "string"
+            - "null"
+          "pattern": "^[0-9]{5}$"
+      "required":
+        - "name"
+        - "phone"
+        - "address"
+      "additionalProperties": false
+    "RecipientInput":
+      "type": "object"
+      "description": "Where to deliver. provinceCode and wardCode are unit codes of the list in effect from 1 July 2025 (34 provinces, two levels); the ward must belong to the province. Order writes the full address as 'streetAddress, ward, province'."
       "properties":
         "name":
           "type": "string"
@@ -2656,14 +2938,25 @@
         "phone":
           "type": "string"
           "pattern": "^\\+?[0-9]{8,15}$"
-        "address":
+        "provinceCode":
           "type": "string"
-          "minLength": 10
-          "maxLength": 1000
+          "pattern": "^[0-9]{2}$"
+          "example": "79"
+        "wardCode":
+          "type": "string"
+          "pattern": "^[0-9]{5}$"
+          "example": "26743"
+        "streetAddress":
+          "type": "string"
+          "description": "House number and street"
+          "minLength": 3
+          "maxLength": 300
       "required":
         - "name"
         - "phone"
-        - "address"
+        - "provinceCode"
+        - "wardCode"
+        - "streetAddress"
       "additionalProperties": false
     "CreateOrder":
       "type": "object"
@@ -2679,7 +2972,7 @@
           "pattern": "^[0-9]+$"
           "example": "430000"
         "recipient":
-          "$ref": "#/components/schemas/Recipient"
+          "$ref": "#/components/schemas/RecipientInput"
         "paymentMethod":
           "type": "string"
           "enum":

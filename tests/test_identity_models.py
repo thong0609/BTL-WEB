@@ -27,6 +27,7 @@ def test_identity_mapping_compiles_for_postgresql():
         "refresh_sessions",
         "user_identities",
         "password_reset_tokens",
+        "user_addresses",
     }
     dialect = postgresql.dialect()
     for table in tables:
@@ -306,6 +307,20 @@ def test_identity_runtime_migration_and_rotation(postgres_test):
                     "ix_password_reset_tokens_expires_at",
                 },
             ),
+            (
+                "user_addresses",
+                "pk_user_addresses",
+                {"fk_user_addresses_user_id_users"},
+                set(),
+                {
+                    "ck_user_addresses_province_code_format",
+                    "ck_user_addresses_ward_code_format",
+                    "ck_user_addresses_phone_format",
+                    "ck_user_addresses_recipient_name_nonempty",
+                    "ck_user_addresses_street_address_nonempty",
+                },
+                {"ix_user_addresses_user_id", "uq_user_addresses_one_default_per_user"},
+            ),
         )
 
         def check_schema(sync_conn):
@@ -317,6 +332,7 @@ def test_identity_runtime_migration_and_rotation(postgres_test):
                 "refresh_sessions",
                 "user_identities",
                 "password_reset_tokens",
+                "user_addresses",
             }
             for table, pk, fks, uniques, checks, indexes in EXPECTED:
                 assert inspector.get_pk_constraint(table, schema=SPEC.schema)["name"] == pk

@@ -7,7 +7,9 @@ import { fetchProductDetail, formatVND, type Product } from "@/lib/catalog";
 import { ProductVisual } from "./shop/product-visual";
 import { ApiError } from "@/lib/api-client";
 import { cartKey, mutate, readPending, saveCart, type PendingRequest } from "@/lib/order-intent";
-import { couponError, createPayload, formatMoney, normalizeCouponCode, paymentMethodOf, normalizeRecipient, object, orderPost, parseAccepted, parseCart, parseQuote, recipientErrors, serverRecipientErrors, userError, type CartItem, type CreateOrder, type Quote, type RecipientErrors, type RecipientField } from "@/lib/orders";
+import { couponError, createPayload, formatMoney, normalizeCouponCode, paymentMethodOf, normalizeRecipient, object, orderPost, parseAccepted, parseCart, parseQuote, RECIPIENT_FIELDS, recipientErrors, serverRecipientErrors, userError, type CartItem, type CreateOrder, type Quote, type RecipientErrors, type RecipientField, type RecipientInput } from "@/lib/orders";
+import { ADDRESS_LIMIT, addAddress, addressOf, listAddresses, recipientOf, type Address } from "@/lib/addresses";
+import { AddressFields, isWardIn, useDivisions } from "./address-fields";
 import { SessionGate, type Session } from "./order-session";
 import { useLocale, useMessages } from "@/i18n/client";
 import type { Messages } from "@/i18n/messages";
@@ -52,12 +54,48 @@ function Checkout({ session }: { session: Session }) {
   const [coupon, setCoupon] = useState<string | null>(null);
   const [couponText, setCouponText] = useState("");
   const [couponProblem, setCouponProblem] = useState<Say | null>(null);
+  // Who receives the order: typed in, or filled from a saved address (`choice` is its id).
+  const [recipient, setRecipient] = useState<RecipientInput>({ name: "", phone: "", provinceCode: "", wardCode: "", streetAddress: "" });
+  const [book, setBook] = useState<Address[] | null>(null);
+  const [choice, setChoice] = useState("");
+  const [keep, setKeep] = useState(false);
+  const typed = useRef(false);
+  const units = useDivisions();
   const active = useRef(false);
   const form = useRef<HTMLFormElement>(null);
   function showFieldErrors(errors: RecipientErrors) {
     setFieldErrors(errors);
-    const first = (["name", "phone", "address"] as RecipientField[]).find((f) => errors[f]);
+    const first = RECIPIENT_FIELDS.find((f) => errors[f]);
     if (first) form.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+  }
+  useEffect(() => {
+    // The address book only fills the form in: checkout works the same without it.
+    const controller = new AbortController();
+    listAddresses(session.request, controller.signal).then((all) => {
+      const usable = all.filter((a) => a.current);
+      setBook(usable);
+      const preferred = usable.find((a) => a.isDefault) ?? usable[0];
+      if (preferred && !typed.current) { setChoice(preferred.id); setRecipient(recipientOf(preferred)); }
+    }).catch(() => { /* Typed in by hand instead. */ });
+    return () => controller.abort();
+  }, [session.request]);
+  function choose(id: string) {
+    setChoice(id); setFieldErrors({});
+    const found = book?.find((a) => a.id === id);
+    if (found) setRecipient(recipientOf(found));
+  }
+  function edit(next: RecipientInput, field: RecipientField) {
+    typed.current = true;
+    // A changed saved address is a new address: it may be kept in the book.
+    setRecipient(next); setChoice(""); clearField(field);
+  }
+  /** Keeps what was typed in the book when asked; an order never waits on, or fails with, the book. */
+  async function remember(r: RecipientInput) {
+    if (!keep || choice || !book || book.length >= ADDRESS_LIMIT) return;
+    try {
+      const saved = await addAddress(session.request, addressOf(r));
+      setBook([...book, saved]); setChoice(saved.id); setKeep(false);
+    } catch { /* The order goes ahead. */ }
   }
   useEffect(() => {
     // Read after hydration; a reload can retry the exact saved body without retyping PII.
@@ -133,11 +171,12 @@ function Checkout({ session }: { session: Session }) {
     if (!quote || pending) return;
     const data = new FormData(event.currentTarget);
     // Checked here as well as by the browser: autofilled values skip minlength/pattern checks.
-    const recipient = normalizeRecipient({ name: String(data.get("name") ?? ""), phone: String(data.get("phone") ?? ""), address: String(data.get("address") ?? "") });
-    const invalid = recipientErrors(recipient);
+    const who = normalizeRecipient(recipient);
+    const invalid = recipientErrors(who, isWardIn(units.divisions));
     showFieldErrors(invalid);
     if (Object.keys(invalid).length) { setError(null); return; }
-    const body: CreateOrder = createPayload(quote, recipient, paymentMethodOf(data.get("paymentMethod")), String(data.get("note")).trim(), locale);
+    const body: CreateOrder = createPayload(quote, who, paymentMethodOf(data.get("paymentMethod")), String(data.get("note")).trim(), locale);
+    await remember(who);
     await send(body);
   }
   function clearField(field: RecipientField) {
@@ -158,9 +197,16 @@ function Checkout({ session }: { session: Session }) {
       {pending && <div className="alert-info mt-5" role="status"><p>{m.checkout.pending}</p><button className="btn-primary mt-3" disabled={busy} onClick={() => void send(pending.body)}>{m.checkout.resend}</button></div>}
       <form ref={form} onSubmit={submit} noValidate className="mt-6 space-y-4">
         <fieldset disabled={busy || !!pending} className="space-y-4">
-          <div><label className="field-label">{m.checkout.name}<input name="name" className={fieldClass("name")} autoComplete="shipping name" required maxLength={150} aria-invalid={!!fieldErrors.name} aria-describedby={fieldErrors.name ? "name-error" : undefined} onInput={() => clearField("name")} /></label><FieldError id="name-error" text={fieldErrors.name && m.orders.recipient.name} /></div>
-          <div><label className="field-label">{m.checkout.phone}<input name="phone" className={fieldClass("phone")} type="tel" inputMode="tel" autoComplete="shipping tel" required placeholder="0912 345 678" aria-invalid={!!fieldErrors.phone} aria-describedby={fieldErrors.phone ? "phone-error" : undefined} onInput={() => clearField("phone")} /></label><FieldError id="phone-error" text={fieldErrors.phone && m.orders.recipient.phone} /></div>
-          <div><label className="field-label">{m.checkout.address}<textarea name="address" className={fieldClass("address")} autoComplete="shipping street-address" required minLength={10} maxLength={1000} rows={3} placeholder={m.checkout.addressPlaceholder} aria-invalid={!!fieldErrors.address} aria-describedby={fieldErrors.address ? "address-error" : "address-hint"} onInput={() => clearField("address")} /></label>{fieldErrors.address ? <FieldError id="address-error" text={m.orders.recipient.address} /> : <p id="address-hint" className="mt-1 text-xs text-muted">{m.checkout.addressHint}</p>}</div>
+          {!!book?.length && <label className="field-label">{m.checkout.saved}<select name="savedAddress" className="field" value={choice} onChange={(e) => choose(e.target.value)}>
+            {book.map((a) => <option key={a.id} value={a.id}>{m.checkout.savedLabel(a.label, a.fullAddress ?? a.streetAddress)}</option>)}
+            <option value="">{m.checkout.otherAddress}</option>
+          </select></label>}
+          <div><label className="field-label">{m.checkout.name}<input name="name" className={fieldClass("name")} autoComplete="shipping name" required maxLength={150} value={recipient.name} aria-invalid={!!fieldErrors.name} aria-describedby={fieldErrors.name ? "name-error" : undefined} onChange={(e) => edit({ ...recipient, name: e.target.value }, "name")} /></label><FieldError id="name-error" text={fieldErrors.name && m.orders.recipient.name} /></div>
+          <div><label className="field-label">{m.checkout.phone}<input name="phone" className={fieldClass("phone")} type="tel" inputMode="tel" autoComplete="shipping tel" required placeholder="0912 345 678" value={recipient.phone} aria-invalid={!!fieldErrors.phone} aria-describedby={fieldErrors.phone ? "phone-error" : undefined} onChange={(e) => edit({ ...recipient, phone: e.target.value }, "phone")} /></label><FieldError id="phone-error" text={fieldErrors.phone && m.orders.recipient.phone} /></div>
+          <AddressFields idPrefix="checkout" value={recipient} errors={fieldErrors} units={units} onChange={(place, field) => edit({ ...recipient, ...place }, field)} />
+          {book !== null && !choice && (book.length < ADDRESS_LIMIT
+            ? <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="keepAddress" checked={keep} onChange={(e) => setKeep(e.target.checked)} />{m.checkout.saveToBook}</label>
+            : <p className="text-sm text-muted">{m.checkout.bookFull(ADDRESS_LIMIT)}</p>)}
           <label className="field-label">{m.checkout.payment}<select name="paymentMethod" className="field"><option value="COD">{m.checkout.cod}</option><option value="PAYOS">{m.checkout.payos}</option><option value="SIMULATED">{m.checkout.simulated}</option></select></label>
           <label className="field-label">{m.checkout.note}<textarea name="note" className="field" rows={2} maxLength={1000} /></label>
         </fieldset>

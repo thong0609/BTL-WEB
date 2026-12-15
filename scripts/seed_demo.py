@@ -31,6 +31,8 @@ from typing import Any
 
 import httpx
 
+from commerce_backend_common import divisions
+
 ROOT = Path(__file__).resolve().parents[1]
 ACCOUNTS_FILE = ROOT / "infra/.local/seed-accounts.json"
 # Original artwork drawn by apps/web/tools/product-art.mjs; one <slug>.jpg per product.
@@ -67,7 +69,20 @@ class Customer:
     full_name: str
     email: str
     phone: str
-    address: str
+    street: str
+    province_code: str
+    ward_name: str  # looked up in the unit list, so a code is never typed by hand
+
+    def recipient(self) -> dict[str, str]:
+        province = divisions.provinces()[self.province_code]
+        ward = next(code for code, name in province.wards.items() if name == self.ward_name)
+        return {
+            "name": self.full_name,
+            "phone": self.phone,
+            "provinceCode": self.province_code,
+            "wardCode": ward,
+            "streetAddress": self.street,
+        }
 
 
 @dataclass(frozen=True)
@@ -336,25 +351,33 @@ CUSTOMERS = [
         "Nguyễn Văn An",
         "an.nguyen.demo@example.com",
         "0901234567",
-        "12 Nguyễn Trãi, Phường Bến Thành, Quận 1, TP.HCM",
+        "12 Nguyễn Trãi",
+        "79",
+        "Phường Bến Thành",
     ),
     Customer(
         "Trần Thị Bình",
         "binh.tran.demo@example.com",
         "0912345678",
-        "45 Cầu Giấy, Phường Dịch Vọng, Cầu Giấy, Hà Nội",
+        "45 Cầu Giấy",
+        "01",
+        "Phường Cầu Giấy",
     ),
     Customer(
         "Lê Hoàng Cường",
         "cuong.le.demo@example.com",
         "0987654321",
-        "78 Lê Duẩn, Phường Thạch Thang, Hải Châu, Đà Nẵng",
+        "78 Lê Duẩn",
+        "48",
+        "Phường Hải Châu",
     ),
     Customer(
         "Phạm Thu Dung",
         "dung.pham.demo@example.com",
         "0938765432",
-        "9 Trần Phú, Phường Lộc Thọ, Nha Trang, Khánh Hòa",
+        "9 Trần Phú",
+        "56",
+        "Phường Nha Trang",
     ),
 ]
 
@@ -630,6 +653,39 @@ def seed_customers(
     return saved
 
 
+def seed_addresses(
+    api: Api, customers: list[dict[str, str]], report: Report, log: Callable[[str], None]
+) -> None:
+    """One default address in each demo customer's address book, if the book is empty."""
+    profiles = {c.email: c for c in CUSTOMERS}
+    for account in customers:
+        profile = profiles.get(account["email"])
+        if profile is None:
+            continue
+        token = api.login(account["email"], account["password"])
+        book = f"{api.urls.identity}/api/v1/users/me/addresses"
+        _, body = api.call("GET", book, token)
+        if body["items"]:
+            continue
+        recipient = profile.recipient()
+        api.call(
+            "POST",
+            book,
+            token,
+            json={
+                "label": "Nhà",
+                "recipientName": recipient["name"],
+                "phone": recipient["phone"],
+                "provinceCode": recipient["provinceCode"],
+                "wardCode": recipient["wardCode"],
+                "streetAddress": recipient["streetAddress"],
+                "isDefault": True,
+            },
+        )
+        report.add("addresses")
+    log("addresses: one default address per demo customer")
+
+
 def seed_orders(
     api: Api,
     admin: str,
@@ -696,11 +752,7 @@ def seed_orders(
                     for item in quote["items"]
                 ],
                 "expectedShippingFeeAmount": quote["shippingFeeAmount"],
-                "recipient": {
-                    "name": profile.full_name,
-                    "phone": profile.phone,
-                    "address": profile.address,
-                },
+                "recipient": profile.recipient(),
                 "paymentMethod": plan.payment_method,
                 "note": plan.note,
             },
@@ -763,6 +815,7 @@ def run(
         customers = seed_customers(api, accounts, report, log)
     finally:
         save_accounts(accounts_file, accounts)  # never lose a password that was registered
+    seed_addresses(api, customers, report, log)
     if with_orders:
         seed_orders(api, admin, products, customers, report, log)
     return report

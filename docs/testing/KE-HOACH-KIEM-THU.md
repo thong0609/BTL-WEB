@@ -70,6 +70,7 @@ Reset dữ liệu giữa test độc lập. Test song song dùng đơn/SKU/key r
 | AT-31 | Admin mở tổng quan và sidebar | Số đơn theo trạng thái khớp dữ liệu; chỉ tài khoản admin xem được |
 | AT-32 | Nhập sai mật khẩu nhiều lần từ thiết bị lạ, rồi chủ tài khoản đăng nhập từ thiết bị đã dùng | Thiết bị lạ nhận 429 kèm thời gian chờ; chủ tài khoản không bị khóa theo |
 | AT-33 | Mã giảm giá: mã đúng; viết thường có khoảng trắng; không có, đã tắt, chưa bắt đầu, hết hạn, chưa đủ tối thiểu; khách dùng lần hai; hai khách cùng lấy lượt cuối; mức giảm đổi sau quote; đơn có mã bị hủy | Chỉ trừ tiền hàng, tổng = hàng − giảm + phí; mỗi ca sai có mã lỗi riêng, không tạo đơn; song song chỉ một đơn được tạo; mức giảm đổi trả PRICE_CHANGED kèm quote mới; hủy đơn thì mã dùng lại được |
+| AT-34 | Sổ địa chỉ: thêm, sửa, xóa, đặt mặc định; thêm địa chỉ thứ 11 (cả hai request cùng lúc); xem/sửa địa chỉ của người khác; tài khoản bị khóa; phường/xã không thuộc tỉnh; phường/xã đã rời danh mục; đặt hàng bằng địa chỉ mặc định, địa chỉ khác và địa chỉ mới có lưu | Luôn đúng một địa chỉ mặc định; địa chỉ thứ 11 trả 409 `ADDRESS_LIMIT_REACHED`, song song vẫn tối đa 10; địa chỉ người khác trả 404; tài khoản khóa trả 403; sai tỉnh/phường trả 400 ở cả Identity và Order; địa chỉ cũ có `current: false` và không được điền sẵn; đơn lưu địa chỉ chữ cùng hai mã; lưu sổ lỗi vẫn đặt được đơn |
 
 ## 4. Kiểm tra bất biến sau các test lỗi
 

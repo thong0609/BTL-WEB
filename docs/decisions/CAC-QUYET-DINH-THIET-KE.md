@@ -18,6 +18,7 @@ Ngày lập 24/10/2026. Phân biệt **đã xác nhận bởi người dùng** v
 | DEC-12 | Kubernetes/tracing nâng cao sau MVP | Đề xuất | Chỉ đổi nếu môn học bắt buộc, phải điều chỉnh thời gian |
 | DEC-21 | Giá gạch ngang tự tính từ lịch sử giá, không nhập tay | Đề xuất | Chặn "giảm giá ảo"; sản phẩm mới phải đủ 30 ngày lịch sử mới hiện giảm |
 | DEC-22 | Mã giảm giá thuộc Order, lượt dùng đếm từ đơn | Đề xuất | Chỉ trừ tiền hàng; khóa dòng mã khi tạo đơn; đơn hủy trả lại lượt |
+| DEC-23 | Sổ địa chỉ thuộc Identity; đơn bắt buộc chọn Tỉnh → Phường/Xã | Đề xuất | Đơn chép địa chỉ và mã; tối đa 10 địa chỉ; admin không xem được sổ của khách |
 
 ## Các mục cần chốt trong buổi khởi động
 
@@ -457,3 +458,31 @@ Các shop thật cho khách nhập mã giảm giá khi đặt hàng. Mã có th�
 - Chưa có: mã chỉ áp dụng cho danh mục hoặc sản phẩm, mã miễn phí ship, mã riêng cho từng khách, nhiều mã trong một đơn.
 - Downgrade migration `0007_coupons` thất bại khi đã có đơn được giảm giá.
 - Tài liệu: `docs/contracts/HTTP-API.md` (mục 2, 3, 5), `docs/contracts/openapi.yaml`, `docs/order/fixtures/http.json`. Test: `tests/order/test_coupons.py`, web `tests/coupons.test.ts`, `tests/browser/coupons.spec.ts`.
+
+### DEC-23 — Sổ địa chỉ thuộc Identity; đơn bắt buộc chọn Tỉnh → Phường/Xã
+
+- **Ngày:** 15/12/2026
+- **Người đề xuất:** Claude theo yêu cầu của thong0609 (kế hoạch nâng cấp, đợt 1)
+- **Người duyệt:** Chưa có
+- **Trạng thái:** PROPOSED
+
+#### Bối cảnh và vấn đề
+
+Trước đây khách gõ địa chỉ tự do, mỗi lần đặt phải gõ lại, và địa chỉ có thể thiếu phường hoặc tỉnh. Từ 1/7/2025, Việt Nam dùng hai cấp đơn vị hành chính (34 tỉnh/thành, 3.321 phường/xã/đặc khu; không còn cấp huyện), nên các shop đang chuyển sang chọn Tỉnh → Phường/Xã.
+
+#### Quyết định
+
+- Danh mục đơn vị là một file JSON (mã GSO, tỉnh 2 chữ số, phường/xã 5 chữ số) lấy từ `provinces.open-api.vn` (API v2). Một bản cho backend (`packages/backend-common/.../data/vn_divisions.json`), một bản giống hệt cho web (`apps/web/public/data/vn-divisions.json`, web tải một lần khi cần). `scripts/update_divisions.py` tải lại, kiểm tra (34 tỉnh, mã không trùng) và ghi cả hai; test kiểm tra hai file giống nhau.
+- Đơn mới bắt buộc gửi `provinceCode`, `wardCode`, `streetAddress`. Order kiểm tra phường/xã thuộc tỉnh, rồi chép địa chỉ đầy đủ dạng chữ cùng hai mã vào đơn. Đơn cũ giữ địa chỉ chữ, hai mã là `null`.
+- Sổ địa chỉ là bảng `user_addresses` trong schema Identity, vì địa chỉ là dữ liệu cá nhân của tài khoản. Tối đa 10 địa chỉ, đúng một địa chỉ mặc định (unique index một phần). Giới hạn 10 được kiểm khi đang khóa dòng `users`, nên request đồng thời không vượt được.
+- Đơn không trỏ tới địa chỉ trong sổ. Sửa hoặc xóa địa chỉ không đổi đơn đã đặt.
+- Chỉ chủ tài khoản xem và sửa sổ của mình (địa chỉ người khác trả 404). Admin không có route xem sổ; admin chỉ thấy địa chỉ đã chép vào đơn.
+- Checkout điền sẵn địa chỉ mặc định, cho chọn địa chỉ khác trong sổ hoặc nhập địa chỉ mới và tùy chọn lưu lại. Lưu vào sổ thất bại không chặn việc đặt hàng.
+
+#### Hệ quả
+
+- Khi danh mục thay đổi (sáp nhập, đổi tên), chạy lại script. Địa chỉ trong sổ có mã không còn trong danh mục được trả với `current: false`; web yêu cầu sửa trước khi dùng. Đơn đã đặt không bị ảnh hưởng vì đã chép địa chỉ chữ.
+- Danh mục nguồn ghi 9 đơn vị là "thành phố trung ương", trong đó có Quảng Ninh, Bắc Ninh và Đồng Nai; nhóm cần đối chiếu với Nghị quyết của Quốc hội trước khi dùng thông tin này. Web và đơn chỉ dùng tên, không dùng loại.
+- Phí ship vẫn là một mức cố định; mã tỉnh trên đơn cho phép tính phí theo vùng về sau.
+- Chưa có: kiểm tra số nhà/tên đường có thật, bản đồ, địa chỉ quốc tế.
+- Tài liệu: `docs/contracts/HTTP-API.md` (mục 2, 3, 5, 5D), `docs/contracts/openapi.yaml`. Test: `tests/test_identity_addresses.py`, `tests/order/test_schemas.py`, web `tests/addresses.test.ts`, `tests/browser/address-book.spec.ts`.

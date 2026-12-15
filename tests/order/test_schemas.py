@@ -13,7 +13,7 @@ from commerce_order.api.schemas import (
     Quote,
     QuoteInput,
     Reason,
-    Recipient,
+    RecipientInput,
 )
 from commerce_order.domain.enums import PaymentMethod
 from commerce_order.domain.money import PG_BIGINT_MAX
@@ -101,14 +101,34 @@ def test_shipping_money_is_a_bounded_ascii_string(create_payload, amount):
 
 
 def test_recipient_and_reason_trim_before_length_checks(create_payload):
-    recipient = Recipient.model_validate(
-        {"name": "  A  ", "phone": " +84900000001 ", "address": "  12 đường giả lập  "}
+    recipient = RecipientInput.model_validate(
+        {
+            "name": "  A  ",
+            "phone": " +84900000001 ",
+            "provinceCode": "79",
+            "wardCode": "26743",
+            "streetAddress": "  12 đường giả lập  ",
+        }
     )
-    assert recipient.name == "A" and recipient.address == "12 đường giả lập"
+    assert recipient.name == "A" and recipient.street_address == "12 đường giả lập"
+    assert recipient.full_address() == "12 đường giả lập, Phường Bến Thành, Thành phố Hồ Chí Minh"
     assert Reason.model_validate({"reason": "  Khách yêu cầu hủy  "}).reason == "Khách yêu cầu hủy"
-    for key, value in (("name", "   "), ("address", "  ngắn  "), ("phone", "123")):
+    for key, value in (
+        ("name", "   "),
+        ("streetAddress", "  a  "),
+        ("phone", "123"),
+        ("provinceCode", "01"),  # 26743 is a ward of Ho Chi Minh City, not Hanoi
+        ("wardCode", "99999"),
+        ("wardCode", 26743),
+    ):
         with pytest.raises(ValidationError):
-            Recipient.model_validate({**create_payload["recipient"], key: value})
+            RecipientInput.model_validate({**create_payload["recipient"], key: value})
+    for missing in ("provinceCode", "wardCode", "streetAddress"):
+        body = {k: v for k, v in create_payload["recipient"].items() if k != missing}
+        with pytest.raises(ValidationError):
+            RecipientInput.model_validate(body)
+    with pytest.raises(ValidationError):  # the old free-text address alone is not enough
+        RecipientInput.model_validate({"name": "A", "phone": "0900000001", "address": "x" * 20})
     for reason in ("   ", "x" * 1001):
         with pytest.raises(ValidationError):
             Reason.model_validate({"reason": reason})
@@ -197,7 +217,13 @@ def test_public_order_view_contains_no_internal_workflow_data(create_payload, qu
         paymentId=None,
         paymentStatus=None,
         paymentMethod="COD",
-        recipient=create_payload["recipient"],
+        recipient={
+            "name": create_payload["recipient"]["name"],
+            "phone": create_payload["recipient"]["phone"],
+            "address": "Số 12, Phường Bến Thành, Thành phố Hồ Chí Minh",
+            "provinceCode": "79",
+            "wardCode": "26743",
+        },
         note=None,
         createdAt=quote_payload["quotedAt"],
         workflow={"phase": "CHECKOUT", "state": "WAITING", "requiresAttention": False},

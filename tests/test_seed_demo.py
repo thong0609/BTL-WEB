@@ -11,8 +11,9 @@ import httpx
 import pytest
 
 from commerce_catalog.schemas import CategoryInput, ProductInput
+from commerce_identity.addresses import AddressInput
 from commerce_inventory.schemas import StockAdjustment
-from commerce_order.api.schemas import CouponInput
+from commerce_order.api.schemas import CouponInput, RecipientInput
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 seed = importlib.import_module("seed_demo")
@@ -30,6 +31,7 @@ class FakeShop:
         self.stock: dict[str, dict[str, Any]] = {}
         self.writes: list[str] = []
         self.coupons: list[dict[str, Any]] = []
+        self.addresses: dict[str, list[dict[str, Any]]] = {}
         self.order_status = "PROCESSING"
 
     def page(self, request: httpx.Request, items: list[dict[str, Any]]) -> httpx.Response:
@@ -94,6 +96,13 @@ class FakeShop:
             item["onHandQuantity"] += body["delta"]
             item["version"] += 1
             return httpx.Response(200, json=item)
+        if path == "/api/v1/users/me/addresses":
+            book = self.addresses.setdefault(request.headers["authorization"], [])
+            if method == "GET":
+                return httpx.Response(200, json={"items": book, "limit": 10})
+            AddressInput.model_validate(body)
+            book.append(body)
+            return httpx.Response(201, json=body)
         if path == "/api/v1/admin/coupons":
             if method == "GET":
                 return httpx.Response(200, json={"items": self.coupons})
@@ -157,6 +166,8 @@ def test_seed_data_passes_the_services_own_validation():
             assert by_sku[sku].status == "ACTIVE"
             wanted[sku] = wanted.get(sku, 0) + quantity
     assert all(by_sku[sku].stock >= n for sku, n in wanted.items())
+    for customer in seed.CUSTOMERS:  # every demo address is a ward of its province
+        RecipientInput.model_validate(customer.recipient())
     for coupon in seed.COUPONS:
         assert CouponInput.model_validate(coupon).code == coupon["code"]
     for product in seed.PRODUCTS:  # every product has its picture, small enough to upload
@@ -181,7 +192,9 @@ def test_apply_twice_creates_everything_once_and_never_restocks(tmp_path):
         "stock items": len(stocked),
         "coupons": len(seed.COUPONS),
         "customers": len(seed.CUSTOMERS),
+        "addresses": len(seed.CUSTOMERS),
     }
+    assert all(len(book) == 1 for book in shop.addresses.values())
     assert [c["code"] for c in shop.coupons] == ["CHAOBAN", "GIAM50K"]
     quantities = {p["productId"]: p["onHandQuantity"] for p in shop.stock.values()}
     saved = json.loads(accounts.read_text(encoding="utf-8"))

@@ -9,6 +9,7 @@ popup result page as HTML. Nothing is stored here, and identity headers sent by 
 
 import json
 from typing import Final
+from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Request
@@ -81,7 +82,7 @@ async def _forward(
     if cookie := _identity_cookies(request):
         headers.append(("Cookie", cookie))
     content: bytes | None = None
-    if request.method == "POST":
+    if request.method in {"POST", "PATCH"}:
         body = await request.body()
         if body:
             content_type = request.headers.get("content-type", "").split(";", 1)[0].strip()
@@ -191,6 +192,26 @@ async def me(request: Request) -> Response:
 @router.get("/users/me/identities")
 async def identities(request: Request) -> Response:
     return await _forward(request, "/api/v1/users/me/identities")
+
+
+@router.get("/users/me/addresses")
+async def my_addresses(request: Request) -> Response:
+    return await _forward(request, "/api/v1/users/me/addresses")
+
+
+@router.post("/users/me/addresses")
+async def add_my_address(request: Request) -> Response:
+    return await _forward(request, "/api/v1/users/me/addresses")
+
+
+@router.patch("/users/me/addresses/{address_id}")
+async def update_my_address(address_id: UUID, request: Request) -> Response:
+    return await _forward(request, f"/api/v1/users/me/addresses/{address_id}")
+
+
+@router.delete("/users/me/addresses/{address_id}")
+async def delete_my_address(address_id: UUID, request: Request) -> Response:
+    return await _forward(request, f"/api/v1/users/me/addresses/{address_id}")
 
 
 @router.get("/auth/google/start")
