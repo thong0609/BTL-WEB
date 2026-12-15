@@ -42,6 +42,8 @@ Quote không giữ giá hoặc tồn. `POST /orders` gửi snapshot giá khách 
 
 `locale` (`vi` hoặc `en`, không bắt buộc, mặc định `vi`) là ngôn ngữ của email thông báo đơn; web gửi ngôn ngữ trang đang hiển thị. Order lưu ở `orders.customer_locale` và đưa vào event `OrderStatusChanged`. Khi tính hash idempotency, `locale: "vi"` được coi như không gửi, nên key lưu trước khi có field này vẫn replay đúng.
 
+Mã giảm giá (DEC-22): quote nhận thêm `couponCode` (không bắt buộc). Order bỏ khoảng trắng hai đầu và đổi sang chữ hoa, nên ` sale10 ` là `SALE10`. Mã hợp lệ có 3–32 ký tự A–Z, 0–9, `-`, `_`; sai dạng trả 400 `VALIDATION_ERROR`. Quote luôn có `discountAmount` (chuỗi tiền, `"0"` khi không có mã) và `couponCode` (null khi không có). `totalAmount = subtotalAmount − discountAmount + shippingFeeAmount`: mã chỉ trừ vào tiền hàng, không trừ phí giao và không bao giờ lớn hơn tiền hàng. Giảm theo % làm tròn xuống đồng, có thể giới hạn bởi `maxDiscountAmount`. Tạo đơn gửi lại `couponCode` và `expectedDiscountAmount` (mức giảm khách đã thấy, mặc định `"0"`, khác 0 thì phải có mã). Order khóa dòng mã trong transaction tạo đơn rồi kiểm tra lại. Mức giảm khác thì trả `PRICE_CHANGED` kèm quote mới; mã không còn dùng được thì trả một trong các mã `COUPON_*` ở mục 5. Hai field này được bỏ khỏi hash idempotency khi không có mã, nên key cũ vẫn replay đúng. Đơn lưu `coupon_id`, `coupon_code` và `discount_amount`. Chi tiết đơn có `discountAmount` và `couponCode`. Event `OrderStatusChanged` và số tiền gửi Payment vẫn dùng `totalAmount`, tức là số tiền sau giảm.
+
 Không có customerId, status, amount phải thu hoặc simulationScenario do khách tự chỉ định. Lấy customerId từ phiên. Order kiểm tra giá/phiên bản trước tạo; PRICE_CHANGED trả quote mới để khách xác nhận với key mới. Khi chấp nhận trả 202 `{orderId, orderNumber, status:"PROCESSING"}`. Thiếu tồn được biết sau đó qua workflow và GET chi tiết, không phải 202 bảo đảm mua thành công.
 
 Validation thất bại trước khi tiếp nhận chưa giữ key. Đã tạo order thì replay cùng key trả phản hồi tiếp nhận cũ, GET chi tiết trả trạng thái hiện tại. Key cũ khác payload trả 409. Cùng actor nhưng hai key khác được coi hai yêu cầu mua khác, UI phải tránh tự sinh lại khi timeout.
@@ -85,6 +87,9 @@ Caller Catalog đang theo [OpenAPI internal dự thảo](catalog-internal.openap
 | GET | `/admin/orders/summary` | Order ADMIN | Số đơn theo trạng thái và số đơn cần xử lý, cho trang tổng quan |
 | POST | `/admin/orders/{id}/confirm`, `/cancel`, `/dispatch`, `/complete` | Order ADMIN | Đồng bộ 200 hoặc tiếp nhận 202 tùy thao tác |
 | POST | `/admin/orders/{id}/exceptions` | Order ADMIN | Note và cờ cần xử lý |
+| GET | `/admin/coupons` | Order ADMIN | Tối đa 500 mã mới nhất, kèm `usedCount` |
+| POST | `/admin/coupons` | Order ADMIN | 201 mã mới; 409 `CONFLICT` nếu mã đã có |
+| PATCH | `/admin/coupons/{id}` | Order ADMIN | Sửa hoặc tắt mã, cần `expectedVersion`; không đổi được mã và kiểu giảm |
 | GET | `/admin/overview` | Gateway ADMIN | Tổng hợp đếm đơn và sắp hết hàng, có generatedAt |
 | GET/PUT | `/admin/demo/payment-scenario` | Payment ADMIN, chỉ môi trường demo | Cấu hình kịch bản mới, không sửa kết quả cũ |
 
@@ -105,6 +110,18 @@ Upload đề xuất JPEG/PNG/WebP tối đa 5 MiB/file, tối đa 5 ảnh/sản 
 Triển khai Step 12–13 đã có các POST hủy/customer và confirm/cancel/dispatch/complete/exceptions của admin, cùng routing Gateway. Key/payload được replay trước kiểm tra lại trạng thái; khác payload trả 409. Hủy đơn đã CANCELLED bằng key mới trả 202 với trạng thái hiện có, không phát thêm lệnh. Confirm/exceptions trả 200; cancel/dispatch/complete giữ 202, kể cả complete mô phỏng hoàn thành ngay.
 
 Mọi action lưu input đã validate ở cột audit riêng, không đưa vào response. Ngoại lệ giao hàng không đổi status và không tạo history chuyển trạng thái giả; reason/actor/time vẫn được lưu. Guard trạng thái, khóa và outbox đều nằm trong transaction; lỗi trước commit chưa chiếm key.
+
+Mã giảm giá có đúng một trong hai: `percentOff` (1–100) hoặc `amountOff`. Các trường khác:
+
+- `maxDiscountAmount`: mức giảm tối đa, chỉ dùng cho mã giảm theo %.
+- `minSubtotalAmount`: tiền hàng tối thiểu, mặc định 0.
+- `startsAt`: thời điểm bắt đầu, mặc định là lúc tạo.
+- `endsAt`: thời điểm hết hạn; null là không hết hạn.
+- `usageLimit`: tổng lượt dùng; null là không giới hạn.
+- `perCustomerLimit`: số lượt mỗi khách, mặc định 1; null là không giới hạn.
+- `isActive`: mã có đang bật hay không.
+
+Một lượt dùng là một đơn có mã đó và chưa CANCELLED hoặc REJECTED, nên đơn bị hủy hoặc bị từ chối trả lại lượt mà không cần bước nào thêm. `usedCount` đếm theo cách này. Thời gian so bằng đồng hồ của database. PATCH chỉ đổi các field được gửi. Gửi null cho `description`, `maxDiscountAmount`, `endsAt`, `usageLimit` hoặc `perCustomerLimit` nghĩa là bỏ giá trị đó. Sai `expectedVersion` trả 409 `CONFLICT`. Gateway chuyển tiếp ba route này giống các route Order khác, có thêm body của PATCH và mã 201.
 
 ## 4. View chi tiết đơn
 
@@ -129,6 +146,11 @@ Xác thực của Order: mỗi request có Bearer được Order kiểm bằng I
 | RATE_LIMITED | 429 của `/auth/login`, `/auth/register`, `/auth/password/forgot`, `/auth/google/link/begin` | Message chung `Too many requests`; chờ `details.retryAfterSeconds` giây rồi thử lại; xem mục 5B |
 | NOT_FOUND | 404 | Không lộ tài nguyên người khác |
 | PRICE_CHANGED | 409 trước tạo đơn | Xem quote mới, xác nhận lại |
+| COUPON_INVALID | 409 của quote/tạo đơn | Mã không có, đã tắt hoặc chưa tới ngày bắt đầu (cùng một mã lỗi để không lộ mã sắp chạy) |
+| COUPON_EXPIRED | 409 của quote/tạo đơn | Mã đã hết hạn |
+| COUPON_MIN_SUBTOTAL | 409 của quote/tạo đơn | Tiền hàng chưa đạt mức tối thiểu; `details.minSubtotalAmount` là mức đó |
+| COUPON_USED_UP | 409 của quote/tạo đơn | Mã hết tổng lượt dùng |
+| COUPON_LIMIT_REACHED | 409 của quote/tạo đơn | Khách đã dùng hết số lượt của mình |
 | IDEMPOTENCY_CONFLICT | 409 | Không dùng key cũ cho payload mới |
 | ORDER_STATE_CONFLICT | 409 | Tải trạng thái mới |
 | STOCK_VERSION_CONFLICT | 409 | Tải tồn rồi xác nhận điều chỉnh lại |

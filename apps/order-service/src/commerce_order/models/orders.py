@@ -38,7 +38,18 @@ class OrderRecord(UUIDPrimaryKey, Timestamps, Base):
         CheckConstraint("subtotal_amount >= 0", name="subtotal_nonnegative"),
         CheckConstraint("shipping_fee_amount >= 0", name="shipping_fee_nonnegative"),
         CheckConstraint("total_amount >= 0", name="total_nonnegative"),
-        CheckConstraint("total_amount = subtotal_amount + shipping_fee_amount", name="total_sum"),
+        CheckConstraint(
+            "total_amount = subtotal_amount - discount_amount + shipping_fee_amount",
+            name="total_sum",
+        ),
+        CheckConstraint(
+            "discount_amount BETWEEN 0 AND subtotal_amount", name="discount_within_subtotal"
+        ),
+        CheckConstraint(
+            "(coupon_id IS NULL) = (coupon_code IS NULL)"
+            " AND (coupon_id IS NOT NULL OR discount_amount = 0)",
+            name="coupon_snapshot",
+        ),
         CheckConstraint("currency = 'VND'", name="currency_vnd"),
         CheckConstraint("customer_locale IN ('vi', 'en')", name="customer_locale_valid"),
         CheckConstraint("version >= 0", name="version_nonnegative"),
@@ -46,6 +57,12 @@ class OrderRecord(UUIDPrimaryKey, Timestamps, Base):
         Index("ix_orders_customer_created_id", "customer_id", "created_at", "id"),
         Index("ix_orders_status_created_id", "status", "created_at", "id"),
         Index("ix_orders_created_id", "created_at", "id"),
+        Index(
+            "ix_orders_coupon_id_customer_id",
+            "coupon_id",
+            "customer_id",
+            postgresql_where=text("coupon_id IS NOT NULL"),
+        ),
     )
 
     order_number: Mapped[str] = mapped_column(String(32))
@@ -71,6 +88,10 @@ class OrderRecord(UUIDPrimaryKey, Timestamps, Base):
     customer_note: Mapped[str | None] = mapped_column(Text)
     subtotal_amount: Mapped[int] = mapped_column(BigInteger)
     shipping_fee_amount: Mapped[int] = mapped_column(BigInteger)
+    # The coupon used, and the code as typed then: the coupon may be edited later.
+    coupon_id: Mapped[UUID | None] = mapped_column(ForeignKey(f"{SPEC.schema}.coupons.id"))
+    coupon_code: Mapped[str | None] = mapped_column(String(32))
+    discount_amount: Mapped[int] = mapped_column(BigInteger, default=0, server_default=text("0"))
     total_amount: Mapped[int] = mapped_column(BigInteger)
     currency: Mapped[str] = mapped_column(String(3), server_default=text("'VND'"))
     cancel_reason: Mapped[str | None] = mapped_column(Text)

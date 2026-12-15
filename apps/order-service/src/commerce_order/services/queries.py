@@ -129,6 +129,8 @@ class OrderQueries:
                 note=row.customer_note,
                 subtotal_amount=row.subtotal_amount,
                 shipping_fee_amount=row.shipping_fee_amount,
+                discount_amount=row.discount_amount,
+                coupon_code=row.coupon_code,
                 total_amount=row.total_amount,
                 currency="VND",
                 created_at=row.created_at,

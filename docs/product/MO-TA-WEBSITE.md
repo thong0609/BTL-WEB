@@ -64,6 +64,7 @@ Khách chỉ được xem và thao tác với đơn hàng của chính mình. Kh
 - Khu quản trị riêng có sidebar, trang tổng quan và số việc chờ cạnh từng mục.
 - Quên mật khẩu: link đặt lại qua email, dùng một lần.
 - Giá gạch ngang và phần trăm giảm khi hạ giá. Hệ thống tự lấy từ lịch sử giá (giá thấp nhất 30 ngày trước khi hạ), admin không nhập tay được, nên không thể làm "giảm giá ảo".
+- Mã giảm giá (mục 6.5 và 7.6): admin tạo mã, khách nhập ở trang đặt hàng. Mã giảm theo % hoặc theo số tiền, có hạn dùng, đơn tối thiểu và giới hạn lượt dùng.
 
 ### 4.2. Giới hạn để phù hợp 8 tuần
 
@@ -79,7 +80,7 @@ Khách chỉ được xem và thao tác với đơn hàng của chính mình. Kh
 
 - Nhiều người bán, đăng ký gian hàng, hoa hồng và đối soát cho nhà bán hàng.
 - Thanh toán thẻ, ví điện tử; hoàn tiền tự động cho đơn chuyển khoản payOS (payOS không có API hoàn tiền). Kết nối vận chuyển thật và theo dõi vị trí giao hàng.
-- Voucher, tích điểm, flash sale, livestream, chat và gợi ý sản phẩm bằng AI.
+- Tích điểm, flash sale, livestream, chat và gợi ý sản phẩm bằng AI. Mã giảm giá chỉ áp dụng cho cả đơn; chưa có mã theo danh mục hoặc sản phẩm, mã miễn phí ship, hay nhiều mã trong một đơn.
 - Đánh giá sản phẩm, yêu thích và so sánh sản phẩm.
 - Đổi trả sau khi nhận, bảo hành và hoàn tiền thật. Hoàn tiền mô phỏng khi hủy trước giao nằm trong MVP.
 - Nhiều kho, nhiều tiền tệ, ứng dụng di động riêng.
@@ -161,9 +162,11 @@ Thông tin bắt buộc:
 - Địa chỉ đủ để giao hàng.
 - Phương thức thanh toán: COD hoặc thanh toán mô phỏng.
 
-Thông tin tùy chọn: ghi chú của khách.
+Thông tin tùy chọn: ghi chú của khách, mã giảm giá.
 
-Phần tổng kết hiển thị từng sản phẩm, số lượng, đơn giá, thành tiền, tổng tiền hàng, phí giao hàng và tổng thanh toán. Chỉ cho xác nhận khi thông tin hợp lệ và giỏ có hàng.
+Mã giảm giá nhập ở khung giỏ hàng, không phân biệt chữ hoa và thường. Mã đúng thì hiện "Mã X: giảm Y", bảng giá thêm dòng "Giảm giá (X)" và tổng tiền đã trừ phần giảm. Khách có thể bỏ mã. Mã chỉ trừ vào tiền hàng, không trừ phí giao. Mã không dùng được thì báo lý do ngay dưới ô nhập và giữ nguyên bảng giá: mã không có hoặc đã tắt, hết hạn, chưa đủ tiền hàng tối thiểu (kèm số tiền), hết lượt, khách đã dùng. Nếu mã hết lượt trong lúc khách đang điền thông tin thì đơn không được tạo. Web bỏ mã và yêu cầu xem lại giá trước khi đặt.
+
+Phần tổng kết hiển thị từng sản phẩm, số lượng, đơn giá, thành tiền, tổng tiền hàng, giảm giá (nếu có mã), phí giao hàng và tổng thanh toán. Chỉ cho xác nhận khi thông tin hợp lệ và giỏ có hàng.
 
 Khi đang gửi yêu cầu, hiển thị trạng thái Đang xử lý. Việc bấm nhiều lần hoặc thử lại cùng yêu cầu không được sinh thêm đơn ngoài ý muốn. Nếu chưa rõ kết quả, hướng dẫn khách kiểm tra Đơn hàng của tôi thay vì khẳng định đơn đã thất bại.
 
@@ -238,6 +241,13 @@ Ví dụ: có 10 chuột trong kho, 3 chuột đang giữ cho đơn thì chỉ c
 - Ghi lại người thao tác, thời gian và trạng thái trước/sau.
 
 Nhân viên không được tùy ý sửa giá hoặc tổng tiền của đơn đã tiếp nhận.
+
+### 7.6. Mã giảm giá
+
+- Danh sách mã: mã, ưu đãi (ví dụ "Giảm 10%, tối đa 50.000 ₫ · đơn từ 300.000 ₫"), số lượt đã dùng trên tổng lượt, hạn dùng và tình trạng (đang dùng được, chưa bắt đầu, đã tắt, hết hạn, hết lượt).
+- Tạo mã: mã 3–32 ký tự, giảm theo % (1–100, có thể đặt mức giảm tối đa) hoặc theo số tiền, đơn tối thiểu, thời điểm hết hạn, tổng lượt và lượt mỗi khách (mặc định 1). Mã trùng thì báo lỗi.
+- Bật hoặc tắt mã. Không đổi được mức giảm của mã đã tạo. Muốn ưu đãi khác thì tạo mã mới và tắt mã cũ.
+- Lượt dùng chỉ tính đơn chưa bị hủy hoặc từ chối. Đơn hủy thì lượt được trả lại.
 
 ## 8. Quy trình đơn hàng và thanh toán
 

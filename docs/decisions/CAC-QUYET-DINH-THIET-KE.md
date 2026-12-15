@@ -17,6 +17,7 @@ Ngày lập 24/10/2026. Phân biệt **đã xác nhận bởi người dùng** v
 | DEC-11 | Khách chưa hủy khi PENDING; không tự hết hạn giữ | Đề xuất MVP | Cần job cảnh báo/đối chiếu để không mất dấu tiến trình |
 | DEC-12 | Kubernetes/tracing nâng cao sau MVP | Đề xuất | Chỉ đổi nếu môn học bắt buộc, phải điều chỉnh thời gian |
 | DEC-21 | Giá gạch ngang tự tính từ lịch sử giá, không nhập tay | Đề xuất | Chặn "giảm giá ảo"; sản phẩm mới phải đủ 30 ngày lịch sử mới hiện giảm |
+| DEC-22 | Mã giảm giá thuộc Order, lượt dùng đếm từ đơn | Đề xuất | Chỉ trừ tiền hàng; khóa dòng mã khi tạo đơn; đơn hủy trả lại lượt |
 
 ## Các mục cần chốt trong buổi khởi động
 
@@ -427,3 +428,32 @@ Trang bán hàng thường hiện giá cũ gạch ngang và phần trăm giảm.
 - Thời gian sản phẩm ở trạng thái DRAFT vẫn tính vào lịch sử.
 - Chưa có bộ lọc "đang giảm giá".
 - Tài liệu: `docs/contracts/HTTP-API.md` (mục Catalog), `docs/contracts/openapi.yaml`. Test: `tests/test_catalog_pricing.py`, web `tests/pricing.test.ts`, `tests/browser/price.spec.ts`.
+
+### DEC-22 — Mã giảm giá thuộc Order, lượt dùng đếm từ đơn
+
+- **Ngày:** 15/12/2026
+- **Người đề xuất:** Claude theo yêu cầu của thong0609 (kế hoạch nâng cấp, đợt 1)
+- **Người duyệt:** Chưa có
+- **Trạng thái:** PROPOSED
+
+#### Bối cảnh và vấn đề
+
+Các shop thật cho khách nhập mã giảm giá khi đặt hàng. Mã có thể hết hạn, có tổng lượt dùng và số lượt mỗi khách. Tiền khách trả do Order tính và chốt, nên phần mã giảm giá phải nằm ở chỗ tính tiền. Hai khách đặt cùng lúc không được cùng lấy lượt cuối, và đơn bị hủy phải trả lại lượt.
+
+#### Quyết định
+
+- Bảng `coupons` nằm trong schema của Order. Không có service mới; Catalog, Inventory và Payment không đổi.
+- Mỗi mã giảm theo % (làm tròn xuống, có thể giới hạn mức tối đa) hoặc một số tiền cố định. Mã chỉ trừ vào tiền hàng, không trừ phí giao, và không bao giờ lớn hơn tiền hàng. Mỗi đơn dùng tối đa một mã.
+- Quote báo mức giảm; tạo đơn gửi lại mức giảm đã thấy (`expectedDiscountAmount`). Order khóa dòng mã (`SELECT … FOR UPDATE`) trong transaction tạo đơn, kiểm tra lại toàn bộ điều kiện bằng đồng hồ database. Mức giảm đổi thì trả `PRICE_CHANGED`, mã không còn dùng được thì trả `COUPON_*`.
+- Không có bộ đếm lượt dùng. Một lượt là một đơn đã ghi mã và chưa CANCELLED hoặc REJECTED. Đơn hủy hoặc bị từ chối tự trả lại lượt, workflow không cần thêm bước nào.
+- Đơn lưu `coupon_id`, `coupon_code` và `discount_amount`. Database kiểm tra `total = subtotal − discount + phí` và `0 ≤ discount ≤ subtotal`. Payment và email vẫn dùng `total_amount`.
+- Admin tạo, xem và tắt hoặc sửa mã. Không sửa được mã và kiểu giảm; muốn ưu đãi khác thì tạo mã mới.
+
+#### Hệ quả
+
+- Đếm lượt bằng `count(*)` trên `orders` (có index `coupon_id, customer_id`). Với số đơn của đồ án thì đủ nhanh; nếu một mã có rất nhiều đơn thì cần bộ đếm riêng.
+- Khóa dòng mã làm các đơn dùng cùng một mã tạo tuần tự. Đơn không dùng mã không bị ảnh hưởng.
+- Đơn đang CANCELLING vẫn giữ lượt cho tới khi hủy xong.
+- Chưa có: mã chỉ áp dụng cho danh mục hoặc sản phẩm, mã miễn phí ship, mã riêng cho từng khách, nhiều mã trong một đơn.
+- Downgrade migration `0007_coupons` thất bại khi đã có đơn được giảm giá.
+- Tài liệu: `docs/contracts/HTTP-API.md` (mục 2, 3, 5), `docs/contracts/openapi.yaml`, `docs/order/fixtures/http.json`. Test: `tests/order/test_coupons.py`, web `tests/coupons.test.ts`, `tests/browser/coupons.spec.ts`.

@@ -1433,6 +1433,112 @@
           "$ref": "#/components/responses/Conflict"
         "503":
           "$ref": "#/components/responses/Unavailable"
+  "/admin/coupons":
+    "get":
+      "operationId": "get_admin_coupons"
+      "tags":
+        - "Admin"
+      "summary": "Discount codes, newest first (at most 500), with how many live orders use each"
+      "security":
+        -
+          "bearerAuth": []
+      "x-required-role": "ADMIN"
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/CouponList"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "404":
+          "$ref": "#/components/responses/NotFound"
+        "409":
+          "$ref": "#/components/responses/Conflict"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
+    "post":
+      "operationId": "post_admin_coupons"
+      "tags":
+        - "Admin"
+      "summary": "Create a discount code; 409 CONFLICT when the code exists"
+      "security":
+        -
+          "bearerAuth": []
+      "x-required-role": "ADMIN"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/CouponInput"
+      "responses":
+        "201":
+          "description": "Created"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Coupon"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "404":
+          "$ref": "#/components/responses/NotFound"
+        "409":
+          "$ref": "#/components/responses/Conflict"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
+  "/admin/coupons/{id}":
+    "patch":
+      "operationId": "patch_admin_coupons_id"
+      "tags":
+        - "Admin"
+      "summary": "Edit or switch off a code; the code and kind of discount cannot change"
+      "security":
+        -
+          "bearerAuth": []
+      "x-required-role": "ADMIN"
+      "parameters":
+        -
+          "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+            "format": "uuid"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/CouponPatch"
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/Coupon"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "404":
+          "$ref": "#/components/responses/NotFound"
+        "409":
+          "$ref": "#/components/responses/Conflict"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
   "/admin/orders":
     "get":
       "operationId": "get_admin_orders"
@@ -2430,6 +2536,11 @@
             "$ref": "#/components/schemas/CartItem"
           "minItems": 1
           "maxItems": 50
+        "couponCode":
+          "type": "string"
+          "description": "Discount code as typed; spaces around it and letter case do not matter. Sent upper case: 3-32 of A-Z, 0-9, '-' and '_'."
+          "minLength": 3
+          "maxLength": 64
       "required":
         - "items"
       "additionalProperties": false
@@ -2482,6 +2593,17 @@
           "type": "string"
           "pattern": "^[0-9]+$"
           "example": "430000"
+        "discountAmount":
+          "type": "string"
+          "pattern": "^[0-9]+$"
+          "description": "Taken off subtotalAmount by the coupon; shippingFeeAmount is never discounted. totalAmount = subtotalAmount - discountAmount + shippingFeeAmount."
+          "default": "0"
+          "example": "40000"
+        "couponCode":
+          "type":
+            - "string"
+            - "null"
+          "description": "The coupon applied, upper case; null when none."
         "totalAmount":
           "type": "string"
           "pattern": "^[0-9]+$"
@@ -2574,11 +2696,255 @@
             - "vi"
             - "en"
           "default": "vi"
+        "couponCode":
+          "type": "string"
+          "description": "Discount code as typed; spaces around it and letter case do not matter. Sent upper case: 3-32 of A-Z, 0-9, '-' and '_'."
+          "minLength": 3
+          "maxLength": 64
+        "expectedDiscountAmount":
+          "type": "string"
+          "pattern": "^[0-9]+$"
+          "description": "The discountAmount of the quote the customer confirmed. Needs couponCode when not 0; a different discount now returns 409 PRICE_CHANGED."
+          "default": "0"
       "required":
         - "items"
         - "expectedShippingFeeAmount"
         - "recipient"
         - "paymentMethod"
+      "additionalProperties": false
+    "Coupon":
+      "type": "object"
+      "properties":
+        "id":
+          "type": "string"
+          "format": "uuid"
+        "code":
+          "type": "string"
+        "description":
+          "type":
+            - "string"
+            - "null"
+          "maxLength": 500
+        "percentOff":
+          "type":
+            - "integer"
+            - "null"
+          "minimum": 1
+          "maximum": 100
+          "description": "Percentage off the subtotal, rounded down to whole VND. Exactly one of percentOff and amountOff is set."
+        "amountOff":
+          "type":
+            - "string"
+            - "null"
+          "pattern": "^[0-9]+$"
+          "description": "Fixed amount off the subtotal, never more than the subtotal."
+        "maxDiscountAmount":
+          "type":
+            - "string"
+            - "null"
+          "pattern": "^[0-9]+$"
+          "description": "Cap for a percentage coupon; null means no cap."
+        "minSubtotalAmount":
+          "type": "string"
+          "pattern": "^[0-9]+$"
+          "description": "Smallest subtotal the code works for; 0 means any."
+        "startsAt":
+          "type":
+            - "string"
+            - "null"
+          "format": "date-time"
+        "endsAt":
+          "type":
+            - "string"
+            - "null"
+          "format": "date-time"
+          "description": "The code stops working at this time; null means no end."
+        "usageLimit":
+          "type":
+            - "integer"
+            - "null"
+          "minimum": 1
+          "maximum": 1000000
+          "description": "Most orders that may use the code; cancelled and rejected orders do not count. null means no limit."
+        "perCustomerLimit":
+          "type":
+            - "integer"
+            - "null"
+          "minimum": 1
+          "maximum": 1000000
+          "description": "Most orders one customer may use it on; null means no limit."
+        "isActive":
+          "type": "boolean"
+        "usedCount":
+          "type": "integer"
+          "minimum": 0
+          "description": "Orders using the code that are not cancelled or rejected."
+        "version":
+          "type": "integer"
+          "minimum": 0
+        "createdAt":
+          "type": "string"
+          "format": "date-time"
+      "required":
+        - "id"
+        - "code"
+        - "description"
+        - "percentOff"
+        - "amountOff"
+        - "maxDiscountAmount"
+        - "minSubtotalAmount"
+        - "startsAt"
+        - "endsAt"
+        - "usageLimit"
+        - "perCustomerLimit"
+        - "isActive"
+        - "usedCount"
+        - "version"
+        - "createdAt"
+      "additionalProperties": false
+    "CouponList":
+      "type": "object"
+      "properties":
+        "items":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/Coupon"
+      "required":
+        - "items"
+      "additionalProperties": false
+    "CouponInput":
+      "type": "object"
+      "properties":
+        "code":
+          "type": "string"
+          "description": "3-32 of A-Z, 0-9, '-' and '_'; stored upper case."
+          "minLength": 3
+          "maxLength": 64
+        "description":
+          "type":
+            - "string"
+            - "null"
+          "maxLength": 500
+        "percentOff":
+          "type":
+            - "integer"
+            - "null"
+          "minimum": 1
+          "maximum": 100
+          "description": "Percentage off the subtotal, rounded down to whole VND. Exactly one of percentOff and amountOff is set."
+        "amountOff":
+          "type":
+            - "string"
+            - "null"
+          "pattern": "^[0-9]+$"
+          "description": "Fixed amount off the subtotal, never more than the subtotal."
+        "maxDiscountAmount":
+          "type":
+            - "string"
+            - "null"
+          "pattern": "^[0-9]+$"
+          "description": "Cap for a percentage coupon; null means no cap."
+        "minSubtotalAmount":
+          "type": "string"
+          "pattern": "^[0-9]+$"
+          "description": "Smallest subtotal the code works for; 0 means any."
+        "startsAt":
+          "type":
+            - "string"
+            - "null"
+          "format": "date-time"
+        "endsAt":
+          "type":
+            - "string"
+            - "null"
+          "format": "date-time"
+          "description": "The code stops working at this time; null means no end."
+        "usageLimit":
+          "type":
+            - "integer"
+            - "null"
+          "minimum": 1
+          "maximum": 1000000
+          "description": "Most orders that may use the code; cancelled and rejected orders do not count. null means no limit."
+        "perCustomerLimit":
+          "type":
+            - "integer"
+            - "null"
+          "minimum": 1
+          "maximum": 1000000
+          "description": "Most orders one customer may use it on; null means no limit."
+        "isActive":
+          "type": "boolean"
+          "default": true
+      "required":
+        - "code"
+      "additionalProperties": false
+    "CouponPatch":
+      "type": "object"
+      "description": "Only the fields sent change. percentOff only for a percentage coupon, amountOff only for an amount coupon."
+      "properties":
+        "description":
+          "type":
+            - "string"
+            - "null"
+          "maxLength": 500
+        "percentOff":
+          "type":
+            - "integer"
+            - "null"
+          "minimum": 1
+          "maximum": 100
+          "description": "Percentage off the subtotal, rounded down to whole VND. Exactly one of percentOff and amountOff is set."
+        "amountOff":
+          "type":
+            - "string"
+            - "null"
+          "pattern": "^[0-9]+$"
+          "description": "Fixed amount off the subtotal, never more than the subtotal."
+        "maxDiscountAmount":
+          "type":
+            - "string"
+            - "null"
+          "pattern": "^[0-9]+$"
+          "description": "Cap for a percentage coupon; null means no cap."
+        "minSubtotalAmount":
+          "type": "string"
+          "pattern": "^[0-9]+$"
+          "description": "Smallest subtotal the code works for; 0 means any."
+        "startsAt":
+          "type":
+            - "string"
+            - "null"
+          "format": "date-time"
+        "endsAt":
+          "type":
+            - "string"
+            - "null"
+          "format": "date-time"
+          "description": "The code stops working at this time; null means no end."
+        "usageLimit":
+          "type":
+            - "integer"
+            - "null"
+          "minimum": 1
+          "maximum": 1000000
+          "description": "Most orders that may use the code; cancelled and rejected orders do not count. null means no limit."
+        "perCustomerLimit":
+          "type":
+            - "integer"
+            - "null"
+          "minimum": 1
+          "maximum": 1000000
+          "description": "Most orders one customer may use it on; null means no limit."
+        "isActive":
+          "type":
+            - "boolean"
+            - "null"
+        "expectedVersion":
+          "type": "integer"
+          "minimum": 0
+      "required":
+        - "expectedVersion"
       "additionalProperties": false
     "OrderStatus":
       "type": "string"
@@ -2701,6 +3067,17 @@
           "type": "string"
           "pattern": "^[0-9]+$"
           "example": "430000"
+        "discountAmount":
+          "type": "string"
+          "pattern": "^[0-9]+$"
+          "description": "Taken off subtotalAmount by the coupon; shippingFeeAmount is never discounted. totalAmount = subtotalAmount - discountAmount + shippingFeeAmount."
+          "default": "0"
+          "example": "40000"
+        "couponCode":
+          "type":
+            - "string"
+            - "null"
+          "description": "The coupon applied, upper case; null when none."
         "totalAmount":
           "type": "string"
           "pattern": "^[0-9]+$"

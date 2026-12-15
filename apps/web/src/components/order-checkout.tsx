@@ -7,7 +7,7 @@ import { fetchProductDetail, formatVND, type Product } from "@/lib/catalog";
 import { ProductVisual } from "./shop/product-visual";
 import { ApiError } from "@/lib/api-client";
 import { cartKey, mutate, readPending, saveCart, type PendingRequest } from "@/lib/order-intent";
-import { createPayload, formatMoney, paymentMethodOf, normalizeRecipient, object, orderPost, parseAccepted, parseCart, parseQuote, recipientErrors, serverRecipientErrors, userError, type CartItem, type CreateOrder, type Quote, type RecipientErrors, type RecipientField } from "@/lib/orders";
+import { couponError, createPayload, formatMoney, normalizeCouponCode, paymentMethodOf, normalizeRecipient, object, orderPost, parseAccepted, parseCart, parseQuote, recipientErrors, serverRecipientErrors, userError, type CartItem, type CreateOrder, type Quote, type RecipientErrors, type RecipientField } from "@/lib/orders";
 import { SessionGate, type Session } from "./order-session";
 import { useLocale, useMessages } from "@/i18n/client";
 import type { Messages } from "@/i18n/messages";
@@ -48,6 +48,10 @@ function Checkout({ session }: { session: Session }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState<Say | null>(null), [notice, setNotice] = useState<Say | null>(null);
   const [pending, setPending] = useState<PendingRequest | null>(null);
   const [fieldErrors, setFieldErrors] = useState<RecipientErrors>({});
+  // The code in the quote, the text in the box, and why Order refused a code.
+  const [coupon, setCoupon] = useState<string | null>(null);
+  const [couponText, setCouponText] = useState("");
+  const [couponProblem, setCouponProblem] = useState<Say | null>(null);
   const active = useRef(false);
   const form = useRef<HTMLFormElement>(null);
   function showFieldErrors(errors: RecipientErrors) {
@@ -62,12 +66,37 @@ function Checkout({ session }: { session: Session }) {
       catch { setError(say((t) => t.checkout.pendingUnreadable)); }
     });
   }, [session.user.id]);
-  async function getQuote() {
+  const quoteFor = (code: string | null) => orderPost("/orders/quote", session.request, code ? { items: cart, couponCode: code } : { items: cart }, parseQuote);
+  /** A new quote with the applied code; a code that stopped working is dropped, and said so. */
+  async function getQuote(code: string | null = coupon) {
     if (active.current || !cart.length) return;
     active.current = true; setBusy(true); setError(null); setNotice(null);
-    try { setQuote(await orderPost("/orders/quote", session.request, { items: cart }, parseQuote)); }
+    try {
+      try { setQuote(await quoteFor(code)); }
+      catch (e) {
+        const reason = couponError(e, m, locale);
+        if (!reason) throw e;
+        setCoupon(null); setCouponProblem(say((t) => couponError(e, t, locale) ?? reason));
+        setQuote(await quoteFor(null));
+      }
+    }
     catch (e) { setError(failed(e)); }
     finally { active.current = false; setBusy(false); }
+  }
+  /** Trying a code keeps the current quote and code when Order refuses the new one. */
+  async function applyCoupon(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (active.current || !cart.length) return;
+    const code = normalizeCouponCode(couponText);
+    if (!code) { setCouponProblem(say((t) => t.checkout.coupon.malformed)); return; }
+    active.current = true; setBusy(true); setError(null); setNotice(null); setCouponProblem(null);
+    try { const fresh = await quoteFor(code); setQuote(fresh); setCoupon(fresh.couponCode); setCouponText(""); }
+    catch (e) { setCouponProblem(couponError(e, m, locale) ? say((t) => couponError(e, t, locale) ?? "") : failed(e)); }
+    finally { active.current = false; setBusy(false); }
+  }
+  function removeCoupon() {
+    setCoupon(null); setCouponProblem(null);
+    if (quote) void getQuote(null);
   }
   async function send(body: unknown) {
     if (active.current) return;
@@ -88,6 +117,12 @@ function Checkout({ session }: { session: Session }) {
       }
       const named = serverRecipientErrors(e);
       if (Object.keys(named).length) { showFieldErrors(named); setError(say((t) => t.checkout.recipientInvalid)); }
+      else if (couponError(e, m, locale)) {
+        // The code ran out (or ended) after the quote: the old total no longer holds.
+        setCoupon(null); setQuote(null);
+        setCouponProblem(say((t) => couponError(e, t, locale) ?? ""));
+        setError(say((t) => t.checkout.coupon.requote));
+      }
       else setError(failed(e));
     } finally {
       if (!accepted) { active.current = false; setBusy(false); }
@@ -145,20 +180,40 @@ function Checkout({ session }: { session: Session }) {
           <input aria-label={m.checkout.lineQuantity(index + 1)} type="number" min={1} max={999} className="field mt-0 w-20 tabular-nums" value={item.quantity} disabled={busy || !!pending} onChange={(e) => changeQuantity(item, Number(e.target.value))} />
         </li>;
       })}</ul>}
+      {!!cart.length && <CouponBox applied={coupon} discount={quote?.couponCode ? quote.discountAmount : null} text={couponText} problem={couponProblem?.say(m) ?? null} disabled={busy || !!pending} onText={(value) => { setCouponText(value); setCouponProblem(null); }} onApply={applyCoupon} onRemove={removeCoupon} />}
       {!!cart.length && <button className="btn-secondary mt-5 w-full" disabled={busy || !!pending} onClick={() => void getQuote()}>{quote ? m.checkout.requote : m.checkout.quote}</button>}
       <p className="mt-5 text-sm leading-6 text-muted">{m.checkout.disclaimer}</p>
     </section>
   </div>;
 }
+type CouponBoxProps = { applied: string | null; discount: string | null; text: string; problem: string | null; disabled: boolean; onText: (value: string) => void; onApply: (event: FormEvent<HTMLFormElement>) => void; onRemove: () => void };
+function CouponBox({ applied, discount, text, problem, disabled, onText, onApply, onRemove }: CouponBoxProps) {
+  const m = useMessages();
+  const locale = useLocale();
+  const t = m.checkout.coupon;
+  return <div className="mt-5 border-t border-rule pt-4">
+    {applied ? <div role="status" className="flex items-center justify-between gap-3 rounded-lg border border-ok/40 bg-ok/10 px-3 py-2 text-sm">
+      <span>{t.applied(applied, discount ? formatMoney(discount, locale) : null)}</span>
+      <button type="button" className="text-link shrink-0" disabled={disabled} onClick={onRemove}>{t.remove}</button>
+    </div> : <form onSubmit={onApply} noValidate>
+      <label className="field-label" htmlFor="coupon-code">{t.label}</label>
+      <div className="mt-1 flex gap-2">
+        <input id="coupon-code" name="couponCode" className="field mt-0 flex-1 font-mono uppercase" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={64} placeholder={t.placeholder} value={text} disabled={disabled} aria-invalid={!!problem} aria-describedby={problem ? "coupon-problem" : undefined} onChange={(e) => onText(e.target.value)} />
+        <button className="btn-secondary shrink-0" disabled={disabled || !text.trim()}>{t.apply}</button>
+      </div>
+    </form>}
+    {problem && <p id="coupon-problem" role="alert" className="mt-2 text-sm text-bad">{problem}</p>}
+  </div>;
+}
 function FieldError({ id, text }: { id: string; text?: string }) {
   return text ? <p id={id} className="mt-1 text-sm text-bad">{text}</p> : null;
 }
-export function QuoteSummary({ quote }: { quote: Pick<Quote, "items" | "subtotalAmount" | "shippingFeeAmount" | "totalAmount"> }) {
+export function QuoteSummary({ quote }: { quote: Pick<Quote, "items" | "subtotalAmount" | "shippingFeeAmount" | "totalAmount" | "discountAmount" | "couponCode"> }) {
   const m = useMessages();
   const locale = useLocale();
   const money = (amount: string) => formatMoney(amount, locale);
   return <div className="mt-5">
     <ul className="divide-y divide-rule">{quote.items.map((item) => <li key={item.productId} className="flex justify-between gap-4 py-4"><div><p className="font-medium">{item.name}</p><p className="mt-1 text-sm text-muted">{item.quantity} × {money(item.unitPriceAmount)}</p></div><span className="whitespace-nowrap text-sm">{money(item.lineTotalAmount)}</span></li>)}</ul>
-    <dl className="space-y-3 border-t border-rule pt-4 text-sm tabular-nums"><div className="flex justify-between"><dt>{m.orders.subtotal}</dt><dd>{money(quote.subtotalAmount)}</dd></div><div className="flex justify-between"><dt>{m.orders.shippingFee}</dt><dd>{money(quote.shippingFeeAmount)}</dd></div><div className="flex justify-between font-display text-xl font-bold"><dt>{m.orders.total}</dt><dd>{money(quote.totalAmount)}</dd></div></dl>
+    <dl className="space-y-3 border-t border-rule pt-4 text-sm tabular-nums"><div className="flex justify-between"><dt>{m.orders.subtotal}</dt><dd>{money(quote.subtotalAmount)}</dd></div>{quote.couponCode && <div className="flex justify-between text-ok"><dt>{m.orders.discount(quote.couponCode)}</dt><dd>−{money(quote.discountAmount)}</dd></div>}<div className="flex justify-between"><dt>{m.orders.shippingFee}</dt><dd>{money(quote.shippingFeeAmount)}</dd></div><div className="flex justify-between font-display text-xl font-bold"><dt>{m.orders.total}</dt><dd>{money(quote.totalAmount)}</dd></div></dl>
   </div>;
 }

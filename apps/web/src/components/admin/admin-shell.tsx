@@ -15,6 +15,7 @@ const ICONS: Record<AdminLink["key"], ReactNode> = {
   orders: <><path d="M6 3.5h12a1 1 0 0 1 1 1v16l-3-2-3 2-3-2-3 2-2-1.4V4.5a1 1 0 0 1 1-1Z" /><path d="M8.5 8.5h7M8.5 12h7" /></>,
   products: <><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" /><path d="m4 7.5 8 4.5 8-4.5M12 12v9" /></>,
   categories: <><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7Z" /></>,
+  coupons: <><path d="M3.5 7.5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2V10a2 2 0 0 0 0 4v2.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V14a2 2 0 0 0 0-4V7.5Z" /><path d="m9.5 14.5 5-5" /><circle cx="9.75" cy="9.75" r=".9" /><circle cx="14.25" cy="14.25" r=".9" /></>,
   inventory: <><rect x="3.5" y="13" width="7.5" height="7.5" rx="1" /><rect x="13" y="13" width="7.5" height="7.5" rx="1" /><rect x="8.25" y="3.5" width="7.5" height="7.5" rx="1" /></>,
   system: <><circle cx="12" cy="12" r="3" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" /></>,
 };

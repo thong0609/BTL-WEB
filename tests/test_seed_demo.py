@@ -12,6 +12,7 @@ import pytest
 
 from commerce_catalog.schemas import CategoryInput, ProductInput
 from commerce_inventory.schemas import StockAdjustment
+from commerce_order.api.schemas import CouponInput
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 seed = importlib.import_module("seed_demo")
@@ -28,6 +29,7 @@ class FakeShop:
         self.products: list[dict[str, Any]] = []
         self.stock: dict[str, dict[str, Any]] = {}
         self.writes: list[str] = []
+        self.coupons: list[dict[str, Any]] = []
         self.order_status = "PROCESSING"
 
     def page(self, request: httpx.Request, items: list[dict[str, Any]]) -> httpx.Response:
@@ -92,6 +94,13 @@ class FakeShop:
             item["onHandQuantity"] += body["delta"]
             item["version"] += 1
             return httpx.Response(200, json=item)
+        if path == "/api/v1/admin/coupons":
+            if method == "GET":
+                return httpx.Response(200, json={"items": self.coupons})
+            if any(c["code"] == body["code"] for c in self.coupons):
+                return httpx.Response(409, json={"code": "CONFLICT"})
+            self.coupons.append(body)
+            return httpx.Response(201, json=body)
         if path == "/api/v1/orders/quote":
             items = [
                 {**line, "unitPriceAmount": "1000", "catalogVersion": 0} for line in body["items"]
@@ -148,6 +157,8 @@ def test_seed_data_passes_the_services_own_validation():
             assert by_sku[sku].status == "ACTIVE"
             wanted[sku] = wanted.get(sku, 0) + quantity
     assert all(by_sku[sku].stock >= n for sku, n in wanted.items())
+    for coupon in seed.COUPONS:
+        assert CouponInput.model_validate(coupon).code == coupon["code"]
     for product in seed.PRODUCTS:  # every product has its picture, small enough to upload
         picture = seed.IMAGES_DIR / f"{product.slug}.jpg"
         assert picture.is_file(), picture.name
@@ -168,8 +179,10 @@ def test_apply_twice_creates_everything_once_and_never_restocks(tmp_path):
         "products": len(seed.PRODUCTS),
         "images": len(seed.PRODUCTS),
         "stock items": len(stocked),
+        "coupons": len(seed.COUPONS),
         "customers": len(seed.CUSTOMERS),
     }
+    assert [c["code"] for c in shop.coupons] == ["CHAOBAN", "GIAM50K"]
     quantities = {p["productId"]: p["onHandQuantity"] for p in shop.stock.values()}
     saved = json.loads(accounts.read_text(encoding="utf-8"))
     assert saved["admin"] == {"note": "kept"}

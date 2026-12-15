@@ -1,5 +1,6 @@
-"""Importing Order models registers all eight tables on Order's Base.metadata."""
+"""Importing Order models registers all nine tables on Order's Base.metadata."""
 
+from commerce_order.models.coupons import Coupon
 from commerce_order.models.idempotency import IdempotencyRequest, OrderActionRequest
 from commerce_order.models.messaging import OutboxMessage, OutboxStatus, ProcessedMessage
 from commerce_order.models.orders import (
@@ -11,6 +12,7 @@ from commerce_order.models.orders import (
 from commerce_order.models.workflow import OrderWorkflow
 
 __all__ = [
+    "Coupon",
     "HistoryActorType",
     "IdempotencyRequest",
     "OrderActionRequest",
