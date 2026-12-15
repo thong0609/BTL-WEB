@@ -66,13 +66,14 @@ Khách chỉ được xem và thao tác với đơn hàng của chính mình. Kh
 - Giá gạch ngang và phần trăm giảm khi hạ giá. Hệ thống tự lấy từ lịch sử giá (giá thấp nhất 30 ngày trước khi hạ), admin không nhập tay được, nên không thể làm "giảm giá ảo".
 - Mã giảm giá (mục 6.5 và 7.6): admin tạo mã, khách nhập ở trang đặt hàng. Mã giảm theo % hoặc theo số tiền, có hạn dùng, đơn tối thiểu và giới hạn lượt dùng.
 - Địa chỉ chọn Tỉnh/Thành → Phường/Xã theo danh mục hai cấp từ 1/7/2025, và sổ địa chỉ tối đa 10 địa chỉ ở trang Tài khoản (mục 6.4 và 6.5).
+- Phí giao hàng theo vùng và miễn phí giao từ một mức tiền hàng (mục 6.5).
 
 ### 4.2. Giới hạn để phù hợp 8 tuần
 
 - Một cửa hàng, một kho, một loại tiền là VND.
 - Mỗi mặt hàng có một cấu hình bán cụ thể; ví dụ chuột màu đen và chuột màu trắng là hai mặt hàng riêng.
 - Một đơn được giao toàn bộ, chưa hỗ trợ giao nhiều lần hoặc giao một phần.
-- Phí giao hàng cố định theo cấu hình cửa hàng; hiển thị rõ trước khi xác nhận mua.
+- Phí giao hàng theo vùng so với tỉnh của cửa hàng (cùng tỉnh, cùng miền, khác miền), miễn phí từ một mức tiền hàng; cấu hình ở server, hiển thị rõ trước khi xác nhận mua.
 - Nhân viên cập nhật trạng thái giao hàng thủ công.
 - MVP có COD và thanh toán mô phỏng qua Payment Service riêng. Sau MVP có thêm chuyển khoản qua payOS (mặc định chạy chế độ giả `stub`; chế độ `live` cần tài khoản payOS của cửa hàng). Không thu thập hay xử lý thông tin thẻ.
 - Giỏ hàng không giữ hàng; chỉ đơn đã được hệ thống tiếp nhận mới giữ lượng hàng tương ứng.
@@ -170,6 +171,8 @@ Thông tin tùy chọn: ghi chú của khách, mã giảm giá.
 Nếu sổ địa chỉ có địa chỉ dùng được, trang điền sẵn địa chỉ mặc định và có ô "Địa chỉ đã lưu" để chọn địa chỉ khác hoặc "Địa chỉ khác". Khi nhập địa chỉ mới (hoặc sửa địa chỉ vừa điền), khách có thể tick "Lưu địa chỉ này vào sổ địa chỉ"; việc lưu không làm chậm hay chặn việc đặt hàng.
 
 Mã giảm giá nhập ở khung giỏ hàng, không phân biệt chữ hoa và thường. Mã đúng thì hiện "Mã X: giảm Y", bảng giá thêm dòng "Giảm giá (X)" và tổng tiền đã trừ phần giảm. Khách có thể bỏ mã. Mã chỉ trừ vào tiền hàng, không trừ phí giao. Mã không dùng được thì báo lý do ngay dưới ô nhập và giữ nguyên bảng giá: mã không có hoặc đã tắt, hết hạn, chưa đủ tiền hàng tối thiểu (kèm số tiền), hết lượt, khách đã dùng. Nếu mã hết lượt trong lúc khách đang điền thông tin thì đơn không được tạo. Web bỏ mã và yêu cầu xem lại giá trước khi đặt.
+
+Phí giao hàng theo tỉnh/thành đã chọn: chưa chọn thì bảng giá ghi "Phí giao hàng (tạm tính)" với mức cao nhất; chọn hoặc đổi tỉnh thì trang tự xem giá lại và ghi "(nội tỉnh)", "(cùng miền)" hoặc "(khác miền)". Tiền hàng chưa đủ mức miễn phí thì có dòng "Mua thêm X để được miễn phí giao hàng"; đủ thì phí ghi "Miễn phí".
 
 Phần tổng kết hiển thị từng sản phẩm, số lượng, đơn giá, thành tiền, tổng tiền hàng, giảm giá (nếu có mã), phí giao hàng và tổng thanh toán. Chỉ cho xác nhận khi thông tin hợp lệ và giỏ có hàng.
 
@@ -378,7 +381,7 @@ Thanh toán mô phỏng và Payment Service đã được xác nhận thuộc MV
 | Ngành hàng | Phụ kiện máy tính |
 | Tên cửa hàng và nhận diện | Chọn trước khi thiết kế giao diện |
 | Thanh toán — đã chốt | COD và thanh toán mô phỏng, Payment Service riêng trong MVP |
-| Phí giao hàng | Một mức cố định, số tiền do nhóm chốt |
+| Phí giao hàng | Theo vùng (cùng tỉnh, cùng miền, khác miền) và miễn phí từ một mức tiền hàng (DEC-24); số tiền do nhóm chốt |
 | Vai trò nội bộ | Có thể gộp nhân viên và quản trị trong MVP |
 | Biến thể | Mỗi cấu hình bán là một mặt hàng riêng |
 | Hủy đơn | Khách hủy khi chờ xác nhận; nhân viên hủy trước khi giao kèm lý do |

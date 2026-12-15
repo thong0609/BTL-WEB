@@ -82,7 +82,9 @@ async def create_order(
         items = [
             CartItem(productId=str(item.product_id), quantity=item.quantity) for item in body.items
         ]
-        return await service.quote(QuoteInput(items=items), request.state.request_id)
+        # The fee is that of the recipient's province (DEC-24).
+        where = QuoteInput(items=items, provinceCode=body.recipient.province_code)
+        return await service.quote(where, request.state.request_id)
 
     try:
         result = await store.accept_order(

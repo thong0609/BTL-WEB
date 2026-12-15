@@ -734,7 +734,11 @@ def seed_orders(
             "POST",
             f"{base}/orders/quote",
             token,
-            json={"items": [{"productId": products[sku], "quantity": n} for sku, n in plan.lines]},
+            json={
+                "items": [{"productId": products[sku], "quantity": n} for sku, n in plan.lines],
+                # The fee depends on where it goes (DEC-24).
+                "provinceCode": profile.province_code,
+            },
         )
         _, accepted = api.call(
             "POST",

@@ -13,7 +13,7 @@ import pytest
 from commerce_catalog.schemas import CategoryInput, ProductInput
 from commerce_identity.addresses import AddressInput
 from commerce_inventory.schemas import StockAdjustment
-from commerce_order.api.schemas import CouponInput, RecipientInput
+from commerce_order.api.schemas import CouponInput, QuoteInput, RecipientInput
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 seed = importlib.import_module("seed_demo")
@@ -111,6 +111,8 @@ class FakeShop:
             self.coupons.append(body)
             return httpx.Response(201, json=body)
         if path == "/api/v1/orders/quote":
+            # The fee is quoted for the customer's province, as the order will be.
+            assert QuoteInput.model_validate(body).province_code is not None
             items = [
                 {**line, "unitPriceAmount": "1000", "catalogVersion": 0} for line in body["items"]
             ]

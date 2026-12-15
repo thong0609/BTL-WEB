@@ -3,25 +3,28 @@ from datetime import UTC, datetime
 from commerce_backend_common.errors import ServiceError
 from commerce_order.api.schemas import Quote, QuoteInput, QuoteItem
 from commerce_order.clients.catalog import CatalogClient
-from commerce_order.domain.money import calculate_totals
+from commerce_order.domain.money import calculate_totals, line_total
+from commerce_order.domain.shipping import ShippingPolicy
 
 
 class QuoteService:
-    def __init__(self, catalog: CatalogClient, shipping_fee_amount: int | None) -> None:
+    def __init__(self, catalog: CatalogClient, shipping: ShippingPolicy | None) -> None:
         self.catalog = catalog
-        self.shipping_fee_amount = shipping_fee_amount
+        self.shipping = shipping
 
     async def quote(self, request: QuoteInput, request_id: str) -> Quote:
-        if self.shipping_fee_amount is None:
+        if self.shipping is None:
             raise ServiceError(503, "DEPENDENCY_UNAVAILABLE", "Shipping fee is not configured")
+        shipping = self.shipping
         products = await self.catalog.products(
             [item.product_id for item in request.items], request_id
         )
         try:
-            totals = calculate_totals(
-                ((products[item.product_id].price_amount, item.quantity) for item in request.items),
-                self.shipping_fee_amount,
-            )
+            lines = [
+                (products[item.product_id].price_amount, item.quantity) for item in request.items
+            ]
+            subtotal = sum(line_total(price, quantity) for price, quantity in lines)
+            totals = calculate_totals(lines, shipping.fee(request.province_code, subtotal))
             items = [
                 QuoteItem(
                     product_id=item.product_id,
@@ -41,6 +44,8 @@ class QuoteService:
                 total_amount=totals.total_amount,
                 currency="VND",
                 quoted_at=datetime.now(UTC),
+                shipping_zone=shipping.zone(request.province_code),
+                free_shipping_min_subtotal_amount=shipping.free_from_subtotal,
             )
         except ValueError as exc:
             raise ServiceError(

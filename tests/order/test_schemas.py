@@ -208,7 +208,8 @@ def test_cod_requires_collection_confirmation_but_simulated_does_not_charge_agai
 
 
 def test_public_order_view_contains_no_internal_workflow_data(create_payload, quote_payload):
-    payload = {k: v for k, v in quote_payload.items() if k != "quotedAt"}
+    quote_only = {"quotedAt", "shippingZone", "freeShippingMinSubtotalAmount"}
+    payload = {k: v for k, v in quote_payload.items() if k not in quote_only}
     payload.update(
         id=str(UUID(int=101)),
         orderNumber="DEMO-001",

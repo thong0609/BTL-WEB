@@ -37,6 +37,8 @@ Lần đầu mất vài phút để build image. Lệnh làm lần lượt:
    - 4 khách hàng, mỗi người một địa chỉ mặc định trong sổ địa chỉ;
    - 8 đơn hàng ở đủ các trạng thái. Đơn chỉ được tạo khi cửa hàng chưa có đơn nào.
 
+Phí giao hàng của stack local (DEC-24): cửa hàng ở TP Hồ Chí Minh (`79`); 20.000 ₫ trong tỉnh, 30.000 ₫ cùng miền Nam, 40.000 ₫ khác miền, miễn phí từ 1.000.000 ₫ tiền hàng. Đổi bằng `SHIPPING_ORIGIN_PROVINCE`, `SHIPPING_FEE_SAME_PROVINCE`, `SHIPPING_FEE_SAME_REGION`, `SHIPPING_FEE_OTHER_REGION`, `FREE_SHIPPING_MIN_SUBTOTAL` trong `infra/.local/local.env` rồi `local up`.
+
 Cuối cùng lệnh in địa chỉ và nơi lấy mật khẩu:
 
 | Mục | Giá trị |

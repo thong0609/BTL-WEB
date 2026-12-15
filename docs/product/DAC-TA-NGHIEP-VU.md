@@ -18,7 +18,7 @@ Khách chưa đăng nhập được xem hàng và dùng giỏ trên cùng trình
 | BR-08 | Timeout chưa chứng minh thất bại. Tra cứu cùng orderId/paymentId, không tạo lần thu mới |
 | BR-09 | available = on_hand − reserved; giữ, giải phóng, xuất và thu/hoàn chỉ một lần |
 | BR-10 | Đã giao + Payment xác nhận SUCCEEDED mới COMPLETED. Thanh toán không có nghĩa đã giao |
-| BR-11 | Một kho, VND, phí ship cố định cấu hình server. Hoàn mô phỏng toàn bộ gồm phí ship trước giao |
+| BR-11 | Một kho, VND, phí ship theo vùng (cùng tỉnh, cùng miền, khác miền) và miễn phí từ một mức tiền hàng, cấu hình server (DEC-24). Hoàn mô phỏng toàn bộ gồm phí ship trước giao |
 | BR-12 | Giao thất bại đánh dấu cần xử lý; không tự hoàn tồn trước khi kiểm nhận hàng thực tế |
 
 Đầu vào đề xuất: tên 1–150 ký tự sau trim, điện thoại 8–15 chữ số và dấu `+` đầu nếu có, địa chỉ gồm tỉnh/thành và phường/xã chọn từ danh mục cộng số nhà, tên đường 3–300 ký tự (DEC-23), ghi chú/lý do tối đa 1.000. Mật khẩu 10–128 ký tự. Tối đa 50 SKU/đơn, số lượng mỗi SKU 1–999; đây là giới hạn sản phẩm để nhóm review, không cam kết hiệu năng. Chặn payload trùng SKU thay vì tự gộp âm thầm khi checkout.
@@ -48,6 +48,7 @@ Khách chưa đăng nhập được xem hàng và dùng giỏ trên cùng trình
 | UC-ID-05 | Giới hạn đăng nhập/đăng ký sai (thêm sau MVP) | Mọi người | UI-04 | AT-32 |
 | UC-ORD-06 | Mã giảm giá (thêm sau MVP) | CUSTOMER, ADMIN | UI-05, trang Mã giảm giá của admin | AT-33 |
 | UC-ID-06 | Sổ địa chỉ, chọn Tỉnh → Phường/Xã (thêm sau MVP) | CUSTOMER | UI-05, trang Tài khoản | AT-34 |
+| UC-ORD-07 | Phí ship theo vùng (thêm sau MVP) | CUSTOMER | UI-05 | AT-35 |
 
 ## 3. Đặc tả từng use case
 
@@ -142,6 +143,10 @@ ADMIN tạo mã ở `/admin/coupons`. Mã giảm theo % (có thể đặt mức 
 ### UC-ID-06 — Sổ địa chỉ và chọn Tỉnh → Phường/Xã
 
 Khi đặt hàng, khách chọn tỉnh/thành, rồi chọn phường/xã thuộc tỉnh đó (gõ để lọc, không cần dấu), rồi nhập số nhà, tên đường. Danh mục là hai cấp áp dụng từ 1/7/2025: 34 tỉnh/thành, 3.321 phường/xã/đặc khu. Đơn lưu địa chỉ đầy đủ dạng chữ và mã tỉnh, mã phường/xã. Ở trang Tài khoản, khách lưu tối đa 10 địa chỉ, sửa, xóa và chọn một địa chỉ mặc định. Trang đặt hàng điền sẵn địa chỉ mặc định, cho chọn địa chỉ khác trong sổ, hoặc nhập địa chỉ mới và tick "Lưu vào sổ địa chỉ". Lưu thất bại thì đơn vẫn được đặt. Sửa hay xóa địa chỉ trong sổ không đổi đơn đã đặt. Địa chỉ có phường/xã không còn trong danh mục được đánh dấu "cần sửa" và không được điền sẵn. Chỉ khách thấy sổ của mình; admin không có sổ và không xem được sổ của khách, chỉ thấy địa chỉ trên đơn. AT-34.
+
+### UC-ORD-07 — Phí ship theo vùng
+
+Phí giao hàng tính theo tỉnh/thành nhận hàng so với tỉnh của cửa hàng: cùng tỉnh, cùng miền (Bắc, Trung, Nam) hoặc khác miền. Chưa chọn tỉnh thì bảng giá ghi "tạm tính" và dùng mức cao nhất. Chọn hoặc đổi tỉnh thì trang tự xem giá lại và ghi vùng cạnh phí. Tiền hàng (trước mã giảm giá) từ mức cấu hình thì miễn phí giao; chưa đủ thì trang ghi "Mua thêm X để được miễn phí giao hàng". Lúc đặt, Order tính lại phí theo tỉnh của người nhận; phí khác với phí khách đã thấy thì đơn không được tạo và khách xem lại bảng giá mới. AT-35.
 
 ## 4. Giới hạn và điểm phải review
 

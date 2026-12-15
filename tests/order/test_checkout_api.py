@@ -11,6 +11,7 @@ from commerce_gateway.main import create_app as create_gateway
 from commerce_gateway.settings import Settings as GatewaySettings
 from commerce_order.api.dependencies import current_actor
 from commerce_order.domain.enums import ActorRole, OrderStatus
+from commerce_order.domain.shipping import ShippingPolicy
 from commerce_order.domain.transitions import Actor
 from commerce_order.main import create_app
 from commerce_order.models import (
@@ -179,7 +180,7 @@ def test_quote_create_snapshot_outbox_and_replay_without_catalog(
                 record = await session.get(OrderRecord, order_id)
                 record.status = OrderStatus.REJECTED
             catalog.failure = "timeout"
-            app.state.quote_service.shipping_fee_amount = None
+            app.state.quote_service.shipping = None
             before = len(catalog.seen)
             replay = await client.post("/api/v1/orders", json=create_payload, headers=headers)
             assert replay.status_code == 202 and replay.json() == accepted.json()
@@ -219,7 +220,7 @@ def test_price_changed_returns_new_quote_via_gateway_without_reserving_key(
             ) as client,
         ):
             if change == "fee":
-                app.state.quote_service.shipping_fee_amount = 40000
+                app.state.quote_service.shipping = ShippingPolicy("79", 40000, 40000, 40000)
             headers = {
                 "Authorization": "Bearer test-only-dependency-override",
                 "Idempotency-Key": "initial-key",

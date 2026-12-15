@@ -2797,6 +2797,11 @@
           "description": "Discount code as typed; spaces around it and letter case do not matter. Sent upper case: 3-32 of A-Z, 0-9, '-' and '_'."
           "minLength": 3
           "maxLength": 64
+        "provinceCode":
+          "type": "string"
+          "pattern": "^[0-9]{2}$"
+          "description": "Province the order goes to (2025 unit list), for the shipping fee. Without it the quote shows the highest fee and shippingZone is null. Creating an order uses the recipient's province."
+          "example": "79"
       "required":
         - "items"
       "additionalProperties": false
@@ -2871,6 +2876,22 @@
         "quotedAt":
           "type": "string"
           "format": "date-time"
+        "shippingZone":
+          "type":
+            - "string"
+            - "null"
+          "enum":
+            - "SAME_PROVINCE"
+            - "SAME_REGION"
+            - "OTHER_REGION"
+            - null
+          "description": "Zone the fee was taken from: the shop's province, its region (North, Central, South) or another region. Null when no province was given."
+        "freeShippingMinSubtotalAmount":
+          "type":
+            - "string"
+            - "null"
+          "pattern": "^[0-9]+$"
+          "description": "Goods (subtotal, before any coupon) from this amount ship free; null when the shop has no such offer."
       "required":
         - "items"
         - "subtotalAmount"

@@ -16,7 +16,13 @@ const among = <T extends string>(list: readonly T[], v: unknown): v is T => type
 export type CartItem = { productId: string; quantity: number };
 export type QuoteItem = CartItem & { sku: string; name: string; unitPriceAmount: string; lineTotalAmount: string; catalogVersion: number };
 /** totalAmount = subtotalAmount − discountAmount + shippingFeeAmount; a coupon never discounts the fee. */
-export type Quote = { items: QuoteItem[]; subtotalAmount: string; shippingFeeAmount: string; discountAmount: string; couponCode: string | null; totalAmount: string; currency: "VND"; quotedAt: string };
+export const SHIPPING_ZONES = ["SAME_PROVINCE", "SAME_REGION", "OTHER_REGION"] as const;
+export type ShippingZone = typeof SHIPPING_ZONES[number];
+/**
+ * The fee is that of the province (DEC-24): shippingZone is null when none was sent, and the fee is
+ * then the highest. Goods from freeShippingMinSubtotalAmount ship free.
+ */
+export type Quote = { items: QuoteItem[]; subtotalAmount: string; shippingFeeAmount: string; discountAmount: string; couponCode: string | null; totalAmount: string; currency: "VND"; quotedAt: string; shippingZone?: ShippingZone | null; freeShippingMinSubtotalAmount?: string | null };
 /** The recipient as stored on an order: the full address, and the codes (null on older orders). */
 export type Recipient = { name: string; phone: string; address: string; provinceCode?: string | null; wardCode?: string | null };
 /** What checkout sends: a ward of a province (2025 unit codes) and the street. */
@@ -72,7 +78,19 @@ function priced(v: unknown) {
   if (!money(row.subtotalAmount) || !money(row.shippingFeeAmount) || !money(row.totalAmount) || row.currency !== "VND" || sum !== BigInt(row.subtotalAmount) || BigInt(row.discountAmount) > sum || sum - BigInt(row.discountAmount) + BigInt(row.shippingFeeAmount) !== BigInt(row.totalAmount)) return invalid();
   return row;
 }
-export function parseQuote(v: unknown): Quote { const row = priced(v); if (!date(row.quotedAt)) return invalid(); return row as Quote; }
+export function parseQuote(v: unknown): Quote {
+  const row = priced(v);
+  const free = row.freeShippingMinSubtotalAmount;
+  if (!date(row.quotedAt) || (row.shippingZone != null && !among(SHIPPING_ZONES, row.shippingZone)) || (free != null && !money(free))) return invalid();
+  return row as Quote;
+}
+/** How much more of goods ships free; null when there is no offer or it is reached. */
+export function freeShippingGap(quote: Pick<Quote, "subtotalAmount" | "freeShippingMinSubtotalAmount">): string | null {
+  const from = quote.freeShippingMinSubtotalAmount;
+  if (from == null) return null;
+  const gap = BigInt(from) - BigInt(quote.subtotalAmount);
+  return gap > BigInt(0) ? gap.toString() : null;
+}
 function summary(v: unknown): OrderSummary {
   const row = object(v);
   if (!isUuid(row.id) || !text(row.orderNumber) || !status(row.status) || !payment(row.paymentStatus) || !money(row.totalAmount) || row.currency !== "VND" || !date(row.createdAt)) return invalid();

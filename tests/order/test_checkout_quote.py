@@ -16,6 +16,7 @@ from commerce_order.api.schemas import QuoteInput
 from commerce_order.clients.catalog import MAX_BATCH_BYTES, CatalogClient
 from commerce_order.domain.enums import ActorRole
 from commerce_order.domain.money import PG_BIGINT_MAX
+from commerce_order.domain.shipping import ShippingPolicy
 from commerce_order.domain.transitions import Actor
 from commerce_order.main import create_app
 from commerce_order.services.quote import QuoteService
@@ -23,6 +24,7 @@ from commerce_order.settings import Settings
 
 PRODUCT = UUID("10000000-0000-4000-8000-000000000011")
 CUSTOMER = Actor(UUID("10000000-0000-4000-8000-000000000001"), ActorRole.CUSTOMER)
+FLAT_30000 = ShippingPolicy("79", 30000, 30000, 30000)
 
 
 def batch_product(product_id=PRODUCT, **changes):
@@ -62,7 +64,7 @@ def test_quote_maps_unordered_batch_and_uses_only_server_credential():
             catalog = CatalogClient(
                 http, Settings(catalog_service_token="test-service").catalog_service_token
             )
-            service = QuoteService(catalog, 30000)
+            service = QuoteService(catalog, FLAT_30000)
             result = await service.quote(
                 QuoteInput.model_validate(
                     {
@@ -190,7 +192,9 @@ def test_missing_quote_configuration_never_calls_catalog(missing):
                 if missing == "credential"
                 else Settings(catalog_service_token="test").catalog_service_token
             )
-            service = QuoteService(CatalogClient(http, token), None if missing == "fee" else 30000)
+            service = QuoteService(
+                CatalogClient(http, token), None if missing == "fee" else FLAT_30000
+            )
             with pytest.raises(ServiceError) as error:
                 await service.quote(
                     QuoteInput.model_validate(
