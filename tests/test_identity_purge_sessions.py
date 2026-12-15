@@ -494,3 +494,38 @@ def test_no_arguments_still_start_the_service_without_proxy_headers(monkeypatch)
     entry.main([])
     assert len(calls) == 1
     assert calls[0]["proxy_headers"] is False
+
+
+def seed_link(database, user_id: UUID, expires_at: datetime) -> UUID:
+    link_id = uuid4()
+    sql(
+        database,
+        "INSERT INTO commerce_identity.password_reset_tokens (id, user_id, token_hash, expires_at)"
+        " VALUES (:id, :user_id, :hash, :expires_at)",
+        {"id": link_id, "user_id": user_id, "hash": uuid4().hex * 2, "expires_at": expires_at},
+    )
+    return link_id
+
+
+def remaining_links(database) -> set[UUID]:
+    rows = sql(database, "SELECT id FROM commerce_identity.password_reset_tokens")
+    return {row["id"] for row in rows}
+
+
+@pytest.mark.integration
+def test_reset_links_expired_before_the_cutoff_go_too_in_batches(db, user):
+    old = [seed_link(db, user, CUTOFF - SECOND * (n + 1)) for n in range(5)]
+    keep = {seed_link(db, user, CUTOFF), seed_link(db, user, NOW + timedelta(minutes=30))}
+    settings = make_settings(db)
+
+    code, out, _ = purge(settings, "--dry-run")
+    assert code == 0 and "Dry run: 5 expired password reset links would be deleted." in out
+    assert remaining_links(db) == set(old) | keep
+
+    code, out, _ = purge(settings, "--batch-size", "2")
+    assert (code, out) == (
+        0,
+        "Deleted 0 rows in 0 batches\nDeleted 5 expired password reset links\n",
+    )
+    assert remaining_links(db) == keep
+    assert purge(settings)[1] == "Deleted 0 rows in 0 batches\n"
