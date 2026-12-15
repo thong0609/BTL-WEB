@@ -37,6 +37,15 @@ SPEC = yaml.safe_load(
         "CouponList",
         "CouponInput",
         "CouponPatch",
+        "ReviewInput",
+        "Review",
+        "RatingSummary",
+        "ReviewPage",
+        "RatingSummaries",
+        "MyReview",
+        "AdminReview",
+        "AdminReviewPage",
+        "ReviewModeration",
     ],
 )
 def test_published_fields_and_required_fields_match_openapi(name):

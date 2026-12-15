@@ -79,6 +79,9 @@ Caller Catalog đang theo [OpenAPI internal dự thảo](catalog-internal.openap
 | POST | `/auth/google/link/begin` | Identity, đã login, Origin/Referer | 204 + cookie `googleLinkTicket` |
 | GET | `/products`, `/products/{id}`, `/categories` | Catalog public | Chỉ dữ liệu bán công khai |
 | GET | `/products/suggest?q=` | Catalog public | Tối đa 8 sản phẩm ACTIVE cho gợi ý khi gõ; không kèm tồn kho |
+| GET | `/products/{id}/reviews?page=&pageSize=` | Order public | `ReviewPage`: điểm tổng hợp và đánh giá đang hiện, mới nhất trước; mục 5E |
+| GET | `/reviews/summary?productId=&productId=` | Order public | `{items:[RatingSummary]}` cho 1–100 sản phẩm |
+| GET/PUT/DELETE | `/products/{id}/reviews/mine` | Order CUSTOMER | Đánh giá của chính mình: xem, viết hoặc sửa, xóa (204) |
 | POST | `/orders/quote` | Order CUSTOMER | Quote không giữ hàng |
 | POST | `/orders` | Order CUSTOMER | 202 + orderId |
 | GET | `/orders`, `/orders/{id}` | Order chủ đơn | Kể cả PROCESSING/REJECTED |
@@ -98,6 +101,8 @@ Caller Catalog đang theo [OpenAPI internal dự thảo](catalog-internal.openap
 | GET | `/admin/coupons` | Order ADMIN | Tối đa 500 mã mới nhất, kèm `usedCount` |
 | POST | `/admin/coupons` | Order ADMIN | 201 mã mới; 409 `CONFLICT` nếu mã đã có |
 | PATCH | `/admin/coupons/{id}` | Order ADMIN | Sửa hoặc tắt mã, cần `expectedVersion`; không đổi được mã và kiểu giảm |
+| GET | `/admin/reviews?page=&pageSize=&hidden=&productId=` | Order ADMIN | Mọi đánh giá kể cả đã ẩn, mới nhất trước |
+| PATCH | `/admin/reviews/{id}` | Order ADMIN | `{isHidden}`: ẩn hoặc hiện lại |
 | GET | `/admin/overview` | Gateway ADMIN | Tổng hợp đếm đơn và sắp hết hàng, có generatedAt |
 | GET/PUT | `/admin/demo/payment-scenario` | Payment ADMIN, chỉ môi trường demo | Cấu hình kịch bản mới, không sửa kết quả cũ |
 
@@ -160,6 +165,7 @@ Xác thực của Order: mỗi request có Bearer được Order kiểm bằng I
 | COUPON_MIN_SUBTOTAL | 409 của quote/tạo đơn | Tiền hàng chưa đạt mức tối thiểu; `details.minSubtotalAmount` là mức đó |
 | COUPON_USED_UP | 409 của quote/tạo đơn | Mã hết tổng lượt dùng |
 | COUPON_LIMIT_REACHED | 409 của quote/tạo đơn | Khách đã dùng hết số lượt của mình |
+| REVIEW_NOT_ALLOWED | 403 của `PUT /products/{id}/reviews/mine` | Khách chưa có đơn COMPLETED chứa sản phẩm này |
 | IDEMPOTENCY_CONFLICT | 409 | Không dùng key cũ cho payload mới |
 | ORDER_STATE_CONFLICT | 409 | Tải trạng thái mới |
 | STOCK_VERSION_CONFLICT | 409 | Tải tồn rồi xác nhận điều chỉnh lại |
@@ -288,6 +294,20 @@ Mỗi khách lưu tối đa 10 địa chỉ giao hàng. Đơn hàng chỉ chép 
 - **`PATCH`:** gửi ít nhất một field. `provinceCode` và `wardCode` phải gửi cùng nhau; chỉ `label` được là `null`; `isDefault` chỉ nhận `true` (đặt địa chỉ khác làm mặc định để đổi).
 - **`DELETE`:** xóa địa chỉ mặc định thì địa chỉ cập nhật gần nhất còn lại thành mặc định.
 - Danh sách xếp địa chỉ mặc định trước, rồi theo thời gian cập nhật mới nhất. Database chỉ cho một địa chỉ mặc định mỗi user (unique index một phần).
+
+## 5E. Đánh giá sản phẩm (Order)
+
+Chỉ khách đã nhận hàng mới viết được (DEC-25). Đọc không cần đăng nhập.
+
+- **`Review`:** `{id, authorName, rating, comment, createdAt, updatedAt}`. `authorName` là tên rút gọn ("T. H. Thông") hoặc `null`; `comment` có thể `null`. Không có `customerId`.
+- **`RatingSummary`:** `{productId, count, average, distribution}`. `average` là chuỗi một chữ số thập phân ("4.5") hoặc `null` khi chưa có đánh giá; `distribution` là số đánh giá 1 sao đến 5 sao. Chỉ tính đánh giá đang hiện.
+- **`GET /products/{id}/reviews`:** `{summary, items, page, pageSize, total}`; `pageSize` 1–50, mặc định 10. Sản phẩm không có đánh giá vẫn trả 200 với danh sách rỗng (Order không hỏi Catalog sản phẩm có tồn tại không). `Cache-Control: public, max-age=60`.
+- **`GET /reviews/summary`:** lặp `productId` 1–100 lần; id trùng được gộp; sản phẩm chưa có đánh giá vẫn có mục với `count: 0`.
+- **`GET .../reviews/mine`:** `{canReview, review, hidden}`. `canReview` cho biết khách có đơn COMPLETED chứa sản phẩm; `hidden` là `true` khi admin đã ẩn đánh giá của khách. Tài khoản ADMIN gọi các route `mine` bị 403.
+- **`PUT .../reviews/mine`:** body `{rating, comment?}`; `rating` là số nguyên 1–5 (chuỗi hay số thực bị 400), `comment` tối đa 1.000 ký tự sau khi bỏ khoảng trắng hai đầu, rỗng thành `null`. Chưa đủ điều kiện trả 403 `REVIEW_NOT_ALLOWED`. Đã có thì thay nội dung, giữ `createdAt` và trạng thái ẩn. Trả `MyReview`.
+- **`DELETE .../reviews/mine`:** 204; chưa có đánh giá thì 404 `NOT_FOUND`.
+- **Admin:** `GET /admin/reviews` trả `{items:[AdminReview], page, pageSize, total}` (`pageSize` tối đa 100, mặc định 20). `AdminReview` thêm `productId`, `productName`, `customerId`, `isHidden`. Lọc bằng `hidden=true|false` và `productId`. `PATCH /admin/reviews/{id}` nhận `{isHidden}` và trả `AdminReview`; id không có trả 404.
+- Route khách và admin trả `Cache-Control: no-store`. Gateway chuyển tiếp route công khai không kèm token và chỉ giữ cache công khai khi Order trả 200.
 
 ## 6. API nội bộ
 

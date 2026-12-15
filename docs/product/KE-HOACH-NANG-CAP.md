@@ -12,7 +12,7 @@ Ký hiệu: `[ ]` chưa làm · `[~]` đang làm · `[x]` xong (ghi số PR).
 - [x] **Mã giảm giá** (TB, #80): admin tạo mã; khách nhập khi đặt hàng; có giới hạn lượt dùng và hạn dùng.
 - [x] **Sổ địa chỉ, chọn Tỉnh → Phường/Xã** (TB, #81): lưu tối đa 10 địa chỉ, chọn một địa chỉ mặc định; đơn bắt buộc chọn tỉnh/thành và phường/xã theo danh mục từ 1/7/2025.
 - [x] **Phí ship theo vùng** (TB, #82): cùng tỉnh, cùng miền, khác miền so với tỉnh của cửa hàng; miễn phí từ một mức tiền hàng.
-- [ ] **Đánh giá sản phẩm** (TB): chỉ người đã mua mới đánh giá được; điểm sao trung bình hiện ở thẻ sản phẩm.
+- [x] **Đánh giá sản phẩm** (TB, #83): chỉ người đã mua mới đánh giá được; điểm sao trung bình hiện ở thẻ sản phẩm.
 - [ ] **SEO** (T): đường dẫn sản phẩm đọc được, thẻ meta, sitemap, dữ liệu Product schema.
 - [ ] **Báo cáo doanh thu** (TB): doanh thu theo ngày/tháng và sản phẩm bán chạy trong khu admin.
 

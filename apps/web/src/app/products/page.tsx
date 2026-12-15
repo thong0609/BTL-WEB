@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { ProductCard, ProductCardSkeleton } from "@/components/shop/product-card";
+import { useRatings } from "@/components/shop/stars";
 import { useCategories } from "@/components/shop/use-categories";
 import { useMessages } from "@/i18n/client";
 import { clientErrorText } from "@/i18n/errors";
@@ -101,6 +102,7 @@ function ProductsView() {
   const current = result?.key === key ? result : null;
   const loading = current === null;
   const data = current?.data;
+  const ratings = useRatings(data?.items.map((p) => p.id) ?? []);
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
   const activeCategory = categories.find((c) => c.id === filters.category);
   const title = filters.q ? m.products.resultsFor(filters.q) : activeCategory?.name ?? m.products.all;
@@ -164,7 +166,7 @@ function ProductsView() {
               ? Array.from({ length: 8 }, (_, i) => <ProductCardSkeleton key={i} />)
               : data.items.map((product) => {
                   const category = categories.find((c) => c.id === product.categoryId);
-                  return <ProductCard key={product.id} product={product} categoryName={filters.category ? undefined : category?.name} categorySlug={category?.slug} />;
+                  return <ProductCard key={product.id} product={product} categoryName={filters.category ? undefined : category?.name} categorySlug={category?.slug} rating={ratings.get(product.id)} />;
                 })}
           </div>
         )}

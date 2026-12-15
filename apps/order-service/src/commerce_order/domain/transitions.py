@@ -23,6 +23,8 @@ class Actor:
     role: ActorRole
     # From Identity at request time; kept on new orders for notifications only.
     email: str | None = field(default=None, compare=False, repr=False)
+    # From Identity at request time; shortened onto the reviews the user writes (DEC-25).
+    full_name: str | None = field(default=None, compare=False, repr=False)
 
 
 @dataclass(frozen=True)

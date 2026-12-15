@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useMessages } from "@/i18n/client";
 import type { Product } from "@/lib/catalog";
+import type { RatingSummary } from "@/lib/reviews";
 import { availabilityLabel } from "@/lib/site";
 import { PriceTag } from "./price-tag";
 import { ProductVisual } from "./product-visual";
+import { RatingBadge } from "./stars";
 
 export function AvailabilityBadge({ value }: { value: string }) {
   const m = useMessages();
@@ -20,7 +22,7 @@ export function AvailabilityBadge({ value }: { value: string }) {
   );
 }
 
-export function ProductCard({ product, categoryName, categorySlug }: { product: Product; categoryName?: string; categorySlug?: string }) {
+export function ProductCard({ product, categoryName, categorySlug, rating }: { product: Product; categoryName?: string; categorySlug?: string; rating?: RatingSummary }) {
   const outOfStock = product.availability === "OUT_OF_STOCK";
   return (
     <Link href={`/products/${product.id}`} className="group flex flex-col rounded-xl">
@@ -30,6 +32,7 @@ export function ProductCard({ product, categoryName, categorySlug }: { product: 
       <div className="flex flex-1 flex-col pt-3">
         <h3 className="line-clamp-2 font-sans text-[0.9375rem] font-medium leading-snug tracking-normal text-ink group-hover:text-cobalt">{product.name}</h3>
         {categoryName && <p className="mt-0.5 text-sm text-muted">{categoryName}</p>}
+        <RatingBadge summary={rating} />
         <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 pt-2">
           <PriceTag price={product.priceAmount} compareAt={product.compareAtPriceAmount} />
           <AvailabilityBadge value={product.availability} />

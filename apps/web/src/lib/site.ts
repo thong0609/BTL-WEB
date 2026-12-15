@@ -8,6 +8,7 @@ export const ADMIN_LINKS = [
   { href: "/admin/products", key: "products" },
   { href: "/admin/categories", key: "categories" },
   { href: "/admin/coupons", key: "coupons" },
+  { href: "/admin/reviews", key: "reviews" },
   { href: "/admin/inventory", key: "inventory" },
   { href: "/admin/system", key: "system" },
 ] as const;

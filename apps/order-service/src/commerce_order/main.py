@@ -13,6 +13,9 @@ from commerce_order.api.admin import router as admin_router
 from commerce_order.api.coupons import router as coupons_router
 from commerce_order.api.customer import router as customer_router
 from commerce_order.api.dependencies import TokenVerifier
+from commerce_order.api.reviews import admin_router as review_admin_router
+from commerce_order.api.reviews import customer_router as review_customer_router
+from commerce_order.api.reviews import public_router as review_public_router
 from commerce_order.clients.catalog import CatalogClient
 from commerce_order.clients.identity import IdentityTokenVerifier
 from commerce_order.db import SPEC
@@ -67,4 +70,7 @@ def create_app(
     app.include_router(customer_router)
     app.include_router(admin_router)
     app.include_router(coupons_router)
+    app.include_router(review_public_router)
+    app.include_router(review_customer_router)
+    app.include_router(review_admin_router)
     return app

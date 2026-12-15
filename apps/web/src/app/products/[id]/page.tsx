@@ -5,6 +5,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AddToCart } from "@/components/add-to-cart";
+import { ProductReviews } from "@/components/product-reviews";
+import { RatingBadge } from "@/components/shop/stars";
+import type { RatingSummary } from "@/lib/reviews";
 import { PriceTag } from "@/components/shop/price-tag";
 import { AvailabilityBadge } from "@/components/shop/product-card";
 import { ProductVisual } from "@/components/shop/product-visual";
@@ -26,6 +29,7 @@ export default function ProductDetailPage() {
   const [product, setProduct] = useState<Product | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
+  const [rating, setRating] = useState<RatingSummary | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   // The failure, worded at render time; the server's own text is not shown.
   const [error, setError] = useState<{ cause: unknown } | null>(null);
@@ -122,6 +126,7 @@ export default function ProductDetailPage() {
                 <AvailabilityBadge value={product.availability} />
                 <span>{m.product.sku(product.sku)}</span>
               </div>
+              {rating && rating.count > 0 && <a href="#reviews" className="inline-block hover:text-cobalt"><RatingBadge summary={rating} /></a>}
               <p className="mt-6">
                 <PriceTag price={product.priceAmount} compareAt={product.compareAtPriceAmount} size="lg" />
               </p>
@@ -174,6 +179,7 @@ export default function ProductDetailPage() {
               </section>
             )}
           </div>
+          <ProductReviews productId={product.id} onSummary={setRating} />
         </>
       )}
     </main>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { DeskMat } from "@/components/shop/desk-mat";
 import { ProductCard, ProductCardSkeleton } from "@/components/shop/product-card";
+import { useRatings } from "@/components/shop/stars";
 import { useCategories } from "@/components/shop/use-categories";
 import { useMessages } from "@/i18n/client";
 import { fetchProducts, type Product } from "@/lib/catalog";
@@ -28,6 +29,7 @@ export default function HomePage() {
   const shelves = categories
     .map((category) => ({ category, items: (products ?? []).filter((p) => p.categoryId === category.id) }))
     .filter((shelf) => shelf.items.length > 0);
+  const ratings = useRatings(shelves.flatMap((shelf) => shelf.items.slice(0, PER_SHELF).map((p) => p.id)));
 
   return (
     <main>
@@ -80,7 +82,7 @@ export default function HomePage() {
               </div>
               <div className="mt-6 grid grid-cols-2 gap-x-5 gap-y-8 md:grid-cols-4">
                 {items.slice(0, PER_SHELF).map((product) => (
-                  <ProductCard key={product.id} product={product} categorySlug={category.slug} />
+                  <ProductCard key={product.id} product={product} categorySlug={category.slug} rating={ratings.get(product.id)} />
                 ))}
               </div>
             </section>
