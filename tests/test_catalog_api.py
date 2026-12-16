@@ -653,8 +653,11 @@ def test_full_catalog_lifecycle_and_edge_cases(
         page: int,
         page_size: int,
         featured: bool | None = None,
+        specs: dict[str, list[str]] | None = None,
     ) -> service.Page[service.ProductOut]:
         items = list(prods.values())
+        for key, values in (specs or {}).items():
+            items = [p for p in items if str(p.specifications.get(key, "")).strip() in values]
         if featured is not None:
             items = [p for p in items if bool(p.is_featured) is featured]
         if not admin:

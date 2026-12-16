@@ -270,7 +270,7 @@ Nguồn dữ liệu hiện tại của sản phẩm; không chứa tồn kho.
 | `slug` | varchar(180), UQ | Đường dẫn chi tiết. |
 | `name` | varchar(200) | Tên sản phẩm. |
 | `description` | text | Mô tả. |
-| `specifications` | jsonb DEFAULT {} | Thông số trình bày dạng key/value được validate; không dùng để quản lý biến thể. |
+| `specifications` | jsonb DEFAULT {} | Thông số trình bày dạng key/value được validate; khách lọc theo giá trị đúng của từng key (DEC-29); không dùng để quản lý biến thể. |
 | `price_amount` | bigint | Giá hiện tại theo đồng. |
 | `currency` | varchar(3) DEFAULT VND | Tiền tệ. |
 | `status` | varchar(20) | DRAFT, ACTIVE hoặc DISCONTINUED. |

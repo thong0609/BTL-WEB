@@ -18,6 +18,7 @@ import {
   pricePreview,
 } from "@/lib/catalog";
 import { PriceTag } from "@/components/shop/price-tag";
+import { COMMON_SPEC_KEYS } from "@/lib/specs";
 import { useLocale, useMessages, useMessagesRef } from "@/i18n/client";
 import { adminErrorText } from "@/i18n/errors";
 
@@ -352,12 +353,15 @@ export default function EditProductPage() {
                 </button>
               </div>
 
+              <p className="mb-2 text-xs text-neutral-600">{f.specHint}</p>
+              <datalist id="spec-keys">{COMMON_SPEC_KEYS.map((k) => <option key={k} value={k} />)}</datalist>
               <div className="space-y-2">
                 {specs.map((item, idx) => (
                   <div key={idx} className="flex items-center space-x-2">
                     <input
                       type="text"
                       placeholder={f.specName}
+                      list="spec-keys"
                       value={item.key}
                       onChange={(e) => handleSpecChange(idx, "key", e.target.value)}
                       className="w-1/3 border border-neutral-400 rounded px-3 py-1.5 text-xs focus:border-black focus:outline-none"

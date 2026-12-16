@@ -31,7 +31,8 @@ async def forward(
         response = await client.request(
             request.method,
             path,
-            params=request.query_params,
+            # Every value of a repeated name (spec=...), not only the last.
+            params=list(request.query_params.multi_items()),
             content=await request.body(),
             headers=headers,
         )
@@ -63,6 +64,11 @@ async def list_categories(request: Request) -> Response:
 @router.get("/api/v1/products")
 async def list_products(request: Request) -> Response:
     return await forward(request, "/api/v1/products")
+
+
+@router.get("/api/v1/products/facets")
+async def product_facets(request: Request) -> Response:
+    return await forward(request, "/api/v1/products/facets")
 
 
 @router.get("/api/v1/products/suggest")

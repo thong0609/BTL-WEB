@@ -58,6 +58,23 @@ def test_product_slugs_are_checked_before_reaching_catalog():
             assert client.get(f"/api/v1/products/by-slug/{slug}").status_code in {400, 404, 422}
 
 
+def test_repeated_spec_filters_all_reach_catalog():
+    seen = []
+
+    def upstream(request):
+        seen.append(request)
+        return httpx.Response(200, json={"items": []})
+
+    app = create_app(Settings(_env_file=None), transport=httpx.MockTransport(upstream))
+    with TestClient(app) as client:
+        query = [("spec", "Kết nối:Bluetooth"), ("spec", "Kết nối:USB"), ("spec", "DPI:1600")]
+        assert client.get("/api/v1/products", params=query).status_code == 200
+        assert client.get("/api/v1/products/facets", params={"categoryId": "c"}).status_code == 200
+    assert seen[0].url.params.get_list("spec") == ["Kết nối:Bluetooth", "Kết nối:USB", "DPI:1600"]
+    assert seen[1].url.path == "/api/v1/products/facets"
+    assert seen[1].url.params.get("categoryId") == "c"
+
+
 def test_inventory_gateway_does_not_expose_internal_paths():
     def unexpected(request):
         raise AssertionError("Unknown route must not call an upstream")
