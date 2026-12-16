@@ -78,6 +78,7 @@ Caller Catalog đang theo [OpenAPI internal dự thảo](catalog-internal.openap
 | GET | `/auth/google/callback` | Identity, public, Google gọi qua trình duyệt | Trang HTML (popup) hoặc 302 (redirect); xem mục 5A |
 | POST | `/auth/google/link/begin` | Identity, đã login, Origin/Referer | 204 + cookie `googleLinkTicket` |
 | GET | `/products`, `/products/{id}`, `/categories` | Catalog public | Chỉ dữ liệu bán công khai |
+| GET | `/products/facets?q=&categoryId=&minPrice=&maxPrice=` | Catalog public | `FacetList`: thông số và giá trị để lọc, kèm số sản phẩm; mục 5H |
 | GET | `/products/suggest?q=` | Catalog public | Tối đa 8 sản phẩm ACTIVE cho gợi ý khi gõ; không kèm tồn kho |
 | GET | `/products/by-slug/{slug}` | Catalog public | `Product` ACTIVE có slug này, hoặc từng có slug này (DEC-26); `slug` trong kết quả là slug hiện tại. Slug sai dạng trả 400, không có trả 404 |
 | GET | `/products/{id}/reviews?page=&pageSize=` | Order public | `ReviewPage`: điểm tổng hợp và đánh giá đang hiện, mới nhất trước; mục 5E |
@@ -329,6 +330,13 @@ DEC-28.
 
 - **Nổi bật (Catalog):** `Product` có `isFeatured` (boolean). `ProductInput` nhận `isFeatured` (mặc định `false`), `ProductPatch` nhận `isFeatured` hoặc bỏ qua; giá trị không phải boolean JSON bị 400. `GET /products` và `GET /admin/products` lọc bằng `featured=true|false`; giá trị khác bị 400.
 - **`GET /best-sellers` (Order, công khai):** `limit` 1–12, mặc định 8; ngoài khoảng hoặc không phải số bị 400. Trả `{days: 30, productIds: [uuid]}`, nhiều số lượng bán trước, chỉ tính đơn `COMPLETED` hoàn thành trong 30 ngày qua. Không có số lượng, tên hay tiền. `Cache-Control: public, max-age=300`; database lỗi trả 503. Gateway chỉ chuyển tiếp `limit`, không kèm token.
+
+## 5H. Lọc theo thông số (Catalog)
+
+DEC-29.
+
+- **`GET /products?spec=Key:Value`:** lặp tối đa 10 lần; tách ở dấu `:` đầu tiên, bỏ khoảng trắng hai đầu. Thiếu `:`, tên hoặc giá trị rỗng, tên quá 100 hay giá trị quá 500 ký tự, hơn 10 lần: 400 `VALIDATION_ERROR`. Cùng tên là "hoặc", khác tên là "và"; so đúng chuỗi (phân biệt hoa thường) với giá trị đã bỏ khoảng trắng hai đầu. Dùng chung với `q`, `categoryId`, giá, `sort`, `featured`. Gateway chuyển tiếp đủ mọi giá trị của một tham số lặp lại (trước đây chỉ giữ giá trị cuối).
+- **`GET /products/facets`:** nhận `q`, `categoryId`, `minPrice`, `maxPrice` như danh sách. Trả `{items:[{key, values:[{value, count}]}]}` của các sản phẩm ACTIVE khớp. `count` là số sản phẩm. Chỉ có tên với 2–20 giá trị và không chứa `:`; tối đa 8 tên, nhiều sản phẩm trước, bằng nhau thì theo tên; giá trị nhiều sản phẩm trước, rồi theo chữ. Không có sản phẩm thì `items` rỗng.
 
 ## 6. API nội bộ
 

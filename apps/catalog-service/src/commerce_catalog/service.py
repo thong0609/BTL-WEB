@@ -33,6 +33,8 @@ from commerce_catalog.schemas import (
     CategoryInput,
     CategoryOut,
     CategoryPatch,
+    FacetList,
+    FacetValue,
     ImageOut,
     InternalBatch,
     InternalProduct,
@@ -43,6 +45,7 @@ from commerce_catalog.schemas import (
     ProductStatus,
     ProductSuggestion,
     SortOrder,
+    SpecFacet,
 )
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MiB
@@ -373,6 +376,37 @@ async def patch_category(
 # ─────────────────────────────────────────────────────────────────────────────
 
 
+SPEC_FILTERS_MAX = 10
+FACET_KEYS_MAX = 8
+FACET_VALUES_MAX = 20
+SpecFilters = dict[str, list[str]]
+
+
+def parse_spec_filters(raw: list[str] | None) -> SpecFilters:
+    """`spec=Key:Value`, split at the first colon. Values of one key are alternatives."""
+    if not raw:
+        return {}
+    if len(raw) > SPEC_FILTERS_MAX:
+        raise ServiceError(400, "VALIDATION_ERROR", f"At most {SPEC_FILTERS_MAX} spec filters")
+    filters: SpecFilters = {}
+    for item in raw:
+        key, colon, value = item.partition(":")
+        key, value = key.strip(), value.strip()
+        if not colon or not key or not value or len(key) > 100 or len(value) > 500:
+            raise ServiceError(400, "VALIDATION_ERROR", "spec must be key:value")
+        values = filters.setdefault(key, [])
+        if value not in values:
+            values.append(value)
+    return filters
+
+
+def _spec_predicates(specs: SpecFilters) -> list[ColumnElement[bool]]:
+    # A product matches a key when its value, trimmed, is one of those asked for.
+    return [
+        func.btrim(Product.specifications[key].astext).in_(values) for key, values in specs.items()
+    ]
+
+
 def parse_price_query(
     min_price: str | None, max_price: str | None
 ) -> tuple[int | None, int | None]:
@@ -456,8 +490,9 @@ def _build_product_query(
     page_size: int,
     fuzzy: bool = False,
     featured: bool | None = None,
+    specs: SpecFilters | None = None,
 ) -> tuple[Select[Product], list[ColumnElement[bool]]]:
-    predicates: list[ColumnElement[bool]] = []
+    predicates: list[ColumnElement[bool]] = _spec_predicates(specs or {})
     if featured is not None:
         predicates.append(Product.is_featured.is_(featured))
     if not admin:
@@ -488,6 +523,61 @@ def _build_product_query(
         query = base.order_by(Product.created_at.desc(), Product.id.desc())
 
     return query.offset((page - 1) * page_size).limit(page_size), predicates
+
+
+async def spec_facets(
+    session: AsyncSession,
+    *,
+    q: str | None,
+    category_id: UUID | None,
+    min_price: int | None,
+    max_price: int | None,
+) -> FacetList:
+    """Specification values of the products on sale that the other filters find, with counts.
+
+    Only keys worth filtering on are kept: two to FACET_VALUES_MAX values, no colon in the
+    key (the filter splits there), the keys most products have first.
+    """
+
+    def build(fuzzy: bool) -> Select[str, str, int]:
+        _, predicates = _build_product_query(
+            admin=False,
+            q=q,
+            category_id=category_id,
+            min_price=min_price,
+            max_price=max_price,
+            status=None,
+            sort=None,
+            page=1,
+            page_size=1,
+            fuzzy=fuzzy,
+        )
+        spec = func.jsonb_each_text(Product.specifications).table_valued("key", "value")
+        value = func.btrim(spec.c.value)
+        return (
+            select(spec.c.key, value, func.count())
+            .select_from(Product)
+            .join(spec, literal(True))
+            .where(*predicates, value != "", ~spec.c.key.contains(":"))
+            .group_by(spec.c.key, value)
+        )
+
+    async with session.begin():
+        await session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
+        rows = (await session.execute(build(fuzzy=False))).all()
+        if not rows and _fuzzy_allowed(q):
+            rows = (await session.execute(build(fuzzy=True))).all()
+
+    grouped: dict[str, list[FacetValue]] = {}
+    for key, value, count in rows:
+        grouped.setdefault(key, []).append(FacetValue(value=value, count=count))
+    facets = [
+        SpecFacet(key=key, values=sorted(values, key=lambda v: (-v.count, v.value)))
+        for key, values in grouped.items()
+        if 2 <= len(values) <= FACET_VALUES_MAX
+    ]
+    facets.sort(key=lambda f: (-sum(v.count for v in f.values), f.key))
+    return FacetList(items=facets[:FACET_KEYS_MAX])
 
 
 async def suggest_products(session: AsyncSession, q: str) -> list[ProductSuggestion]:
@@ -547,10 +637,12 @@ async def list_products(
     page: int,
     page_size: int,
     featured: bool | None = None,
+    specs: SpecFilters | None = None,
 ) -> Page[ProductOut]:
     def build(fuzzy: bool) -> tuple[Select[Product], list[ColumnElement[bool]]]:
         return _build_product_query(
             featured=featured,
+            specs=specs,
             admin=admin,
             q=q,
             category_id=category_id,

@@ -181,6 +181,20 @@ class SuggestionList(ApiModel):
     items: list[ProductSuggestion]
 
 
+class FacetValue(ApiModel):
+    value: str
+    count: int
+
+
+class SpecFacet(ApiModel):
+    key: str
+    values: list[FacetValue]
+
+
+class FacetList(ApiModel):
+    items: list[SpecFacet]
+
+
 class ProductInput(ApiModel):
     sku: Annotated[str, Field(min_length=1, max_length=64)]
     slug: Annotated[str, Field(min_length=1, max_length=180)]

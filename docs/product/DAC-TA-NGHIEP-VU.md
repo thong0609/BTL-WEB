@@ -52,6 +52,7 @@ Khách chưa đăng nhập được xem hàng và dùng giỏ trên cùng trình
 | UC-ORD-08 | Đánh giá sản phẩm đã mua (thêm sau MVP) | Mọi người xem; CUSTOMER viết; ADMIN ẩn/hiện | UI-02, UI-03, trang Đánh giá của admin | AT-36 |
 | UC-ADM-06 | Báo cáo doanh thu (thêm sau MVP) | ADMIN | Trang Báo cáo của admin | AT-38 |
 | UC-CAT-02 | Trang chủ bán hàng (thêm sau MVP) | Mọi người xem; ADMIN chọn hàng nổi bật | UI-01, form sản phẩm của admin | AT-39 |
+| UC-CAT-03 | Lọc theo thông số (thêm sau MVP) | Mọi người | UI-01, UI-02 | AT-40 |
 
 ## 3. Đặc tả từng use case
 
@@ -164,6 +165,10 @@ ADMIN mở `/admin/reports`, chọn 7 ngày, 30 ngày (mặc định), tháng n�
 ### UC-CAT-02 — Trang chủ bán hàng
 
 Dưới phần giới thiệu, trang chủ có banner ba khuyến mãi tự chuyển mỗi 6 giây; khách bấm chấm để chọn, bấm "Tạm dừng" để dừng; banner đứng yên khi rê chuột, khi đang focus và khi máy đặt giảm chuyển động. Tiếp theo là các kệ: "Nổi bật" (tối đa 8 sản phẩm admin đánh dấu nổi bật ở form sản phẩm), "Bán chạy" (4 sản phẩm bán nhiều nhất trong 30 ngày qua, tính đơn đã hoàn thành), "Bạn đã xem gần đây" (4 sản phẩm khách mở gần nhất trên trình duyệt này), rồi các kệ theo danh mục như trước. Sản phẩm ngừng bán không hiện ở kệ nào. Kệ không có sản phẩm hoặc không tải được thì ẩn. Khách không thấy số lượng đã bán. AT-39.
+
+### UC-CAT-03 — Lọc theo thông số
+
+Trang danh sách có cột "Lọc theo thông số" (điện thoại: gập dưới một nút). Mỗi thông số (ví dụ Hãng, Kết nối, DPI) là một nhóm ô chọn, cạnh mỗi giá trị là số sản phẩm đang bán có giá trị đó trong danh mục, từ khóa và khoảng giá hiện tại. Khách chọn một hay nhiều giá trị: trong một thông số là "hoặc", giữa các thông số là "và". Lựa chọn hiện thành nhãn có nút bỏ, được giữ trên địa chỉ trang (gửi link, tải lại vẫn còn) và đưa về trang 1. Thông số có hơn 6 giá trị hiện 6 giá trị đầu và nút "Xem thêm". Không tải được giá trị lọc thì cột này ẩn, danh sách vẫn dùng được. Trang chi tiết hiện bảng thông số. Admin được gợi ý tên thông số thường dùng để các sản phẩm ghi giống nhau. AT-40.
 
 ## 4. Giới hạn và điểm phải review
 

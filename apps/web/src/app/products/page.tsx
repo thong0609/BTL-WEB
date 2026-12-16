@@ -4,11 +4,13 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { ProductCard, ProductCardSkeleton } from "@/components/shop/product-card";
+import { ChosenSpecs, SpecFilters } from "@/components/shop/spec-filters";
 import { useRatings } from "@/components/shop/stars";
 import { useCategories } from "@/components/shop/use-categories";
 import { useMessages } from "@/i18n/client";
 import { clientErrorText } from "@/i18n/errors";
 import { fetchProducts, type PageResponse, type Product, type SortOption } from "@/lib/catalog";
+import { fetchFacets, readSpecs, specParam, toggleSpec, withSpecs, type SpecChoice, type SpecFacet } from "@/lib/specs";
 
 const PAGE_SIZE = 16;
 const SORTS: SortOption[] = ["RELEVANCE", "NEWEST", "PRICE_ASC", "PRICE_DESC"];
@@ -32,6 +34,7 @@ function readFilters(params: URLSearchParams) {
     max: price("max"),
     sort: (known ? sort : defaultSort) as SortOption,
     defaultSort,
+    specs: readSpecs(params),
     page: Number.isInteger(page) && page > 1 ? page : 1,
   };
 }
@@ -66,6 +69,7 @@ function ProductsView() {
         minPrice: f.min || undefined,
         maxPrice: f.max || undefined,
         sort: f.sort,
+        specs: f.specs.map(specParam),
       },
       controller.signal,
     )
@@ -77,6 +81,32 @@ function ProductsView() {
       });
     return () => controller.abort();
   }, [key]);
+
+  // The values to filter on depend on what else is filtered, not on the spec choices.
+  const facetKey = JSON.stringify([filters.q, filters.category, filters.min, filters.max]);
+  const [facets, setFacets] = useState<{ key: string; items: SpecFacet[] } | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const [q, categoryId, minPrice, maxPrice] = JSON.parse(facetKey) as string[];
+    fetchFacets({ q, categoryId, minPrice, maxPrice }, controller.signal)
+      .then((items) => { if (!controller.signal.aborted) setFacets({ key: facetKey, items }); })
+      .catch(() => { if (!controller.signal.aborted) setFacets({ key: facetKey, items: [] }); });
+    return () => controller.abort();
+  }, [facetKey]);
+  // Kept while the next ones load, so the column does not jump.
+  const facetItems = facets?.items ?? [];
+
+  // Ticked at once; the address (and the list) follow.
+  const [specDraft, setSpecDraft] = useState<{ key: string; specs: SpecChoice[] } | null>(null);
+  const chosen = specDraft?.key === key ? specDraft.specs : filters.specs;
+  function toggle(specKey: string, value: string) {
+    const specs = toggleSpec(chosen, specKey, value);
+    setSpecDraft({ key, specs });
+    const next = withSpecs(params, specs);
+    next.delete("page");
+    const query = next.toString();
+    router.push(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }
 
   function update(changes: Record<string, string>, resetPage = true) {
     const next = new URLSearchParams(params.toString());
@@ -106,10 +136,11 @@ function ProductsView() {
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
   const activeCategory = categories.find((c) => c.id === filters.category);
   const title = filters.q ? m.products.resultsFor(filters.q) : activeCategory?.name ?? m.products.all;
-  const hasFilters = Boolean(filters.q || filters.category || filters.min || filters.max);
+  const hasFilters = Boolean(filters.q || filters.category || filters.min || filters.max || filters.specs.length);
 
   function clearAll() {
     setPriceDraft(null);
+    setSpecDraft(null);
     setPriceError(null);
     router.push(pathname);
   }
@@ -152,16 +183,20 @@ function ProductsView() {
           {priceError && <p id="price-error" role="alert" className="w-full text-sm text-bad">{priceError === "range" ? m.products.priceRange : m.products.priceNotInteger}</p>}
         </div>
 
+        <div className={facetItems.length ? "mt-8 grid gap-8 lg:grid-cols-[13rem_1fr]" : ""}>
+        <SpecFilters facets={facetItems} chosen={chosen} onToggle={toggle} />
+        <div className="min-w-0">
+        {chosen.length > 0 && <div className={facetItems.length ? "mb-6" : "mt-6"}><ChosenSpecs chosen={chosen} onToggle={toggle} /></div>}
         {current?.error !== undefined ? (
-          <p role="alert" className="alert-error mt-8">{clientErrorText(current.error.cause, m) ?? m.products.loadFailed}</p>
+          <p role="alert" className={`alert-error ${facetItems.length ? "" : "mt-8"}`}>{clientErrorText(current.error.cause, m) ?? m.products.loadFailed}</p>
         ) : !loading && data && data.items.length === 0 ? (
-          <div className="mt-8 rounded-[10px] border border-dashed border-key-edge bg-white px-6 py-14 text-center">
+          <div className={`${facetItems.length ? "" : "mt-8"} rounded-[10px] border border-dashed border-key-edge bg-white px-6 py-14 text-center`}>
             <p className="font-display text-xl font-bold text-ink">{m.products.emptyTitle}</p>
             <p className="mt-2 text-sm text-ink-soft">{m.products.emptyText}</p>
             {hasFilters && <button type="button" onClick={clearAll} className="btn-secondary mt-6">{m.products.clearFilters}</button>}
           </div>
         ) : (
-          <div className="mt-8 grid grid-cols-2 gap-x-5 gap-y-10 md:grid-cols-3 lg:grid-cols-4">
+          <div className={`grid grid-cols-2 gap-x-5 gap-y-10 md:grid-cols-3 ${facetItems.length ? "" : "mt-8 lg:grid-cols-4"}`}>
             {loading || !data
               ? Array.from({ length: 8 }, (_, i) => <ProductCardSkeleton key={i} />)
               : data.items.map((product) => {
@@ -178,6 +213,8 @@ function ProductsView() {
             <button type="button" disabled={filters.page >= totalPages} onClick={() => update({ page: String(filters.page + 1) }, false)} className="btn-secondary py-2">{m.products.next}</button>
           </nav>
         )}
+        </div>
+        </div>
       </section>
     </main>
   );

@@ -118,6 +118,8 @@ export interface ProductQuery {
   sort?: SortOption;
   status?: ProductStatus;
   featured?: boolean;
+  /** `Key:Value` pairs; values of one key are alternatives. */
+  specs?: string[];
 }
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -234,7 +236,9 @@ export async function fetchProducts(
     sort: query.sort,
     featured: query.featured === undefined ? undefined : String(query.featured),
   });
-  return apiRequest<PageResponse<Product>>(`/products${qs}`, { signal });
+  const specs = (query.specs ?? []).map((s) => `spec=${encodeURIComponent(s)}`).join("&");
+  const tail = specs ? `${qs ? "&" : "?"}${specs}` : "";
+  return apiRequest<PageResponse<Product>>(`/products${qs}${tail}`, { signal });
 }
 
 export async function fetchSuggestions(q: string, signal?: AbortSignal): Promise<ProductSuggestion[]> {

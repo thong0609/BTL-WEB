@@ -128,6 +128,12 @@ export const en: Messages = {
     previous: "Previous",
     next: "Next",
     pageOf: (page, total) => `Page ${page} of ${total}`,
+    specFilters: "Filter by specification",
+    chosenSpecs: "Filtering by",
+    chosenCount: (n) => `${n} chosen`,
+    removeSpec: (key, value) => `Remove filter ${key}: ${value}`,
+    showMore: (n) => `Show ${n} more`,
+    showFewer: "Show fewer",
   },
   product: {
     loadFailed: "We could not load this product.",
@@ -857,6 +863,7 @@ export const en: Messages = {
       specValue: "Value",
       featured: "Featured product",
       featuredHint: "Shown in the home page's \"Featured\" shelf while it is on sale.",
+      specHint: "Name specifications the same way across products (Hãng, Kết nối, DPI...) so shoppers can filter by them. A name with \":\" cannot be filtered on.",
       statuses: {
         DRAFT: "DRAFT (Draft, not on sale)",
         ACTIVE: "ACTIVE (On sale to the public)",

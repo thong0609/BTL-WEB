@@ -911,6 +911,19 @@
           "schema":
             "type": "boolean"
             "description": "Only products the shop features (true) or only the others (false)"
+        -
+          "name": "spec"
+          "in": "query"
+          "required": false
+          "description": "Key:Value, split at the first colon, both trimmed; repeat up to 10 times. Values of one key are alternatives, different keys must all match. The product's value, trimmed, must equal the one asked for (case matters) (DEC-29)."
+          "style": "form"
+          "explode": true
+          "schema":
+            "type": "array"
+            "maxItems": 10
+            "items":
+              "type": "string"
+              "example": "Kết nối:Bluetooth"
       "responses":
         "200":
           "description": "Success"
@@ -928,6 +941,53 @@
           "$ref": "#/components/responses/NotFound"
         "409":
           "$ref": "#/components/responses/Conflict"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
+  "/products/facets":
+    "get":
+      "operationId": "get_products_facets"
+      "tags":
+        - "products"
+      "summary": "Specification values of the ACTIVE products the other filters find, with product counts; keys with 2-20 values and no colon, at most 8, most common first (DEC-29)"
+      "security": []
+      "parameters":
+        -
+          "name": "q"
+          "in": "query"
+          "required": false
+          "schema":
+            "type": "string"
+            "maxLength": 200
+        -
+          "name": "categoryId"
+          "in": "query"
+          "required": false
+          "schema":
+            "type": "string"
+            "format": "uuid"
+        -
+          "name": "minPrice"
+          "in": "query"
+          "required": false
+          "schema":
+            "type": "string"
+            "pattern": "^[0-9]+$"
+        -
+          "name": "maxPrice"
+          "in": "query"
+          "required": false
+          "schema":
+            "type": "string"
+            "pattern": "^[0-9]+$"
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/FacetList"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
         "503":
           "$ref": "#/components/responses/Unavailable"
   "/products/suggest":
@@ -3241,6 +3301,42 @@
       "required": []
       "additionalProperties": false
       "minProperties": 1
+    "FacetList":
+      "type": "object"
+      "required":
+        - "items"
+      "properties":
+        "items":
+          "type": "array"
+          "maxItems": 8
+          "items":
+            "$ref": "#/components/schemas/SpecFacet"
+    "SpecFacet":
+      "type": "object"
+      "required":
+        - "key"
+        - "values"
+      "properties":
+        "key":
+          "type": "string"
+        "values":
+          "type": "array"
+          "minItems": 2
+          "maxItems": 20
+          "description": "Most products first, then by value"
+          "items":
+            "$ref": "#/components/schemas/FacetValue"
+    "FacetValue":
+      "type": "object"
+      "required":
+        - "value"
+        - "count"
+      "properties":
+        "value":
+          "type": "string"
+        "count":
+          "type": "integer"
+          "minimum": 1
     "SuggestionList":
       "type": "object"
       "required":

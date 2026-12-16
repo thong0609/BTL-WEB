@@ -17,6 +17,7 @@ from commerce_catalog.schemas import (
     CategoryInput,
     CategoryOut,
     CategoryPatch,
+    FacetList,
     ImageOut,
     InternalBatch,
     InternalBatchRequest,
@@ -84,12 +85,15 @@ async def list_products_public(
     max_price: Annotated[str | None, Query(alias="maxPrice", pattern=r"^[0-9]+$")] = None,
     sort: Annotated[SortOrder | None, Query()] = None,
     featured: Annotated[bool | None, Query()] = None,
+    spec: Annotated[list[str] | None, Query()] = None,
 ) -> Page[ProductOut]:
     min_p, max_p = service.parse_price_query(min_price, max_price)
+    specs = service.parse_spec_filters(spec)
     async with open_db_session(request) as session:
         page_result = await service.list_products(
             session,
             admin=False,
+            specs=specs,
             q=q,
             category_id=category_id,
             min_price=min_p,
@@ -102,6 +106,22 @@ async def list_products_public(
         )
     page_result.items = await with_availability(request, page_result.items)
     return page_result
+
+
+# Declared before /products/{id}, like the routes below, so the name is not read as an id.
+@public_router.get("/products/facets", response_model=FacetList)
+async def product_facets(
+    request: Request,
+    q: Annotated[str | None, Query(max_length=200)] = None,
+    category_id: Annotated[UUID | None, Query(alias="categoryId")] = None,
+    min_price: Annotated[str | None, Query(alias="minPrice", pattern=r"^[0-9]+$")] = None,
+    max_price: Annotated[str | None, Query(alias="maxPrice", pattern=r"^[0-9]+$")] = None,
+) -> FacetList:
+    min_p, max_p = service.parse_price_query(min_price, max_price)
+    async with open_db_session(request) as session:
+        return await service.spec_facets(
+            session, q=q, category_id=category_id, min_price=min_p, max_price=max_p
+        )
 
 
 # Declared before /products/{id} so "suggest" is not read as a product id.

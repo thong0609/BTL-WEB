@@ -24,6 +24,7 @@ Ngày lập 24/10/2026. Phân biệt **đã xác nhận bởi người dùng** v
 | DEC-26 | SEO: trang sản phẩm theo slug, dựng ở server | Đề xuất | Link cũ (id, slug cũ) chuyển 308; gateway không trả lời thì trang vẫn tải ở trình duyệt; cần `SITE_URL` |
 | DEC-27 | Báo cáo doanh thu từ đơn COMPLETED, theo ngày hoàn thành giờ Việt Nam | Đề xuất | Tính lúc đọc trong Order; doanh thu = tổng khách trả; bán chạy tính tiền hàng trước giảm giá |
 | DEC-28 | Trang chủ: cờ nổi bật ở Catalog, bán chạy công khai chỉ là danh sách id, đã xem lưu ở trình duyệt | Đề xuất | Bán chạy 30 ngày từ đơn COMPLETED; không lộ số lượng; đã xem chỉ giữ id trong localStorage |
+| DEC-29 | Lọc theo thông số: khớp đúng giá trị, giá trị lọc tính từ thông số đang có | Đề xuất | `spec=Key:Value`; cùng key là "hoặc", khác key là "và"; không tách giá trị; không thêm bảng |
 
 ## Các mục cần chốt trong buổi khởi động
 
@@ -627,3 +628,28 @@ Trang chủ chỉ có các kệ theo danh mục. Một cửa hàng thật có ba
 - Kệ bán chạy cần N+1 lượt gọi chi tiết sản phẩm (tối đa 4 trên trang chủ). Đủ với đồ án; nhiều hơn thì cần API lấy nhiều sản phẩm một lần.
 - Đã xem không theo khách qua máy khác. Banner chưa quản lý được từ admin; muốn đổi nội dung phải sửa mã.
 - Tài liệu: `docs/contracts/HTTP-API.md` (mục 3, 5G), `docs/contracts/openapi.yaml`. Test: `tests/test_catalog_featured.py`, `tests/order/test_reports.py`, web `tests/home.test.ts`, `tests/browser/home.spec.ts`.
+
+### DEC-29 — Lọc theo thông số: khớp đúng giá trị, giá trị lọc tính từ thông số đang có
+
+- **Ngày:** 16/12/2026
+- **Người đề xuất:** Claude theo yêu cầu của thong0609 (kế hoạch nâng cấp, đợt 2)
+- **Người duyệt:** Chưa có
+- **Trạng thái:** PROPOSED
+
+#### Bối cảnh và vấn đề
+
+Thông số sản phẩm đã có dạng tên/giá trị tự do (`products.specifications`, jsonb) và hiện thành bảng ở trang chi tiết, nhưng khách không lọc được theo hãng, kiểu kết nối, DPI. Giá trị nhập tay không thống nhất: "USB-C / BT / 2.4GHz", "AA, 18 tháng", "31,5 inch". Cần chọn cách lọc mà không phải dựng lại mô hình thuộc tính.
+
+#### Quyết định
+
+- Không thêm bảng thuộc tính: lọc thẳng trên jsonb. "Hãng" là một thông số như các thông số khác.
+- `GET /products?spec=Key:Value`, lặp tối đa 10 lần, tách ở dấu `:` đầu tiên, bỏ khoảng trắng hai đầu. Nhiều giá trị của cùng một tên là "hoặc"; các tên khác nhau là "và". Giá trị sản phẩm (bỏ khoảng trắng hai đầu) phải bằng đúng giá trị hỏi, phân biệt hoa thường. Không tách giá trị theo dấu phẩy hay `/`, vì dấu phẩy còn là dấu thập phân ("31,5 inch") và một phần của mô tả ("AA, 18 tháng").
+- `GET /products/facets?q&categoryId&minPrice&maxPrice` trả các tên thông số cùng giá trị và số sản phẩm đang bán có giá trị đó, trong phạm vi các bộ lọc kia (không tính bộ lọc thông số đang chọn). Chỉ giữ tên có 2–20 giá trị khác nhau và không chứa `:`; tối đa 8 tên, tên có nhiều sản phẩm nhất trước; giá trị nhiều sản phẩm trước.
+- Web: cột "Lọc theo thông số" bên trái danh sách (màn hình hẹp gập lại dưới một nút), mỗi tên một nhóm ô chọn, hiện 6 giá trị đầu và "Xem thêm". Lựa chọn nằm trên địa chỉ trang (`spec=` lặp lại), hiện thành nhãn có nút bỏ; "Xóa bộ lọc" bỏ hết. Form sản phẩm của admin gợi ý các tên thường dùng (Hãng, Kết nối, DPI, Switch, Layout, Dung lượng, Pin, Bảo hành).
+
+#### Hệ quả
+
+- Số đếm cạnh mỗi giá trị không đổi khi chọn thêm thông số khác; khách có thể chọn ra danh sách rỗng. Đổi lấy truy vấn đơn giản; lọc kiểu "đếm theo lựa chọn hiện tại" để sau.
+- Lọc đúng chuỗi nên chất lượng lọc phụ thuộc admin nhập thống nhất. Không có index trên jsonb: với vài trăm sản phẩm là đủ; nhiều hơn thì cần index GIN hoặc bảng thuộc tính.
+- Gateway chuyển tiếp mọi giá trị của tham số lặp lại sang Catalog (trước đây chỉ giữ giá trị cuối).
+- Không có migration. Tài liệu: `docs/contracts/HTTP-API.md` (mục 3, 5H), `docs/contracts/openapi.yaml`. Test: `tests/test_catalog_specs.py`, web `tests/specs.test.ts`, `tests/browser/spec-filters.spec.ts`.

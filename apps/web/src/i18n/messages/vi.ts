@@ -130,6 +130,12 @@ export const vi = {
     previous: "Trang trước",
     next: "Trang sau",
     pageOf: (page: number, total: number) => `Trang ${page} / ${total}`,
+    specFilters: "Lọc theo thông số",
+    chosenSpecs: "Đang lọc theo",
+    chosenCount: (n: number) => `${n} đang chọn`,
+    removeSpec: (key: string, value: string) => `Bỏ lọc ${key}: ${value}`,
+    showMore: (n: number) => `Xem thêm ${n}`,
+    showFewer: "Thu gọn",
   },
   product: {
     loadFailed: "Không thể tải thông tin sản phẩm.",
@@ -860,6 +866,7 @@ export const vi = {
       specValue: "Giá trị",
       featured: "Sản phẩm nổi bật",
       featuredHint: "Hiện ở mục \"Nổi bật\" trên trang chủ khi sản phẩm đang bán.",
+      specHint: "Đặt tên thông số giống nhau giữa các sản phẩm (Hãng, Kết nối, DPI...) để khách lọc được. Tên có dấu \":\" không dùng để lọc được.",
       statuses: {
         DRAFT: "DRAFT (Bản nháp - Chưa bán)",
         ACTIVE: "ACTIVE (Hiển thị bán công khai)",
