@@ -90,6 +90,11 @@ async def get_product(id: UUID, request: Request) -> Response:
     return await forward(request, f"/api/v1/products/{id}")
 
 
+@router.get("/api/v1/products/{id}/related")
+async def related_products(id: UUID, request: Request) -> Response:
+    return await forward(request, f"/api/v1/products/{id}/related")
+
+
 @router.get("/api/v1/catalog/images/{productId}/{filename}")
 async def get_image(productId: UUID, filename: str, request: Request) -> Response:
     if not IMAGE_FILE_RE.fullmatch(filename):

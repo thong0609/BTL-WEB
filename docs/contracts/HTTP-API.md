@@ -84,6 +84,8 @@ Caller Catalog đang theo [OpenAPI internal dự thảo](catalog-internal.openap
 | GET | `/products/{id}/reviews?page=&pageSize=` | Order public | `ReviewPage`: điểm tổng hợp và đánh giá đang hiện, mới nhất trước; mục 5E |
 | GET | `/reviews/summary?productId=&productId=` | Order public | `{items:[RatingSummary]}` cho 1–100 sản phẩm |
 | GET | `/best-sellers?limit=` | Order public | `{days, productIds}`: id bán chạy 30 ngày qua; mục 5G |
+| GET | `/products/{id}/related?limit=` | Catalog public | `{items:[Product]}`: sản phẩm tương tự cùng danh mục; mục 5I |
+| GET | `/products/{id}/bought-together?limit=` | Order public | `{days, productIds}`: id thường được mua cùng (từ 2 đơn); mục 5I |
 | GET/PUT/DELETE | `/products/{id}/reviews/mine` | Order CUSTOMER | Đánh giá của chính mình: xem, viết hoặc sửa, xóa (204) |
 | POST | `/orders/quote` | Order CUSTOMER | Quote không giữ hàng |
 | POST | `/orders` | Order CUSTOMER | 202 + orderId |
@@ -337,6 +339,13 @@ DEC-29.
 
 - **`GET /products?spec=Key:Value`:** lặp tối đa 10 lần; tách ở dấu `:` đầu tiên, bỏ khoảng trắng hai đầu. Thiếu `:`, tên hoặc giá trị rỗng, tên quá 100 hay giá trị quá 500 ký tự, hơn 10 lần: 400 `VALIDATION_ERROR`. Cùng tên là "hoặc", khác tên là "và"; so đúng chuỗi (phân biệt hoa thường) với giá trị đã bỏ khoảng trắng hai đầu. Dùng chung với `q`, `categoryId`, giá, `sort`, `featured`. Gateway chuyển tiếp đủ mọi giá trị của một tham số lặp lại (trước đây chỉ giữ giá trị cuối).
 - **`GET /products/facets`:** nhận `q`, `categoryId`, `minPrice`, `maxPrice` như danh sách. Trả `{items:[{key, values:[{value, count}]}]}` của các sản phẩm ACTIVE khớp. `count` là số sản phẩm. Chỉ có tên với 2–20 giá trị và không chứa `:`; tối đa 8 tên, nhiều sản phẩm trước, bằng nhau thì theo tên; giá trị nhiều sản phẩm trước, rồi theo chữ. Không có sản phẩm thì `items` rỗng.
+
+## 5I. Sản phẩm tương tự và mua kèm
+
+DEC-30.
+
+- **`GET /products/{id}/related` (Catalog):** `limit` 1–8, mặc định 4; sai thì 400. Trả `{items:[Product]}` gồm sản phẩm ACTIVE khác cùng danh mục, nhiều thông số trùng (tên và giá trị) trước, rồi giá gần nhất, rồi mới nhất. Sản phẩm gốc không có hoặc không ACTIVE thì 404.
+- **`GET /products/{id}/bought-together` (Order, công khai):** `limit` 1–8, mặc định 4; sai thì 400. Trả `{days: 180, productIds}`: sản phẩm nằm chung đơn `COMPLETED` (hoàn thành trong 180 ngày qua) với sản phẩm này ở ít nhất 2 đơn, nhiều đơn trước. Không có số liệu. `Cache-Control: public, max-age=300`; database lỗi trả 503. Gateway chỉ chuyển tiếp `limit`, không kèm token.
 
 ## 6. API nội bộ
 

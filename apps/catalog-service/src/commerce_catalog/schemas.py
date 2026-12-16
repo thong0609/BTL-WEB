@@ -181,6 +181,10 @@ class SuggestionList(ApiModel):
     items: list[ProductSuggestion]
 
 
+class RelatedList(ApiModel):
+    items: list[ProductOut]
+
+
 class FacetValue(ApiModel):
     value: str
     count: int

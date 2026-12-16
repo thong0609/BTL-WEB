@@ -139,6 +139,7 @@ Trạng thái cần có: đang tải, không có sản phẩm, không có kết 
 - Tình trạng còn hàng hoặc hết hàng.
 - Chọn số lượng nguyên dương và thêm vào giỏ.
 - Thông tin giao hàng và liên hệ cửa hàng.
+- Kệ "Thường được mua cùng" (từ đơn đã hoàn thành, chỉ khi ít nhất 2 đơn có cả hai) và "Sản phẩm tương tự" (cùng danh mục, giống thông số nhất); kệ trống thì ẩn (DEC-30).
 - Đánh giá của khách hàng: điểm trung bình, số đánh giá theo mức sao, các đánh giá mới nhất và nút xem thêm. Khách đã nhận sản phẩm viết, sửa hoặc xóa đánh giá của mình (1–5 sao, nhận xét không bắt buộc). Tên người viết hiện dạng rút gọn, ví dụ "T. H. Thông".
 
 Sản phẩm hết hàng không được thêm mới vào giỏ. Nếu sản phẩm đã có trong giỏ rồi mới hết hàng, khách được thông báo khi xem giỏ hoặc đặt hàng. Sản phẩm ngừng bán không được đặt mới.

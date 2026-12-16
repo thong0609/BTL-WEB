@@ -26,6 +26,7 @@ from commerce_catalog.schemas import (
     ProductOut,
     ProductPatch,
     ProductStatus,
+    RelatedList,
     SortOrder,
     SuggestionList,
 )
@@ -155,6 +156,18 @@ async def get_product_public(
     async with open_db_session(request) as session:
         product = await service.get_product(session, id, admin=False)
     return (await with_availability(request, [product]))[0]
+
+
+@public_router.get("/products/{id}/related", response_model=RelatedList)
+async def related_products(
+    id: UUID,
+    request: Request,
+    limit: Annotated[int, Query(ge=1, le=service.RELATED_LIMIT)] = 4,
+) -> RelatedList:
+    async with open_db_session(request) as session:
+        related = await service.related_products(session, id, limit)
+    related.items = await with_availability(request, related.items)
+    return related
 
 
 @public_router.get("/catalog/images/{path:path}")

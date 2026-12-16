@@ -1,9 +1,10 @@
 import asyncio
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from uuid import UUID, uuid4
 
 import httpx
 import pytest
+from sqlalchemy import select
 from tests.order.test_checkout_api import CatalogStub, order_app
 
 from commerce_backend_common.errors import ServiceError
@@ -231,5 +232,71 @@ def test_best_sellers_are_public_ids_of_the_last_thirty_days(
         assert len(body["productIds"]) <= 3
         for bad in ({"limit": 0}, {"limit": 13}, {"limit": "x"}):
             assert (await client.get("/api/v1/best-sellers", params=bad)).status_code == 400
+
+    run(order_runtime_store, quote_payload, scenario)
+
+
+@pytest.mark.integration
+def test_bought_together_needs_two_completed_orders_and_shows_ids_only(
+    order_runtime_store, create_payload, quote_payload
+):
+    first = quote_payload["items"][0]["productId"]
+    second, third = str(uuid4()), str(uuid4())
+
+    async def add(shop, client, status, completed_at, extra):
+        await shop.order(client, create_payload, status, completed_at)
+        async with shop.store["sessions"]() as session, session.begin():
+            row = (
+                await session.execute(
+                    select(OrderRecord).order_by(OrderRecord.created_at.desc()).limit(1)
+                )
+            ).scalar_one()
+            for product_id, quantity in extra:
+                session.add(
+                    OrderItem(
+                        order_id=row.id,
+                        product_id=UUID(product_id),
+                        product_sku=f"EX-{uuid4().hex[:8]}",
+                        product_name="Phụ kiện",
+                        catalog_version=1,
+                        unit_price_amount=1000,
+                        quantity=quantity,
+                        line_total_amount=1000 * quantity,
+                    )
+                )
+
+    async def scenario(shop, client):
+        now = datetime.now(UTC)
+        await add(shop, client, OrderStatus.COMPLETED, now, [(second, 1)])
+        await add(shop, client, OrderStatus.COMPLETED, now, [(second, 1), (third, 1)])
+        # Neither a cancelled order nor one completed 200 days ago counts.
+        await add(shop, client, OrderStatus.CANCELLED, None, [(third, 1)])
+        await add(shop, client, OrderStatus.COMPLETED, now - timedelta(days=200), [(third, 1)])
+
+        async def together(product_id, **params):
+            response = await client.get(
+                f"/api/v1/products/{product_id}/bought-together", params=params
+            )
+            assert response.status_code == 200, response.text
+            assert response.headers["cache-control"] == "public, max-age=300"
+            body = response.json()
+            assert set(body) == {"days", "productIds"} and body["days"] == 180
+            return body["productIds"]
+
+        # The third product was in only one counted order with the first: not shown.
+        assert await together(first) == [second]
+        assert await together(second) == [first]
+        await add(shop, client, OrderStatus.COMPLETED, now, [(third, 3)])
+        # Two orders each; more pieces of the third were bought.
+        assert await together(first) == [third, second]
+        assert await together(first, limit=1) == [third]
+        assert await together(uuid4()) == []
+        for bad in ({"limit": 0}, {"limit": 9}, {"limit": "x"}):
+            response = await client.get(f"/api/v1/products/{first}/bought-together", params=bad)
+            assert response.status_code == 400
+        assert (await client.get("/api/v1/products/nope/bought-together")).status_code in {
+            400,
+            404,
+        }
 
     run(order_runtime_store, quote_payload, scenario)

@@ -152,6 +152,8 @@ export const en: Messages = {
     description: "Description",
     noDescription: "The shop has not added a description for this product yet.",
     specifications: "Specifications",
+    boughtTogether: "Often bought together",
+    related: "Similar products",
   },
   reviews: {
     title: "Customer reviews",

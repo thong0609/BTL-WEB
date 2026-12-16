@@ -53,6 +53,7 @@ Khách chưa đăng nhập được xem hàng và dùng giỏ trên cùng trình
 | UC-ADM-06 | Báo cáo doanh thu (thêm sau MVP) | ADMIN | Trang Báo cáo của admin | AT-38 |
 | UC-CAT-02 | Trang chủ bán hàng (thêm sau MVP) | Mọi người xem; ADMIN chọn hàng nổi bật | UI-01, form sản phẩm của admin | AT-39 |
 | UC-CAT-03 | Lọc theo thông số (thêm sau MVP) | Mọi người | UI-01, UI-02 | AT-40 |
+| UC-CAT-04 | Sản phẩm tương tự và mua kèm (thêm sau MVP) | Mọi người | UI-02 | AT-41 |
 
 ## 3. Đặc tả từng use case
 
@@ -169,6 +170,10 @@ Dưới phần giới thiệu, trang chủ có banner ba khuyến mãi tự chuy
 ### UC-CAT-03 — Lọc theo thông số
 
 Trang danh sách có cột "Lọc theo thông số" (điện thoại: gập dưới một nút). Mỗi thông số (ví dụ Hãng, Kết nối, DPI) là một nhóm ô chọn, cạnh mỗi giá trị là số sản phẩm đang bán có giá trị đó trong danh mục, từ khóa và khoảng giá hiện tại. Khách chọn một hay nhiều giá trị: trong một thông số là "hoặc", giữa các thông số là "và". Lựa chọn hiện thành nhãn có nút bỏ, được giữ trên địa chỉ trang (gửi link, tải lại vẫn còn) và đưa về trang 1. Thông số có hơn 6 giá trị hiện 6 giá trị đầu và nút "Xem thêm". Không tải được giá trị lọc thì cột này ẩn, danh sách vẫn dùng được. Trang chi tiết hiện bảng thông số. Admin được gợi ý tên thông số thường dùng để các sản phẩm ghi giống nhau. AT-40.
+
+### UC-CAT-04 — Sản phẩm tương tự và mua kèm
+
+Dưới mô tả và bảng thông số của trang chi tiết có kệ "Thường được mua cùng": tối đa 4 sản phẩm đang bán có mặt cùng sản phẩm này trong ít nhất 2 đơn đã hoàn thành trong 180 ngày qua, nhiều đơn trước. Tiếp theo là kệ "Sản phẩm tương tự": tối đa 4 sản phẩm đang bán cùng danh mục, giống thông số nhất rồi giá gần nhất, không lặp sản phẩm đã có ở kệ trên. Kệ không có sản phẩm hoặc không tải được thì ẩn. Khách không thấy ai mua gì hay mua bao nhiêu. AT-41.
 
 ## 4. Giới hạn và điểm phải review
 

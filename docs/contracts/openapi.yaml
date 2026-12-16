@@ -692,6 +692,41 @@
           "$ref": "#/components/responses/BadRequest"
         "503":
           "$ref": "#/components/responses/Unavailable"
+  "/products/{id}/bought-together":
+    "get":
+      "operationId": "get_products_id_bought_together"
+      "tags":
+        - "products"
+      "summary": "Ids of products in the same COMPLETED orders as this one in the last 180 days, only when at least 2 orders had both; most orders first; no figures (DEC-30)"
+      "security": []
+      "parameters":
+        -
+          "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+            "format": "uuid"
+        -
+          "name": "limit"
+          "in": "query"
+          "required": false
+          "schema":
+            "type": "integer"
+            "minimum": 1
+            "maximum": 8
+            "default": 4
+      "responses":
+        "200":
+          "description": "Success; an unknown product has an empty list"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/BoughtTogether"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
   "/admin/reports/revenue":
     "get":
       "operationId": "get_admin_reports_revenue"
@@ -1078,6 +1113,43 @@
           "$ref": "#/components/responses/NotFound"
         "409":
           "$ref": "#/components/responses/Conflict"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
+  "/products/{id}/related":
+    "get":
+      "operationId": "get_products_id_related"
+      "tags":
+        - "products"
+      "summary": "Other ACTIVE products of the same category: most specification values in common, then closest price, then newest (DEC-30)"
+      "security": []
+      "parameters":
+        -
+          "name": "id"
+          "in": "path"
+          "required": true
+          "schema":
+            "type": "string"
+            "format": "uuid"
+        -
+          "name": "limit"
+          "in": "query"
+          "required": false
+          "schema":
+            "type": "integer"
+            "minimum": 1
+            "maximum": 8
+            "default": 4
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/RelatedList"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "404":
+          "$ref": "#/components/responses/NotFound"
         "503":
           "$ref": "#/components/responses/Unavailable"
   "/categories":
@@ -2810,6 +2882,32 @@
         - "days"
         - "productIds"
       "additionalProperties": false
+    "BoughtTogether":
+      "type": "object"
+      "properties":
+        "days":
+          "type": "integer"
+          "minimum": 1
+        "productIds":
+          "type": "array"
+          "maxItems": 8
+          "items":
+            "type": "string"
+            "format": "uuid"
+      "required":
+        - "days"
+        - "productIds"
+      "additionalProperties": false
+    "RelatedList":
+      "type": "object"
+      "required":
+        - "items"
+      "properties":
+        "items":
+          "type": "array"
+          "maxItems": 8
+          "items":
+            "$ref": "#/components/schemas/Product"
     "RevenueTotals":
       "type": "object"
       "description": "COMPLETED orders of the range. revenueAmount = subtotal − discount + shipping; averageOrderAmount is rounded down, 0 without orders."

@@ -154,6 +154,8 @@ export const vi = {
     description: "Mô tả",
     noDescription: "Cửa hàng chưa thêm mô tả cho sản phẩm này.",
     specifications: "Thông số",
+    boughtTogether: "Thường được mua cùng",
+    related: "Sản phẩm tương tự",
   },
   reviews: {
     title: "Đánh giá của khách hàng",
