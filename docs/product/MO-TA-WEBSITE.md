@@ -111,6 +111,8 @@ Nếu giá hoặc lượng hàng đã thay đổi, website giải thích sản p
 
 ## 6. Chi tiết màn hình dành cho khách hàng
 
+**Nút chat với cửa hàng (DEC-34):** mọi trang của khu bán hàng (không có ở khu admin) có nút nổi "Chat với cửa hàng" ở góc dưới bên phải. Bấm vào mở danh sách "Chat qua Zalo" và "Chat qua Messenger"; mỗi mục mở ứng dụng hoặc trang web tương ứng ở tab mới. Phím Esc hoặc bấm "Đóng" thu lại. Mục nào cửa hàng chưa cấu hình thì không hiện; chưa cấu hình cả hai thì không có nút. Trang không tải script nào của Zalo hay Facebook.
+
 ### 6.1. Trang chủ và danh sách sản phẩm
 
 **Mục đích:** giúp khách nhanh chóng tìm thấy hàng muốn mua.

@@ -403,6 +403,14 @@ export const en: Messages = {
       failed: "Could not send it. Please try again later.",
     },
   },
+  chat: {
+    label: "Chat with the shop",
+    open: "Chat with us",
+    close: "Close",
+    hint: "The shop answers during opening hours.",
+    zalo: "Chat on Zalo",
+    messenger: "Chat on Messenger",
+  },
   account: {
     title: "My account",
     role: "Role",

@@ -406,6 +406,14 @@ export const vi = {
       failed: "Chưa gửi được. Vui lòng thử lại sau.",
     },
   },
+  chat: {
+    label: "Chat với cửa hàng",
+    open: "Chat với cửa hàng",
+    close: "Đóng",
+    hint: "Cửa hàng trả lời trong giờ làm việc.",
+    zalo: "Chat qua Zalo",
+    messenger: "Chat qua Messenger",
+  },
   account: {
     title: "Tài khoản của tôi",
     role: "Vai trò",
