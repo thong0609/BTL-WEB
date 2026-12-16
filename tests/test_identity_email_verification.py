@@ -43,7 +43,13 @@ def tokens(outbox):
 
 
 def register(client, email=EMAIL, **extra):
-    body = {"email": email, "fullName": "Khách Thử", "password": PASSWORD, **extra}
+    body = {
+        "email": email,
+        "fullName": "Khách Thử",
+        "password": PASSWORD,
+        "acceptedPolicyVersion": "2026-12-16",
+        **extra,
+    }
     return client.post(REGISTER, json=body)
 
 

@@ -9,6 +9,8 @@ export type AuthUser = {
   status: "ACTIVE" | "DISABLED";
   /** DEC-33: Order takes no order from a CUSTOMER until the email is verified. */
   emailVerified: boolean;
+  /** The privacy policy version the user agreed to; null when never asked (DEC-35). */
+  privacyPolicyVersion?: string | null;
 };
 
 export type TokenResponse = { accessToken: string; expiresIn: number; user: AuthUser };
@@ -165,12 +167,13 @@ export function createSessionManager(options: SessionOptions = {}) {
   }
 
   // Register only creates the account (201 User); the user then logs in (UC-ID-01). The
-  // verification email is written in `locale` (DEC-33).
-  function register(email: string, fullName: string, password: string, locale: Locale = "vi"): Promise<AuthUser> {
+  // verification email is written in `locale` (DEC-33). `acceptedPolicyVersion` is the version of
+  // the policies the person ticked "I agree" to (DEC-35).
+  function register(email: string, fullName: string, password: string, locale: Locale, acceptedPolicyVersion: string): Promise<AuthUser> {
     return request<AuthUser>("/auth/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, fullName, password, locale }),
+      body: JSON.stringify({ email, fullName, password, locale, acceptedPolicyVersion }),
     });
   }
 

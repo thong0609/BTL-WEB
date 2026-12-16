@@ -5,6 +5,7 @@ import { AuthCard } from "./auth-card";
 import { SignInMethods } from "./sign-in-methods";
 import { AddressBook } from "./address-book";
 import { EmailVerifyNotice } from "./email-verify-notice";
+import { PrivacyConsentNotice } from "./privacy-consent-notice";
 import { roleLabel, statusLabel } from "@/lib/auth/account";
 import { isActiveUser } from "@/lib/auth/guard";
 import { useAuth } from "@/lib/auth/provider";
@@ -80,6 +81,7 @@ export function AccountView() {
         </p>
       ) : null}
       <EmailVerifyNotice user={user} request={authorizedRequest} className="mt-6" />
+      {isActiveUser(user) ? <PrivacyConsentNotice user={user} request={authorizedRequest} className="mt-6" /> : null}
       <SignInMethods />
       {user.role === "CUSTOMER" && isActiveUser(user) ? <AddressBook /> : null}
       <button

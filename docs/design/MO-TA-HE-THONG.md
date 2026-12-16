@@ -188,6 +188,7 @@ Tài khoản khách và quản trị; chưa tách bảng role vì MVP chỉ có 
 | `full_name` | varchar(150) | Tên hiển thị; khác tên người nhận snapshot trên đơn. |
 | `role` | varchar(20) | CUSTOMER hoặc ADMIN. |
 | `status` | varchar(20) | ACTIVE hoặc DISABLED. |
+| `privacy_consent_at`, `privacy_policy_version` | timestamptz NULL, varchar(10) NULL | Lúc người dùng đồng ý với chính sách bảo mật và phiên bản (ngày) của chính sách đó (DEC-35, migration `0007`). Cùng NULL hoặc cùng có giá trị (CHECK `privacy_consent_complete`). |
 | `email_verified_at` | timestamptz, NULL | Lúc chủ tài khoản chứng minh được hộp thư (link xác minh, đặt lại mật khẩu, Google, ADMIN xác nhận); NULL là chưa xác minh (DEC-33). Không bao giờ xóa. |
 | `created_at` | timestamptz | Thời điểm tạo. |
 | `updated_at` | timestamptz | Lần cập nhật gần nhất. |

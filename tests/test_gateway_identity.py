@@ -52,6 +52,10 @@ ROUTES = [
     ("GET", "/api/v1/auth/google/start"),
     ("GET", "/api/v1/auth/google/callback"),
     ("POST", "/api/v1/auth/google/link/begin"),
+    ("POST", "/api/v1/auth/email/verify"),
+    ("POST", "/api/v1/users/me/email-verification"),
+    ("POST", "/api/v1/users/me/privacy-consent"),
+    ("POST", "/api/v1/admin/users/email-verification"),
 ]
 
 
@@ -382,7 +386,12 @@ def test_register_login_refresh_logout_through_gateway(identity_database):  # no
         results = {}
         results["register"] = await client.post(
             "/api/v1/auth/register",
-            json={"email": "buyer@example.com", "fullName": "Người Mua", "password": PASSWORD},
+            json={
+                "email": "buyer@example.com",
+                "fullName": "Người Mua",
+                "password": PASSWORD,
+                "acceptedPolicyVersion": "2026-12-16",
+            },
         )
         results["login"] = await client.post(
             "/api/v1/auth/login", json={"email": "buyer@example.com", "password": PASSWORD}

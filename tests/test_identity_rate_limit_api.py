@@ -141,7 +141,12 @@ class Harness:
         return self.client.post(LOGIN, json={"email": email, "password": password})
 
     def register(self, email: str = "new@example.com"):
-        body = {"email": email, "fullName": "Nguyễn An", "password": PASSWORD}
+        body = {
+            "email": email,
+            "fullName": "Nguyễn An",
+            "password": PASSWORD,
+            "acceptedPolicyVersion": "2026-12-16",
+        }
         return self.client.post(REGISTER, json=body)
 
     def link(self, *, user_id: UUID = USER_ID, password: str = "wrong-password", token=None):
@@ -501,7 +506,12 @@ def test_race_register_exactly_n_pass(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = make_settings(rate_limit_register_attempts=n)
 
     def send(client, _index):
-        body = {"email": "x@example.com", "fullName": "A", "password": PASSWORD}
+        body = {
+            "email": "x@example.com",
+            "fullName": "A",
+            "password": PASSWORD,
+            "acceptedPolicyVersion": "2026-12-16",
+        }
         return client.post(REGISTER, json=body)
 
     responses = run_concurrent(

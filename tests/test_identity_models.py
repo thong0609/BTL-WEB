@@ -262,7 +262,11 @@ def test_identity_runtime_migration_and_rotation(postgres_test):
                 "pk_users",
                 set(),
                 {"uq_users_email"},
-                {"ck_users_role_valid", "ck_users_status_valid"},
+                {
+                    "ck_users_role_valid",
+                    "ck_users_status_valid",
+                    "ck_users_privacy_consent_complete",
+                },
                 set(),
             ),
             (

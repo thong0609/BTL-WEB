@@ -203,6 +203,7 @@ def test_unknown_fields_are_still_refused_and_aliases_still_work(model):
     base = {"email": "a@example.com", "password": "correct horse battery"}
     if model is RegisterRequest:
         base["fullName"] = "A"
+        base["acceptedPolicyVersion"] = "2026-12-16"
     assert model.model_validate(base).email == "a@example.com"
     with pytest.raises(ValidationError):
         model.model_validate({**base, "role": "ADMIN"})
@@ -244,7 +245,10 @@ def assert_validation_error(response, field):
 
 def raw_json(email="user@example.com", full_name="An", password="correct horse battery"):
     """A request body with the given JSON-escaped values, so lone surrogates can be written."""
-    return f'{{"email":"{email}","fullName":"{full_name}","password":"{password}"}}'
+    return (
+        f'{{"email":"{email}","fullName":"{full_name}","password":"{password}",'
+        '"acceptedPolicyVersion":"2026-12-16"}'
+    )
 
 
 ESCAPED_BAD = ["a\\u0000b", "\\u0000", "ab\\u0000", "a\\ud800b", "\\udfff", "x\\udc00"]

@@ -104,7 +104,12 @@ def identity(identity_database):
 
 
 def register_body(**overrides):
-    body = {"email": "user@example.com", "fullName": "Nguyễn An", "password": PASSWORD}
+    body = {
+        "email": "user@example.com",
+        "fullName": "Nguyễn An",
+        "password": PASSWORD,
+        "acceptedPolicyVersion": "2026-12-16",
+    }
     body.update(overrides)
     return body
 
@@ -134,7 +139,16 @@ def test_register_creates_active_customer_with_hashed_password(identity):
     response = client.post("/api/v1/auth/register", json=register_body())
     assert response.status_code == 201
     body = response.json()
-    assert set(body) == {"id", "email", "fullName", "role", "status", "emailVerified"}
+    assert set(body) == {
+        "id",
+        "email",
+        "fullName",
+        "role",
+        "status",
+        "emailVerified",
+        "privacyPolicyVersion",
+    }
+    assert body["privacyPolicyVersion"] == "2026-12-16"
     assert body["emailVerified"] is False
     assert (body["email"], body["fullName"]) == ("user@example.com", "Nguyễn An")
     assert (body["role"], body["status"]) == ("CUSTOMER", "ACTIVE")
@@ -276,6 +290,7 @@ def test_login_returns_token_user_and_refresh_cookie(identity):
         "role": "CUSTOMER",
         "status": "ACTIVE",
         "emailVerified": False,
+        "privacyPolicyVersion": None,
     }
     assert response.headers["cache-control"] == "no-store"
 

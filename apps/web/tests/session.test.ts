@@ -36,10 +36,10 @@ test("login keeps the token in memory only and exposes just the user", async () 
 
 test("register only creates the account and does not start a session", async () => {
   const { manager, calls } = setup(() => user);
-  assert.deepEqual(await manager.register("a@example.com", "An", "secret-password"), user);
+  assert.deepEqual(await manager.register("a@example.com", "An", "secret-password", "vi", "2026-12-16"), user);
   assert.equal(manager.getState().status, "unknown");
   assert.equal(calls[0].path, "/auth/register");
-  assert.deepEqual(JSON.parse(String(calls[0].body)), { email: "a@example.com", fullName: "An", password: "secret-password", locale: "vi" });
+  assert.deepEqual(JSON.parse(String(calls[0].body)), { email: "a@example.com", fullName: "An", password: "secret-password", locale: "vi", acceptedPolicyVersion: "2026-12-16" });
 });
 
 test("restore: success authenticates, 401 becomes anonymous, network error keeps the state", async () => {

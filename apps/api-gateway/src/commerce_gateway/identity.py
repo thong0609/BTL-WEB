@@ -184,6 +184,11 @@ async def resend_verification(request: Request) -> Response:
     return await _forward(request, "/api/v1/users/me/email-verification")
 
 
+@router.post("/users/me/privacy-consent")
+async def privacy_consent(request: Request) -> Response:
+    return await _forward(request, "/api/v1/users/me/privacy-consent")
+
+
 @router.post("/admin/users/email-verification")
 async def admin_mark_verified(request: Request) -> Response:
     return await _forward(request, "/api/v1/admin/users/email-verification")
