@@ -831,6 +831,266 @@
           "$ref": "#/components/responses/Forbidden"
         "503":
           "$ref": "#/components/responses/Unavailable"
+  "/products/{productId}/questions":
+    "parameters":
+      -
+        "name": "productId"
+        "in": "path"
+        "required": true
+        "schema":
+          "type": "string"
+          "format": "uuid"
+    "get":
+      "operationId": "get_product_questions"
+      "tags":
+        - "products"
+      "summary": "Answered, visible questions of a product, latest answered first (DEC-31)"
+      "security": []
+      "parameters":
+        -
+          "name": "page"
+          "in": "query"
+          "required": false
+          "schema":
+            "type": "integer"
+            "minimum": 1
+            "maximum": 10000
+            "default": 1
+        -
+          "name": "pageSize"
+          "in": "query"
+          "required": false
+          "schema":
+            "type": "integer"
+            "minimum": 1
+            "maximum": 50
+            "default": 10
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/QuestionPage"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "404":
+          "$ref": "#/components/responses/NotFound"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
+  "/products/{productId}/questions/mine":
+    "parameters":
+      -
+        "name": "productId"
+        "in": "path"
+        "required": true
+        "schema":
+          "type": "string"
+          "format": "uuid"
+    "get":
+      "operationId": "get_my_product_questions"
+      "tags":
+        - "customer"
+      "summary": "The signed-in customer's questions on the product, answered or not, hidden included"
+      "security":
+        -
+          "bearerAuth": []
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/MyQuestions"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "404":
+          "$ref": "#/components/responses/NotFound"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
+    "post":
+      "operationId": "post_my_product_question"
+      "tags":
+        - "customer"
+      "summary": "Ask about a product on sale; at most 3 unanswered per customer and product (409 QUESTION_LIMIT)"
+      "security":
+        -
+          "bearerAuth": []
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/QuestionInput"
+      "responses":
+        "201":
+          "description": "Created"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/MyQuestion"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "404":
+          "$ref": "#/components/responses/NotFound"
+        "409":
+          "$ref": "#/components/responses/Conflict"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
+  "/admin/questions":
+    "get":
+      "operationId": "get_admin_questions"
+      "tags":
+        - "admin"
+      "summary": "All questions; PENDING oldest first, otherwise newest first"
+      "security":
+        -
+          "bearerAuth": []
+      "parameters":
+        -
+          "name": "page"
+          "in": "query"
+          "required": false
+          "schema":
+            "type": "integer"
+            "minimum": 1
+            "maximum": 10000
+            "default": 1
+        -
+          "name": "pageSize"
+          "in": "query"
+          "required": false
+          "schema":
+            "type": "integer"
+            "minimum": 1
+            "maximum": 100
+            "default": 20
+        -
+          "name": "state"
+          "in": "query"
+          "required": false
+          "schema":
+            "type": "string"
+            "enum":
+              - "PENDING"
+              - "ANSWERED"
+              - "HIDDEN"
+        -
+          "name": "productId"
+          "in": "query"
+          "required": false
+          "schema":
+            "type": "string"
+            "format": "uuid"
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AdminQuestionPage"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "404":
+          "$ref": "#/components/responses/NotFound"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
+  "/admin/questions/{questionId}/answer":
+    "parameters":
+      -
+        "name": "questionId"
+        "in": "path"
+        "required": true
+        "schema":
+          "type": "string"
+          "format": "uuid"
+    "put":
+      "operationId": "put_admin_question_answer"
+      "tags":
+        - "admin"
+      "summary": "Answer a question, or change the answer; the question then shows on the product page unless hidden"
+      "security":
+        -
+          "bearerAuth": []
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/AnswerInput"
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AdminQuestion"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "404":
+          "$ref": "#/components/responses/NotFound"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
+  "/admin/questions/{questionId}":
+    "parameters":
+      -
+        "name": "questionId"
+        "in": "path"
+        "required": true
+        "schema":
+          "type": "string"
+          "format": "uuid"
+    "patch":
+      "operationId": "patch_admin_question"
+      "tags":
+        - "admin"
+      "summary": "Hide or show a question"
+      "security":
+        -
+          "bearerAuth": []
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/QuestionModeration"
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AdminQuestion"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "404":
+          "$ref": "#/components/responses/NotFound"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
   "/admin/reviews/{reviewId}":
     "parameters":
       -
@@ -3186,6 +3446,210 @@
           "type": "boolean"
       "required":
         - "isHidden"
+      "additionalProperties": false
+    "QuestionInput":
+      "type": "object"
+      "properties":
+        "question":
+          "type": "string"
+          "minLength": 1
+          "maxLength": 500
+          "description": "Trimmed first"
+      "required":
+        - "question"
+      "additionalProperties": false
+    "AnswerInput":
+      "type": "object"
+      "properties":
+        "answer":
+          "type": "string"
+          "minLength": 1
+          "maxLength": 2000
+          "description": "Trimmed first"
+      "required":
+        - "answer"
+      "additionalProperties": false
+    "QuestionModeration":
+      "type": "object"
+      "properties":
+        "isHidden":
+          "type": "boolean"
+      "required":
+        - "isHidden"
+      "additionalProperties": false
+    "Question":
+      "type": "object"
+      "description": "As anyone sees it: no customer id, the author's shortened name only"
+      "properties":
+        "id":
+          "type": "string"
+          "format": "uuid"
+        "authorName":
+          "type":
+            - "string"
+            - "null"
+        "question":
+          "type": "string"
+        "answer":
+          "type":
+            - "string"
+            - "null"
+        "createdAt":
+          "type": "string"
+          "format": "date-time"
+        "answeredAt":
+          "type":
+            - "string"
+            - "null"
+          "format": "date-time"
+      "required":
+        - "id"
+        - "authorName"
+        - "question"
+        - "answer"
+        - "createdAt"
+        - "answeredAt"
+      "additionalProperties": false
+    "QuestionPage":
+      "type": "object"
+      "properties":
+        "items":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/Question"
+        "page":
+          "type": "integer"
+          "minimum": 1
+        "pageSize":
+          "type": "integer"
+          "minimum": 1
+          "maximum": 50
+        "total":
+          "type": "integer"
+          "minimum": 0
+      "required":
+        - "items"
+        - "page"
+        - "pageSize"
+        - "total"
+      "additionalProperties": false
+    "MyQuestion":
+      "type": "object"
+      "properties":
+        "id":
+          "type": "string"
+          "format": "uuid"
+        "authorName":
+          "type":
+            - "string"
+            - "null"
+        "question":
+          "type": "string"
+        "answer":
+          "type":
+            - "string"
+            - "null"
+        "createdAt":
+          "type": "string"
+          "format": "date-time"
+        "answeredAt":
+          "type":
+            - "string"
+            - "null"
+          "format": "date-time"
+        "isHidden":
+          "type": "boolean"
+      "required":
+        - "id"
+        - "authorName"
+        - "question"
+        - "answer"
+        - "createdAt"
+        - "answeredAt"
+        - "isHidden"
+      "additionalProperties": false
+    "MyQuestions":
+      "type": "object"
+      "properties":
+        "items":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/MyQuestion"
+        "canAsk":
+          "type": "boolean"
+          "description": "False once the customer has 3 unanswered questions on the product"
+      "required":
+        - "items"
+        - "canAsk"
+      "additionalProperties": false
+    "AdminQuestion":
+      "type": "object"
+      "properties":
+        "id":
+          "type": "string"
+          "format": "uuid"
+        "authorName":
+          "type":
+            - "string"
+            - "null"
+        "question":
+          "type": "string"
+        "answer":
+          "type":
+            - "string"
+            - "null"
+        "createdAt":
+          "type": "string"
+          "format": "date-time"
+        "answeredAt":
+          "type":
+            - "string"
+            - "null"
+          "format": "date-time"
+        "productId":
+          "type": "string"
+          "format": "uuid"
+        "productName":
+          "type": "string"
+        "customerId":
+          "type": "string"
+          "format": "uuid"
+        "isHidden":
+          "type": "boolean"
+      "required":
+        - "id"
+        - "authorName"
+        - "question"
+        - "answer"
+        - "createdAt"
+        - "answeredAt"
+        - "productId"
+        - "productName"
+        - "customerId"
+        - "isHidden"
+      "additionalProperties": false
+    "AdminQuestionPage":
+      "type": "object"
+      "properties":
+        "items":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/AdminQuestion"
+        "page":
+          "type": "integer"
+          "minimum": 1
+        "pageSize":
+          "type": "integer"
+          "minimum": 1
+          "maximum": 100
+        "total":
+          "type": "integer"
+          "minimum": 0
+      "required":
+        - "items"
+        - "page"
+        - "pageSize"
+        - "total"
       "additionalProperties": false
     "AddressInput":
       "type": "object"

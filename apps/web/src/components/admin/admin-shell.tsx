@@ -18,6 +18,7 @@ const ICONS: Record<AdminLink["key"], ReactNode> = {
   coupons: <><path d="M3.5 7.5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2V10a2 2 0 0 0 0 4v2.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V14a2 2 0 0 0 0-4V7.5Z" /><path d="m9.5 14.5 5-5" /><circle cx="9.75" cy="9.75" r=".9" /><circle cx="14.25" cy="14.25" r=".9" /></>,
   reports: <><path d="M4 20.5h16" /><rect x="5.5" y="12" width="3" height="6" rx=".75" /><rect x="10.5" y="7" width="3" height="11" rx=".75" /><rect x="15.5" y="9.5" width="3" height="8.5" rx=".75" /></>,
   reviews: <><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.5Z" /></>,
+  questions: <><path d="M4.5 5.5h15v10h-8l-4 3.5v-3.5h-3z" /><path d="M10 9a2 2 0 1 1 2.6 1.9c-.4.2-.6.5-.6.9v.2" /><path d="M12 13.6v.01" /></>,
   inventory: <><rect x="3.5" y="13" width="7.5" height="7.5" rx="1" /><rect x="13" y="13" width="7.5" height="7.5" rx="1" /><rect x="8.25" y="3.5" width="7.5" height="7.5" rx="1" /></>,
   system: <><circle cx="12" cy="12" r="3" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" /></>,
 };

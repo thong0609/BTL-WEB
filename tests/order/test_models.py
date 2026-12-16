@@ -19,6 +19,7 @@ TABLES = {
     "outbox_messages",
     "coupons",
     "product_reviews",
+    "product_questions",
 }
 
 

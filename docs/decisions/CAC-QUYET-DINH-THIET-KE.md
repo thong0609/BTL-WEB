@@ -26,6 +26,7 @@ Ngày lập 24/10/2026. Phân biệt **đã xác nhận bởi người dùng** v
 | DEC-28 | Trang chủ: cờ nổi bật ở Catalog, bán chạy công khai chỉ là danh sách id, đã xem lưu ở trình duyệt | Đề xuất | Bán chạy 30 ngày từ đơn COMPLETED; không lộ số lượng; đã xem chỉ giữ id trong localStorage |
 | DEC-29 | Lọc theo thông số: khớp đúng giá trị, giá trị lọc tính từ thông số đang có | Đề xuất | `spec=Key:Value`; cùng key là "hoặc", khác key là "và"; không tách giá trị; không thêm bảng |
 | DEC-30 | Sản phẩm tương tự ở Catalog; mua kèm ở Order, chỉ khi ít nhất 2 đơn có cả hai | Đề xuất | Tương tự: cùng danh mục, nhiều thông số trùng, giá gần; mua kèm: đơn COMPLETED 180 ngày, chỉ trả id |
+| DEC-31 | Hỏi đáp sản phẩm ở Order, chỉ hiện khi cửa hàng đã trả lời | Đề xuất | Khách đăng nhập mới hỏi; tối đa 3 câu chờ mỗi sản phẩm; Catalog xác nhận sản phẩm đang bán; admin trả lời, ẩn |
 
 ## Các mục cần chốt trong buổi khởi động
 
@@ -678,3 +679,28 @@ Trang chi tiết sản phẩm kết thúc ở bảng thông số và đánh giá
 - Cửa hàng mới chưa đủ đơn thì kệ mua kèm không hiện. Ngưỡng 2 đơn là tối thiểu; cửa hàng lớn nên nâng lên.
 - Chưa có: "mua kèm giảm giá" (combo), thêm cả nhóm vào giỏ một lần, gợi ý theo lịch sử từng khách.
 - Tài liệu: `docs/contracts/HTTP-API.md` (mục 3, 5I), `docs/contracts/openapi.yaml`. Test: `tests/test_catalog_related.py`, `tests/order/test_reports.py`, web `tests/related.test.ts`, `tests/browser/related.spec.ts`.
+
+### DEC-31 — Hỏi đáp sản phẩm ở Order, chỉ hiện khi cửa hàng đã trả lời
+
+- **Ngày:** 16/12/2026
+- **Người đề xuất:** Claude theo yêu cầu của thong0609 (kế hoạch nâng cấp, đợt 2)
+- **Người duyệt:** Chưa có
+- **Trạng thái:** PROPOSED
+
+#### Bối cảnh và vấn đề
+
+Khách muốn hỏi trước khi mua (có dùng được với Mac không, có kèm pin không). Đánh giá (DEC-25) chỉ dành cho người đã nhận hàng, nên cần một chỗ khác để hỏi. Một ô hỏi công khai dễ bị spam hoặc viết bậy, và cửa hàng chưa có người kiểm duyệt trước.
+
+#### Quyết định
+
+- Đặt ở Order, cạnh đánh giá: dùng chung cách xác thực khách/admin, tên rút gọn người viết ("T. H. Thông") và trang admin. Bảng `product_questions` (migration Order `0010_product_questions`).
+- Chỉ CUSTOMER đã đăng nhập được hỏi (`POST /products/{id}/questions/mine`, 1–500 ký tự sau khi bỏ khoảng trắng hai đầu). Order hỏi Catalog (`/internal/products/batch`) để chắc sản phẩm đang bán và chép tên sản phẩm cho trang admin; không bán thì 404, Catalog lỗi thì 503.
+- Mỗi khách có tối đa **3 câu chưa trả lời** cho một sản phẩm (409 `QUESTION_LIMIT`); đếm trong một transaction có khóa theo khách để hai lần gửi cùng lúc không vượt.
+- Câu hỏi **chỉ hiện công khai khi đã được trả lời và không bị ẩn** (`GET /products/{id}/questions`, trả lời mới nhất trước, cache công khai 60 giây). Người hỏi luôn thấy câu của mình kèm trạng thái chờ hoặc đã ẩn (`GET .../questions/mine`).
+- Admin: `GET /admin/questions?state=PENDING|ANSWERED|HIDDEN` (chờ trả lời: cũ nhất trước), `PUT /admin/questions/{id}/answer` (trả lời hoặc sửa, 1–2.000 ký tự), `PATCH /admin/questions/{id}` `{isHidden}`. Trang `/admin/questions` trong khu admin.
+
+#### Hệ quả
+
+- Câu hỏi không được trả lời thì không ai khác thấy; cửa hàng cần vào trang Hỏi đáp thường xuyên. Chưa có email báo cho khách khi có câu trả lời, chưa có đếm "chờ trả lời" ở trang tổng quan.
+- Khách không trả lời giúp nhau được, không sửa hay xóa được câu đã gửi (admin ẩn được).
+- Tài liệu: `docs/contracts/HTTP-API.md` (mục 3, 5, 5J), `docs/contracts/openapi.yaml`, `docs/design/MO-TA-HE-THONG.md` (F.16C). Test: `tests/order/test_questions.py`, web `tests/questions.test.ts`, `tests/browser/questions.spec.ts`.

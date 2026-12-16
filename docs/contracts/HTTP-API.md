@@ -87,6 +87,8 @@ Caller Catalog đang theo [OpenAPI internal dự thảo](catalog-internal.openap
 | GET | `/products/{id}/related?limit=` | Catalog public | `{items:[Product]}`: sản phẩm tương tự cùng danh mục; mục 5I |
 | GET | `/products/{id}/bought-together?limit=` | Order public | `{days, productIds}`: id thường được mua cùng (từ 2 đơn); mục 5I |
 | GET/PUT/DELETE | `/products/{id}/reviews/mine` | Order CUSTOMER | Đánh giá của chính mình: xem, viết hoặc sửa, xóa (204) |
+| GET | `/products/{id}/questions?page=&pageSize=` | Order public | `QuestionPage`: câu hỏi đã trả lời, đang hiện; mục 5J |
+| GET/POST | `/products/{id}/questions/mine` | Order CUSTOMER | Câu hỏi của chính mình (`MyQuestions`); đặt câu hỏi mới (201) |
 | POST | `/orders/quote` | Order CUSTOMER | Quote không giữ hàng |
 | POST | `/orders` | Order CUSTOMER | 202 + orderId |
 | GET | `/orders`, `/orders/{id}` | Order chủ đơn | Kể cả PROCESSING/REJECTED |
@@ -108,6 +110,9 @@ Caller Catalog đang theo [OpenAPI internal dự thảo](catalog-internal.openap
 | PATCH | `/admin/coupons/{id}` | Order ADMIN | Sửa hoặc tắt mã, cần `expectedVersion`; không đổi được mã và kiểu giảm |
 | GET | `/admin/reviews?page=&pageSize=&hidden=&productId=` | Order ADMIN | Mọi đánh giá kể cả đã ẩn, mới nhất trước |
 | PATCH | `/admin/reviews/{id}` | Order ADMIN | `{isHidden}`: ẩn hoặc hiện lại |
+| GET | `/admin/questions?page=&pageSize=&state=&productId=` | Order ADMIN | Mọi câu hỏi; `state` = PENDING (cũ nhất trước), ANSWERED, HIDDEN |
+| PUT | `/admin/questions/{id}/answer` | Order ADMIN | `{answer}`: trả lời hoặc sửa câu trả lời |
+| PATCH | `/admin/questions/{id}` | Order ADMIN | `{isHidden}`: ẩn hoặc hiện lại |
 | GET | `/admin/reports/revenue?from=&to=&groupBy=` | Order ADMIN | `RevenueReport`: doanh thu đơn COMPLETED theo ngày/tháng giờ Việt Nam, 10 sản phẩm bán chạy; mục 5F |
 | GET | `/admin/overview` | Gateway ADMIN | Tổng hợp đếm đơn và sắp hết hàng, có generatedAt |
 | GET/PUT | `/admin/demo/payment-scenario` | Payment ADMIN, chỉ môi trường demo | Cấu hình kịch bản mới, không sửa kết quả cũ |
@@ -172,6 +177,7 @@ Xác thực của Order: mỗi request có Bearer được Order kiểm bằng I
 | COUPON_USED_UP | 409 của quote/tạo đơn | Mã hết tổng lượt dùng |
 | COUPON_LIMIT_REACHED | 409 của quote/tạo đơn | Khách đã dùng hết số lượt của mình |
 | REVIEW_NOT_ALLOWED | 403 của `PUT /products/{id}/reviews/mine` | Khách chưa có đơn COMPLETED chứa sản phẩm này |
+| QUESTION_LIMIT | 409 của `POST /products/{id}/questions/mine` | Khách đã có 3 câu hỏi chưa trả lời cho sản phẩm này |
 | IDEMPOTENCY_CONFLICT | 409 | Không dùng key cũ cho payload mới |
 | ORDER_STATE_CONFLICT | 409 | Tải trạng thái mới |
 | STOCK_VERSION_CONFLICT | 409 | Tải tồn rồi xác nhận điều chỉnh lại |
@@ -346,6 +352,16 @@ DEC-30.
 
 - **`GET /products/{id}/related` (Catalog):** `limit` 1–8, mặc định 4; sai thì 400. Trả `{items:[Product]}` gồm sản phẩm ACTIVE khác cùng danh mục, nhiều thông số trùng (tên và giá trị) trước, rồi giá gần nhất, rồi mới nhất. Sản phẩm gốc không có hoặc không ACTIVE thì 404.
 - **`GET /products/{id}/bought-together` (Order, công khai):** `limit` 1–8, mặc định 4; sai thì 400. Trả `{days: 180, productIds}`: sản phẩm nằm chung đơn `COMPLETED` (hoàn thành trong 180 ngày qua) với sản phẩm này ở ít nhất 2 đơn, nhiều đơn trước. Không có số liệu. `Cache-Control: public, max-age=300`; database lỗi trả 503. Gateway chỉ chuyển tiếp `limit`, không kèm token.
+
+## 5J. Hỏi đáp sản phẩm (Order)
+
+DEC-31.
+
+- **`Question`:** `{id, authorName, question, answer, createdAt, answeredAt}`; không có `customerId`. `answer` và `answeredAt` là `null` khi chưa trả lời.
+- **`GET /products/{id}/questions`:** chỉ câu đã trả lời và không bị ẩn, trả lời mới nhất trước. `pageSize` 1–50, mặc định 10. `Cache-Control: public, max-age=60`. Gateway không kèm token.
+- **`GET .../questions/mine`:** `{items:[MyQuestion], canAsk}`; `MyQuestion` thêm `isHidden`. `canAsk` là `false` khi khách có 3 câu chưa trả lời. **`POST .../questions/mine`:** body `{question}` 1–500 ký tự sau khi bỏ khoảng trắng hai đầu; trả 201 `MyQuestion`. Sản phẩm không bán: 404; Catalog lỗi: 503; quá 3 câu chờ: 409 `QUESTION_LIMIT`. Tài khoản ADMIN gọi các route `mine` bị 403.
+- **Admin:** `GET /admin/questions` trả `{items:[AdminQuestion], page, pageSize, total}` (`pageSize` tối đa 100, mặc định 20); `AdminQuestion` thêm `productId`, `productName`, `customerId`, `isHidden`. `state=PENDING` (chưa trả lời, chưa ẩn; cũ nhất trước), `ANSWERED`, `HIDDEN`; không có `state` thì mọi câu, mới nhất trước. `PUT /admin/questions/{id}/answer` nhận `{answer}` 1–2.000 ký tự; `PATCH /admin/questions/{id}` nhận `{isHidden}`. Id không có trả 404.
+- Route khách và admin trả `Cache-Control: no-store`.
 
 ## 6. API nội bộ
 

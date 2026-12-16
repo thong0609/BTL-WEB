@@ -510,6 +510,67 @@ class ReviewModeration(RequestModel):
     is_hidden: StrictBool
 
 
+QuestionText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
+]
+AnswerText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
+class QuestionInput(RequestModel):
+    question: QuestionText
+
+
+class AnswerInput(RequestModel):
+    answer: AnswerText
+
+
+class QuestionModeration(RequestModel):
+    is_hidden: StrictBool
+
+
+class Question(ApiModel):
+    """As anyone sees it: no customer id, the author's shortened name only."""
+
+    id: UUID
+    author_name: str | None
+    question: str
+    answer: str | None
+    created_at: UtcDatetime
+    answered_at: UtcDatetime | None
+
+
+class QuestionPage(ApiModel):
+    items: list[Question]
+    page: Annotated[int, Field(strict=True, ge=1)]
+    page_size: Annotated[int, Field(strict=True, ge=1, le=50)]
+    total: NonnegativeInt
+
+
+class MyQuestion(Question):
+    # The admin hid it: the asker still sees it, nobody else does.
+    is_hidden: bool
+
+
+class MyQuestions(ApiModel):
+    items: list[MyQuestion]
+    # False once the customer has QUESTION_PENDING_MAX unanswered questions on the product.
+    can_ask: bool
+
+
+class AdminQuestion(Question):
+    product_id: UUID
+    product_name: str
+    customer_id: UUID
+    is_hidden: bool
+
+
+class AdminQuestionPage(ApiModel):
+    items: list[AdminQuestion]
+    page: Annotated[int, Field(strict=True, ge=1)]
+    page_size: Annotated[int, Field(strict=True, ge=1, le=100)]
+    total: NonnegativeInt
+
+
 # Revenue report (admin). Days are Vietnam days; money of COMPLETED orders only.
 ReportGroup = Literal["DAY", "MONTH"]
 

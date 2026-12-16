@@ -21,7 +21,7 @@ Ký hiệu: `[ ]` chưa làm · `[~]` đang làm · `[x]` xong (ghi số PR).
 - [x] **Trang chủ bán hàng** (T, #86): banner, sản phẩm nổi bật, bán chạy, đã xem gần đây.
 - [x] **Bảng thông số, lọc theo thông số** (TB, #87): DPI, kiểu kết nối, hãng.
 - [x] **Sản phẩm liên quan / mua kèm** (T, #88).
-- [ ] **Hỏi đáp dưới sản phẩm** (TB).
+- [x] **Hỏi đáp dưới sản phẩm** (TB, #89).
 - [ ] **Tra cứu đơn không cần đăng nhập** (T): bằng số điện thoại và mã đơn.
 - [ ] **Xác minh email khi đăng ký** (T).
 - [ ] **Nút chat Zalo / Messenger** (T).

@@ -13,6 +13,9 @@ from commerce_order.api.admin import router as admin_router
 from commerce_order.api.coupons import router as coupons_router
 from commerce_order.api.customer import router as customer_router
 from commerce_order.api.dependencies import TokenVerifier
+from commerce_order.api.questions import admin_router as question_admin_router
+from commerce_order.api.questions import customer_router as question_customer_router
+from commerce_order.api.questions import public_router as question_public_router
 from commerce_order.api.reports import public_router as best_sellers_router
 from commerce_order.api.reports import router as reports_router
 from commerce_order.api.reviews import admin_router as review_admin_router
@@ -52,9 +55,8 @@ def create_app(
         ):
             app.state.catalog_client = client
             app.state.identity_client = identity
-            app.state.quote_service = QuoteService(
-                CatalogClient(client, config.catalog_service_token), config.shipping_policy()
-            )
+            app.state.catalog = CatalogClient(client, config.catalog_service_token)
+            app.state.quote_service = QuoteService(app.state.catalog, config.shipping_policy())
             # An injected verifier (tests) wins; otherwise Identity vouches for every token.
             app.state.token_verifier = token_verifier or IdentityTokenVerifier(identity)
             try:
@@ -77,4 +79,7 @@ def create_app(
     app.include_router(review_admin_router)
     app.include_router(reports_router)
     app.include_router(best_sellers_router)
+    app.include_router(question_public_router)
+    app.include_router(question_customer_router)
+    app.include_router(question_admin_router)
     return app

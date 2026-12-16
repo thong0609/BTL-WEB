@@ -54,6 +54,7 @@ Khách chưa đăng nhập được xem hàng và dùng giỏ trên cùng trình
 | UC-CAT-02 | Trang chủ bán hàng (thêm sau MVP) | Mọi người xem; ADMIN chọn hàng nổi bật | UI-01, form sản phẩm của admin | AT-39 |
 | UC-CAT-03 | Lọc theo thông số (thêm sau MVP) | Mọi người | UI-01, UI-02 | AT-40 |
 | UC-CAT-04 | Sản phẩm tương tự và mua kèm (thêm sau MVP) | Mọi người | UI-02 | AT-41 |
+| UC-CAT-05 | Hỏi đáp dưới sản phẩm (thêm sau MVP) | Mọi người xem; CUSTOMER hỏi; ADMIN trả lời, ẩn | UI-02, trang Hỏi đáp của admin | AT-42 |
 
 ## 3. Đặc tả từng use case
 
@@ -174,6 +175,10 @@ Trang danh sách có cột "Lọc theo thông số" (điện thoại: gập dư�
 ### UC-CAT-04 — Sản phẩm tương tự và mua kèm
 
 Dưới mô tả và bảng thông số của trang chi tiết có kệ "Thường được mua cùng": tối đa 4 sản phẩm đang bán có mặt cùng sản phẩm này trong ít nhất 2 đơn đã hoàn thành trong 180 ngày qua, nhiều đơn trước. Tiếp theo là kệ "Sản phẩm tương tự": tối đa 4 sản phẩm đang bán cùng danh mục, giống thông số nhất rồi giá gần nhất, không lặp sản phẩm đã có ở kệ trên. Kệ không có sản phẩm hoặc không tải được thì ẩn. Khách không thấy ai mua gì hay mua bao nhiêu. AT-41.
+
+### UC-CAT-05 — Hỏi đáp dưới sản phẩm
+
+Trang chi tiết có khu "Hỏi đáp" dưới phần đánh giá: các câu hỏi đã được cửa hàng trả lời (5 câu đầu, bấm "Xem thêm câu hỏi" để tải tiếp), mỗi câu ghi tên rút gọn người hỏi, ngày hỏi, câu trả lời và ngày trả lời. Khách chưa đăng nhập được mời đăng nhập. Khách đã đăng nhập gõ câu hỏi (tối đa 500 ký tự) và gửi; câu hỏi chỉ hiện cho người khác sau khi cửa hàng trả lời, còn người hỏi thấy ngay ở "Câu hỏi của bạn" kèm "đang chờ trả lời". Mỗi khách có tối đa 3 câu chờ trả lời cho một sản phẩm. Sản phẩm không còn bán thì không nhận câu hỏi. ADMIN mở `/admin/questions`, mặc định thấy các câu chờ trả lời (cũ nhất trước), trả lời hoặc sửa câu trả lời, ẩn hoặc hiện lại; câu bị ẩn không hiện cho khách khác. AT-42.
 
 ## 4. Giới hạn và điểm phải review
 
