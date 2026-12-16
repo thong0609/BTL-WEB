@@ -96,7 +96,7 @@ class Product(CreatedAtMixin, UpdatedAtMixin, Base):
     currency: Mapped[str] = mapped_column(String(3), server_default=text("'VND'"))
     status: Mapped[str] = mapped_column(String(20), server_default=text("'DRAFT'"))
     # Shown in the home page's "featured" shelf (migration 0006_featured_products).
-    is_featured: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    is_featured: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     version: Mapped[int] = mapped_column(Integer, server_default=text("0"))
     # Lowercase, accent-free name and SKU kept by PostgreSQL (migration 0003_product_search).
     search_text: Mapped[str | None] = mapped_column(

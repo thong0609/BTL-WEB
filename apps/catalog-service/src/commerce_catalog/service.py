@@ -99,7 +99,7 @@ def product_view(
         sale_ends_at=reference[1] if reference else None,
         currency="VND",
         status=cast(ProductStatus, product.status),
-        is_featured=product.is_featured,
+        is_featured=bool(product.is_featured),
         version=product.version,
         images=[image_view(img) for img in ordered_images],
         availability=availability,
