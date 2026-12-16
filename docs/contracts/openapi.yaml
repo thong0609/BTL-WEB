@@ -1456,6 +1456,34 @@
           "$ref": "#/components/responses/Conflict"
         "503":
           "$ref": "#/components/responses/Unavailable"
+  "/order-lookup":
+    "post":
+      "operationId": "post_order_lookup"
+      "tags":
+        - "orders"
+      "summary": "Find an order without signing in by its number and the delivery phone; a wrong pair answers like an unknown order; 5 failed tries per order number in 15 minutes, then 429 (DEC-32)"
+      "security": []
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/OrderLookupInput"
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/TrackedOrder"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "404":
+          "$ref": "#/components/responses/NotFound"
+        "429":
+          "$ref": "#/components/responses/RateLimited"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
   "/orders/quote":
     "post":
       "operationId": "post_orders_quote"
@@ -3125,6 +3153,117 @@
         - "comment"
         - "createdAt"
         - "updatedAt"
+      "additionalProperties": false
+    "OrderLookupInput":
+      "type": "object"
+      "properties":
+        "orderNumber":
+          "type": "string"
+          "minLength": 1
+          "maxLength": 64
+          "description": "As printed in the confirmation email; case, spaces, dashes and a leading '#' are ignored"
+        "phone":
+          "type": "string"
+          "minLength": 8
+          "maxLength": 30
+          "description": "Delivery phone; only digits are compared, +84 counts as a leading 0"
+      "required":
+        - "orderNumber"
+        - "phone"
+      "additionalProperties": false
+    "TrackedItem":
+      "type": "object"
+      "properties":
+        "name":
+          "type": "string"
+        "quantity":
+          "type": "integer"
+          "minimum": 1
+        "lineTotalAmount":
+          "type": "string"
+          "pattern": "^[0-9]+$"
+      "required":
+        - "name"
+        - "quantity"
+        - "lineTotalAmount"
+      "additionalProperties": false
+    "TrackedStep":
+      "type": "object"
+      "properties":
+        "toStatus":
+          "$ref": "#/components/schemas/OrderStatus"
+        "createdAt":
+          "type": "string"
+          "format": "date-time"
+      "required":
+        - "toStatus"
+        - "createdAt"
+      "additionalProperties": false
+    "TrackedOrder":
+      "type": "object"
+      "description": "A looked-up order: no address, phone, note, ids or reasons; the recipient name is shortened"
+      "properties":
+        "orderNumber":
+          "type": "string"
+        "status":
+          "$ref": "#/components/schemas/OrderStatus"
+        "paymentMethod":
+          "type": "string"
+          "enum":
+            - "COD"
+            - "SIMULATED"
+            - "PAYOS"
+        "paymentStatus":
+          "oneOf":
+            -
+              "$ref": "#/components/schemas/PaymentStatus"
+            -
+              "type": "null"
+        "recipientName":
+          "type":
+            - "string"
+            - "null"
+          "example": "K. T. A"
+        "items":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/TrackedItem"
+        "subtotalAmount":
+          "type": "string"
+          "pattern": "^[0-9]+$"
+        "shippingFeeAmount":
+          "type": "string"
+          "pattern": "^[0-9]+$"
+        "discountAmount":
+          "type": "string"
+          "pattern": "^[0-9]+$"
+        "totalAmount":
+          "type": "string"
+          "pattern": "^[0-9]+$"
+        "currency":
+          "type": "string"
+          "const": "VND"
+        "createdAt":
+          "type": "string"
+          "format": "date-time"
+        "history":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/TrackedStep"
+      "required":
+        - "orderNumber"
+        - "status"
+        - "paymentMethod"
+        - "paymentStatus"
+        - "recipientName"
+        - "items"
+        - "subtotalAmount"
+        - "shippingFeeAmount"
+        - "discountAmount"
+        - "totalAmount"
+        - "currency"
+        - "createdAt"
+        - "history"
       "additionalProperties": false
     "BestSellers":
       "type": "object"

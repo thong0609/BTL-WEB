@@ -13,6 +13,7 @@ from commerce_order.api.admin import router as admin_router
 from commerce_order.api.coupons import router as coupons_router
 from commerce_order.api.customer import router as customer_router
 from commerce_order.api.dependencies import TokenVerifier
+from commerce_order.api.lookup import router as lookup_router
 from commerce_order.api.questions import admin_router as question_admin_router
 from commerce_order.api.questions import customer_router as question_customer_router
 from commerce_order.api.questions import public_router as question_public_router
@@ -24,6 +25,7 @@ from commerce_order.api.reviews import public_router as review_public_router
 from commerce_order.clients.catalog import CatalogClient
 from commerce_order.clients.identity import IdentityTokenVerifier
 from commerce_order.db import SPEC
+from commerce_order.services.lookup import LookupLimiter
 from commerce_order.services.quote import QuoteService
 from commerce_order.settings import Settings
 
@@ -71,6 +73,8 @@ def create_app(
         ),
     )
     app.state.token_verifier = token_verifier
+    app.state.lookup_limiter = LookupLimiter()
+    app.include_router(lookup_router)
     app.include_router(customer_router)
     app.include_router(admin_router)
     app.include_router(coupons_router)

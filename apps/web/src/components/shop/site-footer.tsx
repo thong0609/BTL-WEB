@@ -24,6 +24,7 @@ export async function SiteFooter() {
           <h2 className="font-sans text-sm font-semibold tracking-normal text-ink">{m.footer.account}</h2>
           <ul className="mt-3 space-y-2">
             <li><Link href="/orders" className={link}>{m.footer.myOrders}</Link></li>
+            <li><Link href="/track" className={link}>{m.footer.trackOrder}</Link></li>
             <li><Link href="/account" className={link}>{m.footer.accountInfo}</Link></li>
           </ul>
         </div>

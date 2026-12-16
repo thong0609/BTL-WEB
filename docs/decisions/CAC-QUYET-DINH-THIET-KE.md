@@ -27,6 +27,7 @@ Ngày lập 24/10/2026. Phân biệt **đã xác nhận bởi người dùng** v
 | DEC-29 | Lọc theo thông số: khớp đúng giá trị, giá trị lọc tính từ thông số đang có | Đề xuất | `spec=Key:Value`; cùng key là "hoặc", khác key là "và"; không tách giá trị; không thêm bảng |
 | DEC-30 | Sản phẩm tương tự ở Catalog; mua kèm ở Order, chỉ khi ít nhất 2 đơn có cả hai | Đề xuất | Tương tự: cùng danh mục, nhiều thông số trùng, giá gần; mua kèm: đơn COMPLETED 180 ngày, chỉ trả id |
 | DEC-31 | Hỏi đáp sản phẩm ở Order, chỉ hiện khi cửa hàng đã trả lời | Đề xuất | Khách đăng nhập mới hỏi; tối đa 3 câu chờ mỗi sản phẩm; Catalog xác nhận sản phẩm đang bán; admin trả lời, ẩn |
+| DEC-32 | Tra cứu đơn không cần đăng nhập bằng mã đơn và số điện thoại | Đề xuất | Trả lời giống nhau khi sai mã hoặc sai số; 5 lần sai mỗi mã trong 15 phút; chỉ trả thông tin không riêng tư |
 
 ## Các mục cần chốt trong buổi khởi động
 
@@ -704,3 +705,28 @@ Khách muốn hỏi trước khi mua (có dùng được với Mac không, có k
 - Câu hỏi không được trả lời thì không ai khác thấy; cửa hàng cần vào trang Hỏi đáp thường xuyên. Chưa có email báo cho khách khi có câu trả lời, chưa có đếm "chờ trả lời" ở trang tổng quan.
 - Khách không trả lời giúp nhau được, không sửa hay xóa được câu đã gửi (admin ẩn được).
 - Tài liệu: `docs/contracts/HTTP-API.md` (mục 3, 5, 5J), `docs/contracts/openapi.yaml`, `docs/design/MO-TA-HE-THONG.md` (F.16C). Test: `tests/order/test_questions.py`, web `tests/questions.test.ts`, `tests/browser/questions.spec.ts`.
+
+### DEC-32 — Tra cứu đơn không cần đăng nhập bằng mã đơn và số điện thoại
+
+- **Ngày:** 16/12/2026
+- **Người đề xuất:** Claude theo yêu cầu của thong0609 (kế hoạch nâng cấp, đợt 2)
+- **Người duyệt:** Chưa có
+- **Trạng thái:** PROPOSED
+
+#### Bối cảnh và vấn đề
+
+Khách thường quên mật khẩu, hoặc người nhận hàng không phải chủ tài khoản, nhưng vẫn muốn biết đơn đang ở đâu. Trước đây chỉ xem được đơn sau khi đăng nhập. Mở tra cứu cho người không đăng nhập thì phải tránh hai rủi ro: đoán mã đơn để xem đơn người khác, và lộ thông tin riêng (địa chỉ, số điện thoại).
+
+#### Quyết định
+
+- Trang `/track` (liên kết ở trang chủ và chân trang) gọi `POST /order-lookup` của Order qua Gateway, không cần token. Phải khớp **cả** mã đơn (32 ký tự hex từ UUID ngẫu nhiên, có trong email xác nhận) **và** số điện thoại nhận hàng. Chuẩn hóa: mã không phân biệt hoa thường, bỏ khoảng trắng, `-`, `#`; số điện thoại chỉ so chữ số, `+84` coi như `0`.
+- Sai mã hay sai số đều trả cùng một 404, cùng message.
+- Đếm số lần sai **theo mã đơn** (khóa là SHA-256 của mã đã chuẩn hóa): 5 lần sai trong 15 phút thì mã đó bị từ chối 429 `RATE_LIMITED` đến hết cửa sổ, kể cả khi số điện thoại đúng. Như vậy người biết mã không thể thử lần lượt từng số điện thoại. Bộ đếm trong bộ nhớ tiến trình, giữ tối đa 10.000 mã gần nhất.
+- Kết quả chỉ có thông tin không riêng tư: trạng thái, lịch sử trạng thái (không lý do), sản phẩm, tiền, phương thức thanh toán, tên người nhận rút gọn. Không trả địa chỉ, số điện thoại, ghi chú, id. Không cache (`no-store`). Không có thao tác nào (hủy, thanh toán lại): muốn thao tác thì đăng nhập.
+
+#### Hệ quả
+
+- Ai có email xác nhận và biết số điện thoại thì xem được trạng thái đơn; đó là chủ ý.
+- Bộ đếm không dùng chung giữa nhiều bản Order và mất khi khởi động lại; với một bản Order như hiện nay là đủ. Không đếm theo IP: sau proxy và mạng di động nhiều khách dùng chung một IP, còn kẻ dò thì đổi IP dễ dàng.
+- Khóa một mã 15 phút có thể làm phiền chủ đơn nếu người khác cố tình thử sai mã của họ; chủ đơn vẫn đăng nhập để xem được.
+- Tài liệu: `docs/contracts/HTTP-API.md` (mục 3, 5K), `docs/contracts/openapi.yaml`. Test: `tests/order/test_lookup.py`, web `tests/track.test.ts`, `tests/browser/track.spec.ts`.

@@ -64,7 +64,7 @@ export default function HomePage() {
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
               <Link href="/products" className="btn-primary px-6">{m.home.browseAll}</Link>
-              <Link href="/orders" className="text-link text-sm">{m.home.trackOrders}</Link>
+              <Link href="/track" className="text-link text-sm">{m.home.trackOrders}</Link>
             </div>
             <ul className="mt-10 grid max-w-md grid-cols-2 gap-6 border-t border-rule pt-6 text-sm">
               <li>
