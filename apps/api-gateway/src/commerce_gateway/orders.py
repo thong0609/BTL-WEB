@@ -146,6 +146,13 @@ async def admin_order_action(
     return await _forward(request, f"/api/v1/admin/orders/{id}/{action}")
 
 
+@router.get("/best-sellers")
+async def best_sellers(request: Request) -> Response:
+    return await _forward(
+        request, "/api/v1/best-sellers", allowed_queries=frozenset({"limit"}), public=True
+    )
+
+
 @router.get("/admin/reports/revenue")
 async def admin_revenue_report(request: Request) -> Response:
     return await _forward(

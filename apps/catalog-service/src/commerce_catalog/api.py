@@ -83,6 +83,7 @@ async def list_products_public(
     min_price: Annotated[str | None, Query(alias="minPrice", pattern=r"^[0-9]+$")] = None,
     max_price: Annotated[str | None, Query(alias="maxPrice", pattern=r"^[0-9]+$")] = None,
     sort: Annotated[SortOrder | None, Query()] = None,
+    featured: Annotated[bool | None, Query()] = None,
 ) -> Page[ProductOut]:
     min_p, max_p = service.parse_price_query(min_price, max_price)
     async with open_db_session(request) as session:
@@ -97,6 +98,7 @@ async def list_products_public(
             sort=sort,
             page=page,
             page_size=page_size,
+            featured=featured,
         )
     page_result.items = await with_availability(request, page_result.items)
     return page_result
@@ -192,6 +194,7 @@ async def list_products_admin(
     min_price: Annotated[str | None, Query(alias="minPrice", pattern=r"^[0-9]+$")] = None,
     max_price: Annotated[str | None, Query(alias="maxPrice", pattern=r"^[0-9]+$")] = None,
     sort: Annotated[SortOrder | None, Query()] = None,
+    featured: Annotated[bool | None, Query()] = None,
     status: Annotated[ProductStatus | None, Query()] = None,
 ) -> Page[ProductOut]:
     min_p, max_p = service.parse_price_query(min_price, max_price)
@@ -207,6 +210,7 @@ async def list_products_admin(
             sort=sort,
             page=page,
             page_size=page_size,
+            featured=featured,
         )
     page_result.items = await with_availability(request, page_result.items)
     return page_result

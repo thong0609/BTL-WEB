@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from commerce_backend_common.errors import ServiceError
 from commerce_order.api.schemas import (
+    BestSellers,
     ReportGroup,
     RevenuePoint,
     RevenueReport,
@@ -68,9 +69,31 @@ def _bounds(start: date, end: date) -> tuple[datetime, datetime]:
     return first, after
 
 
+BEST_SELLER_DAYS: Final = 30
+BEST_SELLER_LIMIT: Final = 12
+
+
 class RevenueReports:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
+
+    async def best_sellers(self, limit: int) -> BestSellers:
+        """For the home page: the products sold most in the last 30 days, without the figures."""
+        since = func.now() - timedelta(days=BEST_SELLER_DAYS)
+        quantity = func.sum(OrderItem.quantity)
+        query = (
+            select(OrderItem.product_id)
+            .join(Order, Order.id == OrderItem.order_id)
+            .where(Order.status == OrderStatus.COMPLETED, Order.completed_at >= since)
+            .group_by(OrderItem.product_id)
+            .order_by(
+                quantity.desc(), func.count(func.distinct(Order.id)).desc(), OrderItem.product_id
+            )
+            .limit(limit)
+        )
+        async with self.session.begin():
+            ids = list((await self.session.scalars(query)).all())
+        return BestSellers(days=BEST_SELLER_DAYS, product_ids=ids)
 
     async def revenue(
         self, actor: Actor, start: date, end: date, group: ReportGroup

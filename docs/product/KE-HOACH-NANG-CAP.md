@@ -18,7 +18,7 @@ Ký hiệu: `[ ]` chưa làm · `[~]` đang làm · `[x]` xong (ghi số PR).
 
 ## Đợt 2: Làm trang giống thật hơn
 
-- [ ] **Trang chủ bán hàng** (T): banner, sản phẩm nổi bật, bán chạy, đã xem gần đây.
+- [x] **Trang chủ bán hàng** (T, #86): banner, sản phẩm nổi bật, bán chạy, đã xem gần đây.
 - [ ] **Bảng thông số, lọc theo thông số** (TB): DPI, kiểu kết nối, hãng.
 - [ ] **Sản phẩm liên quan / mua kèm** (T).
 - [ ] **Hỏi đáp dưới sản phẩm** (TB).

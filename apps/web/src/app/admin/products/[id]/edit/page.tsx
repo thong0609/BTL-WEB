@@ -49,6 +49,7 @@ export default function EditProductPage() {
   const locale = useLocale();
   const [description, setDescription] = useState("");
   const [status, setStatus] = useState<ProductStatus>("DRAFT");
+  const [featured, setFeatured] = useState(false);
   const [specs, setSpecs] = useState<{ key: string; value: string }[]>([{ key: "", value: "" }]);
 
   useEffect(() => {
@@ -72,6 +73,7 @@ export default function EditProductPage() {
           setRecentLowest(prod.recentLowestPriceAmount ?? null);
           setDescription(prod.description || "");
           setStatus(prod.status);
+          setFeatured(prod.isFeatured === true);
           if (prod.specifications && Object.keys(prod.specifications).length > 0) {
             setSpecs(
               Object.entries(prod.specifications).map(([key, value]) => ({ key, value }))
@@ -152,6 +154,7 @@ export default function EditProductPage() {
         currency: "VND",
         description: description.trim(),
         status,
+        isFeatured: featured,
         specifications: specificationsObj,
       };
 
@@ -318,6 +321,10 @@ export default function EditProductPage() {
                   <option value="DISCONTINUED">{f.statuses.DISCONTINUED}</option>
                 </select>
               </div>
+              <label className="flex items-start gap-2 text-sm sm:col-span-2">
+                <input type="checkbox" checked={featured} onChange={(e) => setFeatured(e.target.checked)} className="mt-1" />
+                <span><span className="font-semibold">{f.featured}</span> <span className="block text-xs text-neutral-600">{f.featuredHint}</span></span>
+              </label>
             </div>
 
             <div>

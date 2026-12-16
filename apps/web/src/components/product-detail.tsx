@@ -20,6 +20,7 @@ import {
   fetchProductBySlug,
   fetchProductDetail,
 } from "@/lib/catalog";
+import { rememberViewed } from "@/lib/home";
 import { productPath } from "@/lib/seo";
 
 type Lookup = { kind: "slug" | "id"; value: string };
@@ -51,6 +52,7 @@ export function ProductDetail({ initial, lookup }: { initial?: Product; lookup: 
           // An older link: show the product's current address without loading the page again.
           if (window.location.pathname !== productPath(prod)) window.history.replaceState(null, "", productPath(prod));
           setProduct(prod);
+          rememberViewed(prod.id);
           setCategories(catRes.items);
           setActiveImageIdx(0);
           setError(null);

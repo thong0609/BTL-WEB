@@ -82,6 +82,23 @@ export const en: Messages = {
     feeText: "See the total before you order; large orders ship free.",
     loadFailed: "We could not load products. Check your connection and reload the page.",
     seeAll: "See all",
+    featured: "Featured",
+    bestSellers: "Best sellers",
+    recent: "Recently viewed",
+    banners: {
+      label: "Promotions",
+      carousel: "carousel",
+      slide: "promotion",
+      position: (n: number, total: number) => `${n} of ${total}`,
+      goTo: (n: number) => `Show promotion ${n}`,
+      pause: "Pause",
+      play: "Play",
+      slides: {
+        cod: { kicker: "Nationwide delivery", title: "Check your order, then pay", text: "Order online, get it delivered and pay on delivery. Larger orders ship free.", cta: "Shop now" },
+        keyboards: { kicker: "Your desk", title: "Mechanical keyboards for every typist", text: "From quiet switches for the office to tactile ones for gaming, chosen by clear specifications.", cta: "See keyboards" },
+        coupons: { kicker: "Offers", title: "Enter a discount code at checkout", text: "Have a code? Enter it when you order and it comes straight off the goods.", cta: "See what is new" },
+      },
+    },
     deskMat: "Ideas for your desk",
   },
   products: {
@@ -838,6 +855,8 @@ export const en: Messages = {
       addSpec: "+ Add a specification",
       specName: "Specification name",
       specValue: "Value",
+      featured: "Featured product",
+      featuredHint: "Shown in the home page's \"Featured\" shelf while it is on sale.",
       statuses: {
         DRAFT: "DRAFT (Draft, not on sale)",
         ACTIVE: "ACTIVE (On sale to the public)",

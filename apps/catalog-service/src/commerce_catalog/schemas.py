@@ -161,6 +161,7 @@ class ProductOut(ApiModel):
     recent_lowest_price_amount: MoneyAmount | None = None
     currency: Literal["VND"]
     status: ProductStatus
+    is_featured: bool = False
     version: int
     images: list[ImageOut]
     availability: AvailabilityStatus
@@ -190,6 +191,7 @@ class ProductInput(ApiModel):
     price_amount: PriceInput
     currency: Literal["VND"] = "VND"
     status: ProductStatus = "DRAFT"
+    is_featured: StrictBool = False
 
     @field_validator("sku")
     @classmethod
@@ -227,6 +229,7 @@ class ProductPatch(ApiModel):
     price_amount: PriceInput | None = None
     currency: Literal["VND"] | None = None
     status: ProductStatus | None = None
+    is_featured: StrictBool | None = None
     expected_version: NonnegativeInt
     image_ids: Annotated[list[UUID], Field(max_length=5)] | None = None
 

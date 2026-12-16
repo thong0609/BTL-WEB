@@ -652,8 +652,11 @@ def test_full_catalog_lifecycle_and_edge_cases(
         sort: str | None,
         page: int,
         page_size: int,
+        featured: bool | None = None,
     ) -> service.Page[service.ProductOut]:
         items = list(prods.values())
+        if featured is not None:
+            items = [p for p in items if bool(p.is_featured) is featured]
         if not admin:
             items = [p for p in items if p.status == "ACTIVE"]
         elif status is not None:

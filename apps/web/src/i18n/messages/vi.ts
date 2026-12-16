@@ -84,6 +84,23 @@ export const vi = {
     feeText: "Thấy tổng tiền trước khi đặt; đơn lớn được miễn phí giao.",
     loadFailed: "Chưa tải được sản phẩm. Kiểm tra kết nối rồi tải lại trang.",
     seeAll: "Xem tất cả",
+    featured: "Nổi bật",
+    bestSellers: "Bán chạy",
+    recent: "Bạn đã xem gần đây",
+    banners: {
+      label: "Khuyến mãi",
+      carousel: "băng chuyền",
+      slide: "khuyến mãi",
+      position: (n: number, total: number) => `${n} / ${total}`,
+      goTo: (n: number) => `Xem khuyến mãi ${n}`,
+      pause: "Tạm dừng",
+      play: "Chạy tiếp",
+      slides: {
+        cod: { kicker: "Giao toàn quốc", title: "Kiểm tra hàng rồi mới trả tiền", text: "Đặt online, nhận hàng tại nhà và thanh toán khi nhận. Đơn lớn được miễn phí giao hàng.", cta: "Mua sắm ngay" },
+        keyboards: { kicker: "Góc làm việc", title: "Bàn phím cơ cho mọi kiểu gõ", text: "Từ switch êm cho văn phòng đến switch nảy cho game thủ, chọn theo thông số rõ ràng.", cta: "Xem bàn phím" },
+        coupons: { kicker: "Ưu đãi", title: "Nhập mã giảm giá khi đặt hàng", text: "Có mã khuyến mãi? Nhập ở bước đặt hàng để được trừ thẳng vào tiền hàng.", cta: "Xem hàng mới" },
+      },
+    },
     deskMat: "Gợi ý cho bàn làm việc",
   },
   products: {
@@ -841,6 +858,8 @@ export const vi = {
       addSpec: "+ Thêm dòng thông số",
       specName: "Tên thông số",
       specValue: "Giá trị",
+      featured: "Sản phẩm nổi bật",
+      featuredHint: "Hiện ở mục \"Nổi bật\" trên trang chủ khi sản phẩm đang bán.",
       statuses: {
         DRAFT: "DRAFT (Bản nháp - Chưa bán)",
         ACTIVE: "ACTIVE (Hiển thị bán công khai)",
