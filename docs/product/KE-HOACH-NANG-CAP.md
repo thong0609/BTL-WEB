@@ -22,7 +22,7 @@ Ký hiệu: `[ ]` chưa làm · `[~]` đang làm · `[x]` xong (ghi số PR).
 - [x] **Bảng thông số, lọc theo thông số** (TB, #87): DPI, kiểu kết nối, hãng.
 - [x] **Sản phẩm liên quan / mua kèm** (T, #88).
 - [x] **Hỏi đáp dưới sản phẩm** (TB, #89).
-- [ ] **Tra cứu đơn không cần đăng nhập** (T): bằng số điện thoại và mã đơn.
+- [x] **Tra cứu đơn không cần đăng nhập** (T, #90): bằng số điện thoại và mã đơn. Trang `/track`; sai mã hay sai số trả lời như nhau; 5 lần sai mỗi mã trong 15 phút thì chặn; không lộ địa chỉ, số điện thoại (DEC-32).
 - [ ] **Xác minh email khi đăng ký** (T).
 - [ ] **Nút chat Zalo / Messenger** (T).
 - [ ] **Trang chính sách**: điều khoản, bảo mật, đổi trả, giao hàng; xin đồng ý xử lý dữ liệu cá nhân (T).

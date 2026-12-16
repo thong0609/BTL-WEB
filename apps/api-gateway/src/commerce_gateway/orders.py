@@ -82,6 +82,12 @@ async def _forward(
     return JSONResponse(body, status_code=upstream.status_code, headers={"Cache-Control": cache})
 
 
+# Finding an order without signing in (DEC-32): no token is forwarded.
+@router.post("/order-lookup")
+async def order_lookup(request: Request) -> Response:
+    return await _forward(request, "/api/v1/order-lookup", queries=False, public=True)
+
+
 @router.post("/orders/quote")
 async def order_quote(request: Request) -> Response:
     return await _forward(request, "/api/v1/orders/quote")

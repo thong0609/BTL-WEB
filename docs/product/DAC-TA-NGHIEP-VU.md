@@ -50,6 +50,7 @@ Khách chưa đăng nhập được xem hàng và dùng giỏ trên cùng trình
 | UC-ID-06 | Sổ địa chỉ, chọn Tỉnh → Phường/Xã (thêm sau MVP) | CUSTOMER | UI-05, trang Tài khoản | AT-34 |
 | UC-ORD-07 | Phí ship theo vùng (thêm sau MVP) | CUSTOMER | UI-05 | AT-35 |
 | UC-ORD-08 | Đánh giá sản phẩm đã mua (thêm sau MVP) | Mọi người xem; CUSTOMER viết; ADMIN ẩn/hiện | UI-02, UI-03, trang Đánh giá của admin | AT-36 |
+| UC-ORD-09 | Tra cứu đơn không cần đăng nhập (thêm sau MVP) | Khách vãng lai có mã đơn và số điện thoại | Trang `/track` | AT-43 |
 | UC-ADM-06 | Báo cáo doanh thu (thêm sau MVP) | ADMIN | Trang Báo cáo của admin | AT-38 |
 | UC-CAT-02 | Trang chủ bán hàng (thêm sau MVP) | Mọi người xem; ADMIN chọn hàng nổi bật | UI-01, form sản phẩm của admin | AT-39 |
 | UC-CAT-03 | Lọc theo thông số (thêm sau MVP) | Mọi người | UI-01, UI-02 | AT-40 |
@@ -175,6 +176,10 @@ Trang danh sách có cột "Lọc theo thông số" (điện thoại: gập dư�
 ### UC-CAT-04 — Sản phẩm tương tự và mua kèm
 
 Dưới mô tả và bảng thông số của trang chi tiết có kệ "Thường được mua cùng": tối đa 4 sản phẩm đang bán có mặt cùng sản phẩm này trong ít nhất 2 đơn đã hoàn thành trong 180 ngày qua, nhiều đơn trước. Tiếp theo là kệ "Sản phẩm tương tự": tối đa 4 sản phẩm đang bán cùng danh mục, giống thông số nhất rồi giá gần nhất, không lặp sản phẩm đã có ở kệ trên. Kệ không có sản phẩm hoặc không tải được thì ẩn. Khách không thấy ai mua gì hay mua bao nhiêu. AT-41.
+
+### UC-ORD-09 — Tra cứu đơn không cần đăng nhập
+
+Từ trang chủ hoặc chân trang, khách mở "Tra cứu đơn hàng" (`/track`), nhập mã đơn trong email xác nhận và số điện thoại nhận hàng. Form kiểm tra trước: mã chỉ gồm chữ A–F và số, số điện thoại 8–15 chữ số. Khớp cả hai thì thấy trạng thái, các bước trạng thái theo thời gian, sản phẩm, tiền và phương thức thanh toán, tên người nhận rút gọn; không thấy địa chỉ, số điện thoại hay ghi chú, và không có nút hủy. Sai mã hoặc sai số đều báo "Không tìm thấy đơn với mã và số điện thoại này". Sai 5 lần với một mã trong 15 phút thì mã đó bị chặn đến hết 15 phút. Khách có tài khoản được gợi ý "Xem đơn của tôi". AT-43.
 
 ### UC-CAT-05 — Hỏi đáp dưới sản phẩm
 

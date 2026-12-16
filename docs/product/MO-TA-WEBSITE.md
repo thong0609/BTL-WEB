@@ -202,6 +202,13 @@ Khi đang gửi yêu cầu, hiển thị trạng thái Đang xử lý. Việc b�
 - Lọc theo trạng thái; mở xem chi tiết.
 - Trạng thái chưa từng đặt hàng có liên kết mua sắm.
 
+### 6.7B. Tra cứu đơn không cần đăng nhập
+
+- Trang `/track`, mở từ liên kết "Tra cứu đơn hàng" ở trang chủ và chân trang; không cho máy tìm kiếm lập chỉ mục.
+- Form gồm mã đơn (trong email xác nhận) và số điện thoại nhận hàng; báo lỗi ngay khi mã hoặc số sai dạng.
+- Kết quả: mã đơn, nhãn trạng thái, thời điểm đặt, tên người nhận rút gọn, các bước trạng thái, sản phẩm, tiền hàng, giảm giá, phí giao, tổng, phương thức thanh toán. Không có địa chỉ, số điện thoại hay nút thao tác.
+- Không tìm thấy, hoặc thử sai quá nhiều lần (chờ khoảng 15 phút), đều có thông báo riêng. Liên kết "Xem đơn của tôi" cho khách có tài khoản.
+
 ### 6.8. Chi tiết đơn hàng
 
 - Mã đơn và thời điểm đặt.

@@ -89,6 +89,7 @@ Caller Catalog đang theo [OpenAPI internal dự thảo](catalog-internal.openap
 | GET/PUT/DELETE | `/products/{id}/reviews/mine` | Order CUSTOMER | Đánh giá của chính mình: xem, viết hoặc sửa, xóa (204) |
 | GET | `/products/{id}/questions?page=&pageSize=` | Order public | `QuestionPage`: câu hỏi đã trả lời, đang hiện; mục 5J |
 | GET/POST | `/products/{id}/questions/mine` | Order CUSTOMER | Câu hỏi của chính mình (`MyQuestions`); đặt câu hỏi mới (201) |
+| POST | `/order-lookup` | Order public | Tra cứu đơn không cần đăng nhập bằng mã đơn và số điện thoại nhận hàng (`TrackedOrder`); mục 5K |
 | POST | `/orders/quote` | Order CUSTOMER | Quote không giữ hàng |
 | POST | `/orders` | Order CUSTOMER | 202 + orderId |
 | GET | `/orders`, `/orders/{id}` | Order chủ đơn | Kể cả PROCESSING/REJECTED |
@@ -167,7 +168,7 @@ Xác thực của Order: mỗi request có Bearer được Order kiểm bằng I
 | CONFLICT | 409 của `/auth/register` | Email đã được đăng ký (không phân biệt hoa thường); báo lỗi ở ô email |
 | REAUTH_FAILED | 403 của `/auth/google/link/begin` | Mật khẩu xác thực lại sai hoặc tài khoản không có mật khẩu; không gọi refresh (đề xuất) |
 | RESET_LINK_INVALID | 400 của `/auth/password/reset` | Link đặt lại mật khẩu không dùng được (mọi lý do cùng một mã); mời yêu cầu link mới |
-| RATE_LIMITED | 429 của `/auth/login`, `/auth/register`, `/auth/password/forgot`, `/auth/google/link/begin` | Message chung `Too many requests`; chờ `details.retryAfterSeconds` giây rồi thử lại; xem mục 5B |
+| RATE_LIMITED | 429 của `/auth/login`, `/auth/register`, `/auth/password/forgot`, `/auth/google/link/begin`, `/order-lookup` (mục 5K) | Message chung `Too many requests`; chờ `details.retryAfterSeconds` giây rồi thử lại; xem mục 5B |
 | NOT_FOUND | 404 | Không lộ tài nguyên người khác |
 | ADDRESS_LIMIT_REACHED | 409 của `POST /users/me/addresses` | Sổ đã có 10 địa chỉ; `details.limit` là 10. Xóa bớt rồi thêm |
 | PRICE_CHANGED | 409 trước tạo đơn | Xem quote mới, xác nhận lại |
@@ -362,6 +363,15 @@ DEC-31.
 - **`GET .../questions/mine`:** `{items:[MyQuestion], canAsk}`; `MyQuestion` thêm `isHidden`. `canAsk` là `false` khi khách có 3 câu chưa trả lời. **`POST .../questions/mine`:** body `{question}` 1–500 ký tự sau khi bỏ khoảng trắng hai đầu; trả 201 `MyQuestion`. Sản phẩm không bán: 404; Catalog lỗi: 503; quá 3 câu chờ: 409 `QUESTION_LIMIT`. Tài khoản ADMIN gọi các route `mine` bị 403.
 - **Admin:** `GET /admin/questions` trả `{items:[AdminQuestion], page, pageSize, total}` (`pageSize` tối đa 100, mặc định 20); `AdminQuestion` thêm `productId`, `productName`, `customerId`, `isHidden`. `state=PENDING` (chưa trả lời, chưa ẩn; cũ nhất trước), `ANSWERED`, `HIDDEN`; không có `state` thì mọi câu, mới nhất trước. `PUT /admin/questions/{id}/answer` nhận `{answer}` 1–2.000 ký tự; `PATCH /admin/questions/{id}` nhận `{isHidden}`. Id không có trả 404.
 - Route khách và admin trả `Cache-Control: no-store`.
+
+## 5K. Tra cứu đơn không cần đăng nhập (Order)
+
+Theo DEC-32.
+
+- **`POST /order-lookup`:** body `{orderNumber, phone}`. Mã đơn là 32 ký tự hex in trong email xác nhận; không phân biệt hoa thường, bỏ qua khoảng trắng, dấu `-` và `#` ở đầu. Số điện thoại chỉ so phần chữ số; `+84`/`84` coi như số 0 đầu.
+- **Trả về 200 `TrackedOrder`:** mã đơn, trạng thái, phương thức và trạng thái thanh toán, tên người nhận rút gọn ("K. T. A"), sản phẩm (tên, số lượng, thành tiền), tiền hàng, giảm giá, phí giao, tổng, thời điểm đặt và lịch sử trạng thái (chỉ trạng thái và thời điểm). Không trả địa chỉ, số điện thoại, ghi chú, id khách, id đơn, lý do hủy hay mã giảm giá. Response `Cache-Control: no-store`.
+- **Lỗi:** body sai dạng 400 `VALIDATION_ERROR`. Mã không có và số điện thoại sai đều trả **cùng một** 404 `NOT_FOUND` (`No order matches this number and phone`) để không lộ mã nào có thật. Sau 5 lần sai với một mã đơn trong 15 phút, mã đó bị từ chối 429 `RATE_LIMITED` (kể cả khi số điện thoại đúng) đến hết cửa sổ; `details.retryAfterSeconds` cho biết phải chờ bao lâu. Bộ đếm nằm trong bộ nhớ từng tiến trình Order.
+- Gateway chuyển thẳng, không cần token.
 
 ## 6. API nội bộ
 

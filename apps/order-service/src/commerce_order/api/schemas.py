@@ -621,3 +621,42 @@ class BestSellers(ApiModel):
 
     days: Annotated[int, Field(strict=True, ge=1)]
     product_ids: list[UUID]
+
+
+class OrderLookupInput(RequestModel):
+    """Finding an order without signing in (DEC-32): its number and the delivery phone."""
+
+    order_number: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)
+    ]
+    phone: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=30)]
+
+
+class TrackedItem(ApiModel):
+    name: str
+    quantity: Quantity
+    line_total_amount: OutputMoney
+
+
+class TrackedStep(ApiModel):
+    to_status: OrderStatus
+    created_at: UtcDatetime
+
+
+class TrackedOrder(ApiModel):
+    """What a looked-up order shows: no address, phone, note, ids or reasons."""
+
+    order_number: str
+    status: OrderStatus
+    payment_method: PaymentMethod
+    payment_status: PaymentStatus | None
+    # Shortened, as on reviews: "T. H. Thông".
+    recipient_name: str | None
+    items: list[TrackedItem]
+    subtotal_amount: OutputMoney
+    shipping_fee_amount: OutputMoney
+    discount_amount: OutputMoney
+    total_amount: OutputMoney
+    currency: Literal["VND"]
+    created_at: UtcDatetime
+    history: list[TrackedStep]
