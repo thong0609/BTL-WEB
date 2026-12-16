@@ -11,6 +11,7 @@ from typing import Literal, cast
 from uuid import UUID, uuid4
 
 from sqlalchemy import ColumnElement, Select, Text, and_, case, func, literal, select, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -44,6 +45,7 @@ from commerce_catalog.schemas import (
     ProductPatch,
     ProductStatus,
     ProductSuggestion,
+    RelatedList,
     SortOrder,
     SpecFacet,
 )
@@ -690,6 +692,46 @@ async def get_product(session: AsyncSession, product_id: UUID, *, admin: bool) -
                 session, product.id, now - REFERENCE_WINDOW, now
             )
         return view
+
+
+RELATED_LIMIT = 8
+
+
+async def related_products(session: AsyncSession, product_id: UUID, limit: int) -> RelatedList:
+    """Other products on sale in the same category: most specification values in common first,
+    then the closest price, then the newest."""
+    async with session.begin():
+        await session.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
+        source = await session.get(Product, product_id)
+        if source is None or source.status != "ACTIVE":
+            raise ServiceError(404, "NOT_FOUND", "Product not found")
+        theirs = func.jsonb_each_text(Product.specifications).table_valued("key", "value")
+        mine = literal(source.specifications or {}, JSONB)
+        shared = (
+            select(func.count())
+            .select_from(theirs)
+            .where(func.btrim(theirs.c.value) == func.btrim(mine.op("->>")(theirs.c.key)))
+            .scalar_subquery()
+        )
+        query = (
+            select(Product)
+            .where(
+                Product.status == "ACTIVE",
+                Product.category_id == source.category_id,
+                Product.id != source.id,
+            )
+            .order_by(
+                shared.desc(),
+                func.abs(Product.price_amount - source.price_amount),
+                Product.created_at.desc(),
+                Product.id,
+            )
+            .limit(limit)
+            .options(selectinload(Product.images))
+        )
+        rows = (await session.scalars(query)).all()
+        now = await database_now(session)
+        return RelatedList(items=[product_view(row, now) for row in rows])
 
 
 async def create_product(session: AsyncSession, body: ProductInput) -> ProductOut:

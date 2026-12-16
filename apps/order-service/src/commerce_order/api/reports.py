@@ -2,6 +2,7 @@
 
 from datetime import date
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.exc import DBAPIError
@@ -12,8 +13,8 @@ from commerce_order.api.dependencies import (
     SessionDependency,
     private_response,
 )
-from commerce_order.api.schemas import BestSellers, ReportGroup, RevenueReport
-from commerce_order.services.reports import BEST_SELLER_LIMIT, RevenueReports
+from commerce_order.api.schemas import BestSellers, BoughtTogether, ReportGroup, RevenueReport
+from commerce_order.services.reports import BEST_SELLER_LIMIT, TOGETHER_LIMIT, RevenueReports
 
 router = APIRouter(
     prefix="/api/v1/admin/reports", tags=["Admin"], dependencies=[Depends(private_response)]
@@ -32,6 +33,22 @@ async def best_sellers(
     """Public, for the home page: ids in order, no quantities or money."""
     try:
         result = await RevenueReports(session).best_sellers(limit)
+    except DBAPIError as exc:
+        raise ServiceError(503, "DEPENDENCY_UNAVAILABLE", "Order storage is unavailable") from exc
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return result
+
+
+@public_router.get("/products/{id}/bought-together", response_model=BoughtTogether)
+async def bought_together(
+    id: UUID,
+    session: SessionDependency,
+    response: Response,
+    limit: Annotated[int, Query(ge=1, le=TOGETHER_LIMIT)] = 4,
+) -> BoughtTogether:
+    """Public, for the product page: ids in order, no counts (DEC-30)."""
+    try:
+        result = await RevenueReports(session).bought_together(id, limit)
     except DBAPIError as exc:
         raise ServiceError(503, "DEPENDENCY_UNAVAILABLE", "Order storage is unavailable") from exc
     response.headers["Cache-Control"] = "public, max-age=300"

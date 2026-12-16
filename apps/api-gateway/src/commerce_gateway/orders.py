@@ -153,6 +153,16 @@ async def best_sellers(request: Request) -> Response:
     )
 
 
+@router.get("/products/{id}/bought-together")
+async def bought_together(id: UUID, request: Request) -> Response:
+    return await _forward(
+        request,
+        f"/api/v1/products/{id}/bought-together",
+        allowed_queries=frozenset({"limit"}),
+        public=True,
+    )
+
+
 @router.get("/admin/reports/revenue")
 async def admin_revenue_report(request: Request) -> Response:
     return await _forward(

@@ -51,6 +51,7 @@ SPEC = yaml.safe_load(
         "TopProduct",
         "RevenueReport",
         "BestSellers",
+        "BoughtTogether",
     ],
 )
 def test_published_fields_and_required_fields_match_openapi(name):

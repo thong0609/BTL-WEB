@@ -25,6 +25,7 @@ Ngày lập 24/10/2026. Phân biệt **đã xác nhận bởi người dùng** v
 | DEC-27 | Báo cáo doanh thu từ đơn COMPLETED, theo ngày hoàn thành giờ Việt Nam | Đề xuất | Tính lúc đọc trong Order; doanh thu = tổng khách trả; bán chạy tính tiền hàng trước giảm giá |
 | DEC-28 | Trang chủ: cờ nổi bật ở Catalog, bán chạy công khai chỉ là danh sách id, đã xem lưu ở trình duyệt | Đề xuất | Bán chạy 30 ngày từ đơn COMPLETED; không lộ số lượng; đã xem chỉ giữ id trong localStorage |
 | DEC-29 | Lọc theo thông số: khớp đúng giá trị, giá trị lọc tính từ thông số đang có | Đề xuất | `spec=Key:Value`; cùng key là "hoặc", khác key là "và"; không tách giá trị; không thêm bảng |
+| DEC-30 | Sản phẩm tương tự ở Catalog; mua kèm ở Order, chỉ khi ít nhất 2 đơn có cả hai | Đề xuất | Tương tự: cùng danh mục, nhiều thông số trùng, giá gần; mua kèm: đơn COMPLETED 180 ngày, chỉ trả id |
 
 ## Các mục cần chốt trong buổi khởi động
 
@@ -653,3 +654,27 @@ Thông số sản phẩm đã có dạng tên/giá trị tự do (`products.spec
 - Lọc đúng chuỗi nên chất lượng lọc phụ thuộc admin nhập thống nhất. Không có index trên jsonb: với vài trăm sản phẩm là đủ; nhiều hơn thì cần index GIN hoặc bảng thuộc tính.
 - Gateway chuyển tiếp mọi giá trị của tham số lặp lại sang Catalog (trước đây chỉ giữ giá trị cuối).
 - Không có migration. Tài liệu: `docs/contracts/HTTP-API.md` (mục 3, 5H), `docs/contracts/openapi.yaml`. Test: `tests/test_catalog_specs.py`, web `tests/specs.test.ts`, `tests/browser/spec-filters.spec.ts`.
+
+### DEC-30 — Sản phẩm tương tự ở Catalog; mua kèm ở Order, chỉ khi ít nhất 2 đơn có cả hai
+
+- **Ngày:** 16/12/2026
+- **Người đề xuất:** Claude theo yêu cầu của thong0609 (kế hoạch nâng cấp, đợt 2)
+- **Người duyệt:** Chưa có
+- **Trạng thái:** PROPOSED
+
+#### Bối cảnh và vấn đề
+
+Trang chi tiết sản phẩm kết thúc ở bảng thông số và đánh giá, khách không được gợi ý mặt hàng khác. Cần hai kệ: hàng tương tự (để so sánh) và hàng hay được mua kèm (để mua thêm). Hai loại dữ liệu nằm ở hai service khác nhau, và dữ liệu mua hàng là của khách.
+
+#### Quyết định
+
+- **Tương tự (Catalog):** `GET /products/{id}/related?limit=1..8` (mặc định 4). Sản phẩm ACTIVE khác cùng danh mục, xếp theo số thông số trùng cả tên lẫn giá trị (bỏ khoảng trắng hai đầu), rồi giá gần nhất, rồi mới nhất. Sản phẩm gốc không có hoặc không bán thì 404. Kèm tình trạng hàng như danh sách.
+- **Mua kèm (Order):** `GET /products/{id}/bought-together?limit=1..8` (mặc định 4), công khai, trả `{days: 180, productIds}`. Đếm các đơn `COMPLETED` hoàn thành trong 180 ngày qua có cả hai sản phẩm; chỉ giữ sản phẩm có từ **2 đơn** trở lên, để không ai suy ra được giỏ hàng của một khách. Xếp theo số đơn, rồi tổng số lượng, rồi id. Không trả số đơn hay số lượng. `Cache-Control: public, max-age=300`. Sản phẩm không có đơn nào trả danh sách rỗng (Order không hỏi Catalog).
+- **Web:** dưới phần mô tả và thông số, kệ "Thường được mua cùng" rồi "Sản phẩm tương tự", mỗi kệ tối đa 4 sản phẩm. Sản phẩm đã có ở kệ mua kèm không lặp lại ở kệ tương tự; sản phẩm không còn bán bị bỏ. Kệ trống hoặc lỗi thì ẩn. Kệ dùng chung component với trang chủ.
+
+#### Hệ quả
+
+- Không có bảng hay migration; tính lúc đọc. Truy vấn mua kèm tự nối `order_items` với chính nó theo đơn, đủ nhanh với lượng đơn của đồ án; nhiều đơn hơn thì cần bảng đếm cặp sản phẩm cập nhật khi đơn hoàn thành.
+- Cửa hàng mới chưa đủ đơn thì kệ mua kèm không hiện. Ngưỡng 2 đơn là tối thiểu; cửa hàng lớn nên nâng lên.
+- Chưa có: "mua kèm giảm giá" (combo), thêm cả nhóm vào giỏ một lần, gợi ý theo lịch sử từng khách.
+- Tài liệu: `docs/contracts/HTTP-API.md` (mục 3, 5I), `docs/contracts/openapi.yaml`. Test: `tests/test_catalog_related.py`, `tests/order/test_reports.py`, web `tests/related.test.ts`, `tests/browser/related.spec.ts`.

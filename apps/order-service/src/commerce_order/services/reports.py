@@ -7,14 +7,17 @@ which is not split between lines). Vietnam has no daylight saving: a day is UTC+
 
 from datetime import UTC, date, datetime, time, timedelta, timezone
 from typing import Any, Final
+from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from commerce_backend_common.errors import ServiceError
 from commerce_order.api.schemas import (
     BestSellers,
+    BoughtTogether,
     ReportGroup,
     RevenuePoint,
     RevenueReport,
@@ -71,6 +74,9 @@ def _bounds(start: date, end: date) -> tuple[datetime, datetime]:
 
 BEST_SELLER_DAYS: Final = 30
 BEST_SELLER_LIMIT: Final = 12
+TOGETHER_DAYS: Final = 180
+TOGETHER_LIMIT: Final = 8
+TOGETHER_MIN_ORDERS: Final = 2
 
 
 class RevenueReports:
@@ -94,6 +100,38 @@ class RevenueReports:
         async with self.session.begin():
             ids = list((await self.session.scalars(query)).all())
         return BestSellers(days=BEST_SELLER_DAYS, product_ids=ids)
+
+    async def bought_together(self, product_id: UUID, limit: int) -> BoughtTogether:
+        """Products in the same completed orders as this one in the last 180 days.
+
+        A product counts only when at least two orders had both, so one customer's basket is
+        never told to everyone.
+        """
+        since = func.now() - timedelta(days=TOGETHER_DAYS)
+        mine = aliased(OrderItem)
+        other = aliased(OrderItem)
+        orders = func.count(func.distinct(Order.id))
+        query = (
+            select(other.product_id)
+            .select_from(mine)
+            .join(Order, Order.id == mine.order_id)
+            .join(
+                other,
+                and_(other.order_id == mine.order_id, other.product_id != mine.product_id),
+            )
+            .where(
+                mine.product_id == product_id,
+                Order.status == OrderStatus.COMPLETED,
+                Order.completed_at >= since,
+            )
+            .group_by(other.product_id)
+            .having(orders >= TOGETHER_MIN_ORDERS)
+            .order_by(orders.desc(), func.sum(other.quantity).desc(), other.product_id)
+            .limit(limit)
+        )
+        async with self.session.begin():
+            ids = list((await self.session.scalars(query)).all())
+        return BoughtTogether(days=TOGETHER_DAYS, product_ids=ids)
 
     async def revenue(
         self, actor: Actor, start: date, end: date, group: ReportGroup

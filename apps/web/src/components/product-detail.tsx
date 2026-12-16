@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AddToCart } from "@/components/add-to-cart";
 import { ProductReviews } from "@/components/product-reviews";
+import { RelatedShelves } from "@/components/shop/related-shelves";
 import { RatingBadge } from "@/components/shop/stars";
 import type { RatingSummary } from "@/lib/reviews";
 import { PriceTag } from "@/components/shop/price-tag";
@@ -188,6 +189,7 @@ export function ProductDetail({ initial, lookup }: { initial?: Product; lookup: 
               </section>
             )}
           </div>
+          <RelatedShelves productId={product.id} categories={categories} />
           <ProductReviews productId={product.id} onSummary={setRating} />
         </>
       )}
