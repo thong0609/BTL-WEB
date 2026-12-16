@@ -25,6 +25,7 @@ from commerce_identity.auth_service import (
     get_current_user,
     login_user,
     logout_session,
+    record_privacy_consent,
     refresh_session,
     register_user,
 )
@@ -52,6 +53,7 @@ from commerce_identity.schemas import (
     IdentityResponse,
     LoginRequest,
     MarkVerifiedRequest,
+    PrivacyConsentRequest,
     RegisterRequest,
     ResendVerificationRequest,
     ResetPasswordRequest,
@@ -131,6 +133,7 @@ def _user_response(user: UserView) -> UserResponse:
         role=user.role,
         status=user.status,
         email_verified=user.email_verified,
+        privacy_policy_version=user.privacy_policy_version,
     )
 
 
@@ -154,7 +157,11 @@ async def register(
         reset_on_success=False,
     ):
         user = await register_user(
-            session, email=body.email, full_name=body.full_name, password=body.password
+            session,
+            email=body.email,
+            full_name=body.full_name,
+            password=body.password,
+            policy_version=body.accepted_policy_version,
         )
     # The verification email goes after the response (DEC-33).
     issued = await issue_verification(
@@ -330,6 +337,23 @@ async def resend_verification(
         )
     background.add_task(mailer.send, issued, body.locale)
     return Response(status_code=202, headers={"Cache-Control": "no-store"})
+
+
+@users_router.post("/me/privacy-consent", status_code=204)
+async def privacy_consent(
+    body: PrivacyConsentRequest,
+    session: SessionDep,
+    auth: AuthDep,
+    authorization: AuthorizationHeader = None,
+) -> Response:
+    """The signed-in user agrees to a version of the privacy policy (DEC-35)."""
+    user = await _signed_in(session, auth, authorization)
+    if user.status != "ACTIVE":
+        raise ServiceError(403, "FORBIDDEN", "Permission denied")
+    await record_privacy_consent(
+        session, user_id=user.id, policy_version=body.policy_version, clock=auth.clock
+    )
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
 
 @admin_router.post("/email-verification", status_code=204)

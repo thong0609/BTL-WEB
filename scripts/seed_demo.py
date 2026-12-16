@@ -38,6 +38,8 @@ ACCOUNTS_FILE = ROOT / "infra/.local/seed-accounts.json"
 # Original artwork drawn by apps/web/tools/product-art.mjs; one <slug>.jpg per product.
 IMAGES_DIR = ROOT / "scripts/seed_images"
 ORIGIN = "http://localhost:3100"
+# The privacy policy the demo customers agreed to (apps/web/src/i18n/messages/policies.ts).
+POLICY_VERSION = "2026-12-16"
 STOCK_REASON = "Nhập kho ban đầu (dữ liệu demo)"
 
 
@@ -640,7 +642,13 @@ def seed_customers(
             "POST",
             f"{api.urls.identity}/api/v1/auth/register",
             allow=(409,),
-            json={"email": customer.email, "fullName": customer.full_name, "password": password},
+            json={
+                "email": customer.email,
+                "fullName": customer.full_name,
+                "password": password,
+                # The demo customers stand for people who ticked "I agree" (DEC-35).
+                "acceptedPolicyVersion": POLICY_VERSION,
+            },
         )
         if status == 409:
             log(f"customer {customer.email} already exists with an unknown password; skipped")

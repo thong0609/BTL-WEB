@@ -71,7 +71,8 @@ Caller Catalog đang theo [OpenAPI internal dự thảo](catalog-internal.openap
 | POST | `/auth/email/verify` | Identity, public, cần token trong email | 204, xác minh email của tài khoản; mục 5B (DEC-33) |
 | POST | `/users/me/email-verification` | Identity, đã login | 202, gửi lại email xác minh |
 | POST | `/admin/users/email-verification` | Identity ADMIN | 204, đánh dấu email của khách đã xác minh (khách xác nhận với cửa hàng) |
-| GET | `/users/me` | Identity, đã login | Hồ sơ, kèm `emailVerified` |
+| POST | `/users/me/privacy-consent` | Identity, đã login | 204, ghi nhận đồng ý với một phiên bản chính sách (DEC-35) |
+| GET | `/users/me` | Identity, đã login | Hồ sơ, kèm `emailVerified` và `privacyPolicyVersion` |
 | GET | `/users/me/identities` | Identity, đã login | `{hasPassword, identities:[{provider, email}]}` |
 | GET | `/users/me/addresses` | Identity, đã login, ACTIVE | `{items:[Address], limit:10}`; mục 5D |
 | POST | `/users/me/addresses` | Identity, đã login, ACTIVE | 201 `Address` |
@@ -252,7 +253,7 @@ Giới hạn tần suất và 429 của các endpoint auth được mô tả ở
 Các endpoint này chạy trong Identity và trình duyệt gọi qua Next rewrite `/api/v1` rồi Gateway.
 
 **Gateway và Identity (DEC-15).** Gateway có router riêng cho Identity ([identity.py](../../apps/api-gateway/src/commerce_gateway/identity.py), `IDENTITY_BASE_URL`), không dùng chung hàm forward JSON của Catalog, Inventory, Order:
-- Route cố định: `POST /auth/register|login|refresh|logout`, `POST /auth/password/forgot|reset`, `POST /auth/email/verify`, `POST /users/me/email-verification`, `POST /admin/users/email-verification`, `GET /users/me`, `GET /users/me/identities`, `GET /auth/google/start|callback`, `POST /auth/google/link/begin`. Path khác không được mở.
+- Route cố định: `POST /auth/register|login|refresh|logout`, `POST /auth/password/forgot|reset`, `POST /auth/email/verify`, `POST /users/me/email-verification`, `POST /users/me/privacy-consent`, `POST /admin/users/email-verification`, `GET /users/me`, `GET /users/me/identities`, `GET /auth/google/start|callback`, `POST /auth/google/link/begin`. Path khác không được mở.
 - Chiều vào: chuyển `Authorization`, `Origin`, `Referer`, `User-Agent` (giữ nguyên khi lặp, để Identity tự từ chối) và `X-Request-Id`. Header `Cookie` chỉ giữ `refreshToken`, `googleOAuth`, `googleLinkTicket`, `loginDevice`. Không chuyển `X-User-Id`, `X-Role`, `X-Forwarded-*`. Body chỉ nhận JSON. Query chỉ giữ `intent`, `display` (start) và `code`, `state`, `error` (callback).
 - Chiều ra: giữ mọi `Set-Cookie`, cùng `Cache-Control` (mặc định `no-store`), `Content-Security-Policy`, `Referrer-Policy`, `X-Content-Type-Options`, `Retry-After`. Nhận 200, 201, 202 (không body), 204, 302, 400, 401, 403, 404, 409, 429, 503. `302` chỉ được tới một path trong site, riêng `/auth/google/start` được tới `https://accounts.google.com/`. HTML chỉ nhận từ `/auth/google/callback`. Lỗi JSON chỉ giữ `code`, `message`, `details` kèm `requestId` của Gateway. Trường hợp khác trả 502 `UPSTREAM_INVALID_RESPONSE`; không gọi được Identity trả 503 `DEPENDENCY_UNAVAILABLE`.
 
@@ -268,6 +269,7 @@ Các endpoint này chạy trong Identity và trình duyệt gọi qua Next rewri
 | `POST /auth/email/verify` | 204 | 400 `VERIFY_LINK_INVALID` / `VALIDATION_ERROR`; 503 |
 | `POST /users/me/email-verification` | 202, không body | 401 `AUTH_INVALID`; 403 `FORBIDDEN`; 409 `EMAIL_ALREADY_VERIFIED`; 429 `RATE_LIMITED`; 503 |
 | `POST /admin/users/email-verification` | 204 | 401 `AUTH_INVALID`; 403 `FORBIDDEN`; 404 `NOT_FOUND`; 503 |
+| `POST /users/me/privacy-consent` | 204 | 400 `VALIDATION_ERROR`; 401 `AUTH_INVALID`; 403 `FORBIDDEN`; 503 |
 
 - **Chuẩn hóa:** email được trim và đổi sang chữ thường trước khi lưu và tra cứu; họ tên được trim; mật khẩu giữ nguyên, không trim. Độ dài tính theo code point (emoji là một ký tự). Đăng ký: mật khẩu 10–128, họ tên 1–150, email tối đa 254. Đăng nhập: mật khẩu 1–128, không áp chính sách độ dài tối thiểu.
 - **Body chỉ nhận đúng các field của contract.** Gửi thêm `role`, `status` hoặc `id` bị từ chối bằng 400; không có đường nào tự đặt role khi đăng ký.
@@ -299,6 +301,10 @@ Các endpoint này chạy trong Identity và trình duyệt gọi qua Next rewri
   - `POST /auth/email/verify` nhận `{token}`. Link chưa từng cấp, sai dạng, đã dùng, hết hạn, đã bị link mới thay, hoặc thuộc tài khoản DISABLED đều trả cùng 400 `VERIFY_LINK_INVALID`. Bấm lại link của tài khoản đã xác minh vẫn trả 204.
   - `POST /users/me/email-verification` nhận `{locale}`, cần Bearer: cấp link mới (link cũ hết dùng được) và gửi email. Đã xác minh trả 409 `EMAIL_ALREADY_VERIFIED`.
   - Email cũng được coi là đã xác minh khi: đăng ký bằng Google, liên kết Google cùng email, đặt lại mật khẩu thành công, ADMIN gọi `POST /admin/users/email-verification` `{email}` (404 nếu không có tài khoản), hoặc tài khoản được tạo bằng `create-admin`. Tài khoản có trước DEC-33 được coi là đã xác minh.
+- **Đồng ý xử lý dữ liệu cá nhân (DEC-35):**
+  - `POST /auth/register` bắt buộc có `acceptedPolicyVersion`: ngày của bản chính sách người dùng đã đánh dấu đồng ý (dạng `YYYY-MM-DD`, ví dụ `2026-12-16`). Thiếu hoặc sai dạng trả 400 `VALIDATION_ERROR`, không tạo tài khoản. Identity lưu thời điểm và phiên bản.
+  - `User` có `privacyPolicyVersion` (string hoặc `null`). `null` là chưa từng đồng ý: tài khoản có trước DEC-35 hoặc tạo bằng Google. Web hỏi lại ở trang Tài khoản.
+  - `POST /users/me/privacy-consent` nhận `{policyVersion}`, cần Bearer, tài khoản ACTIVE; ghi đè lần đồng ý trước bằng phiên bản mới.
 - Đăng nhập Google, liên kết tài khoản và `GET /users/me/identities` nằm ở mục 5A.
 
 ## 5C. Thanh toán chuyển khoản qua payOS

@@ -45,7 +45,7 @@ export const en: Messages = {
     products: "Products",
   },
   footer: {
-    about: (tagline) => `${tagline}. Cash on delivery and one flat shipping fee nationwide.`,
+    about: (tagline) => `${tagline}. Cash on delivery or bank transfer, delivery nationwide.`,
     shop: "Shop",
     allProducts: "All products",
     cart: "Cart",
@@ -53,6 +53,7 @@ export const en: Messages = {
     myOrders: "My orders",
     trackOrder: "Track an order",
     accountInfo: "Account details",
+    policies: "Policies",
     copyright: (year, site) => `© ${year} ${site}. BTL-WEB course project.`,
   },
   session: {
@@ -347,6 +348,15 @@ export const en: Messages = {
       submitting: "Creating account...",
       haveAccount: "Already have an account?",
       login: "Sign in",
+      consent: {
+        before: "I agree to the ",
+        terms: "Terms of use",
+        and: " and the ",
+        privacy: "Privacy policy",
+        after: ", and let the shop process my personal data to create my account and deliver orders.",
+        required: "You need to agree to create an account.",
+        google: "Continuing with Google the first time creates an account; the Account page will ask you to agree to the policies.",
+      },
     },
     guard: {
       forbidden: "You do not have access to this page.",
@@ -403,6 +413,16 @@ export const en: Messages = {
       failed: "Could not send it. Please try again later.",
     },
   },
+  policies: {
+    title: "Shop policies",
+    updated: (date) => `Updated ${date}`,
+    notFound: "Policy not found",
+  },
+  checkoutPolicies: {
+    before: "By placing the order you accept ",
+    link: "the shop's policies",
+    after: " on delivery, returns and personal data.",
+  },
   chat: {
     label: "Chat with the shop",
     open: "Chat with us",
@@ -413,6 +433,17 @@ export const en: Messages = {
   },
   account: {
     title: "My account",
+    consent: {
+      title: "Agree to the shop's policies",
+      before: "So the shop can keep processing your personal data for deliveries, read the ",
+      terms: "Terms of use",
+      and: " and the ",
+      privacy: "Privacy policy",
+      after: ", then press I agree.",
+      agree: "I agree",
+      saving: "Saving…",
+      failed: "Could not save it. Please try again.",
+    },
     role: "Role",
     status: "Status",
     roles: { CUSTOMER: "Customer", ADMIN: "Administrator" },

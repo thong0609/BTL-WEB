@@ -111,6 +111,8 @@ Nếu giá hoặc lượng hàng đã thay đổi, website giải thích sản p
 
 ## 6. Chi tiết màn hình dành cho khách hàng
 
+**Trang chính sách (DEC-35):** chân trang có cột "Chính sách" dẫn tới bốn trang `/policies/terms` (Điều khoản sử dụng), `/policies/privacy` (Chính sách bảo mật), `/policies/returns` (Đổi trả), `/policies/shipping` (Giao hàng), và `/policies` liệt kê cả bốn. Mỗi trang có ngày cập nhật và menu sang các trang còn lại; có trong sitemap. Form đăng ký có ô "Tôi đồng ý với Điều khoản sử dụng và Chính sách bảo mật…", không đánh dấu sẵn; chưa đánh dấu thì không đăng ký được. Tài khoản chưa từng đồng ý (tạo trước đây hoặc bằng Google) thấy ở trang Tài khoản khung "Đồng ý với chính sách của cửa hàng" với nút "Tôi đồng ý". Trang Đặt hàng có dòng dẫn tới các chính sách dưới nút Đặt hàng.
+
 **Nút chat với cửa hàng (DEC-34):** mọi trang của khu bán hàng (không có ở khu admin) có nút nổi "Chat với cửa hàng" ở góc dưới bên phải. Bấm vào mở danh sách "Chat qua Zalo" và "Chat qua Messenger"; mỗi mục mở ứng dụng hoặc trang web tương ứng ở tab mới. Phím Esc hoặc bấm "Đóng" thu lại. Mục nào cửa hàng chưa cấu hình thì không hiện; chưa cấu hình cả hai thì không có nút. Trang không tải script nào của Zalo hay Facebook.
 
 ### 6.1. Trang chủ và danh sách sản phẩm

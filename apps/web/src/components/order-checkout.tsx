@@ -220,6 +220,7 @@ function Checkout({ session }: { session: Session }) {
           <label className="field-label">{m.checkout.note}<textarea name="note" className="field" rows={2} maxLength={1000} /></label>
         </fieldset>
         {quote && <button className="btn-primary w-full" disabled={busy || !!pending || needsVerification(session.user)}>{busy ? m.checkout.sending : m.checkout.place(formatMoney(quote.totalAmount, locale))}</button>}
+        {quote && <p className="text-xs text-muted">{m.checkoutPolicies.before}<Link href="/policies" target="_blank" className="text-link">{m.checkoutPolicies.link}</Link>{m.checkoutPolicies.after}</p>}
       </form>
       {notice && <p role="status" className="alert-info mt-4">{notice.say(m)}</p>}
       {error && <p role="alert" className="alert-error mt-4">{error.say(m)}</p>}

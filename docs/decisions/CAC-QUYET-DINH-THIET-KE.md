@@ -30,6 +30,7 @@ Ngày lập 24/10/2026. Phân biệt **đã xác nhận bởi người dùng** v
 | DEC-32 | Tra cứu đơn không cần đăng nhập bằng mã đơn và số điện thoại | Đề xuất | Trả lời giống nhau khi sai mã hoặc sai số; 5 lần sai mỗi mã trong 15 phút; chỉ trả thông tin không riêng tư |
 | DEC-33 | Xác minh email trước khi đặt đơn | Đề xuất | Link trong email (24 giờ, chỉ lưu SHA-256); Order chặn `POST /orders` khi `emailVerified` false; Google, đặt lại mật khẩu, ADMIN xác nhận hộ cũng tính; tài khoản cũ coi như đã xác minh |
 | DEC-34 | Nút chat Zalo / Messenger là link thường, không nhúng widget | Đề xuất | Link `zalo.me`, `m.me` mở tab mới; cấu hình ở server bằng biến môi trường; không script bên thứ ba, không lộ dữ liệu khách |
+| DEC-35 | Trang chính sách trong web, đồng ý xử lý dữ liệu lưu ở Identity theo phiên bản | Đề xuất | Bốn trang song ngữ; ô đồng ý bắt buộc khi đăng ký; lưu thời điểm và ngày phiên bản; tài khoản cũ được hỏi, không bị chặn; nội dung cần chủ cửa hàng duyệt |
 
 ## Các mục cần chốt trong buổi khởi động
 
@@ -782,3 +783,28 @@ Khách Việt Nam quen hỏi shop qua Zalo hoặc Messenger. Có hai cách: nhú
 - Khách phải có Zalo hoặc Messenger (ứng dụng hoặc web); cuộc trò chuyện diễn ra ngoài website, cửa hàng không lưu lịch sử chat.
 - Không biết khách đang xem sản phẩm nào khi bấm chat; có thể thêm nội dung mẫu sau.
 - Tài liệu: `docs/development/HUONG-DAN-CHAY-DU-AN.md`, `docs/product/MO-TA-WEBSITE.md` (mục 6). Test: web `tests/chat.test.ts`, `tests/browser/chat.spec.ts`.
+
+### DEC-35 — Trang chính sách trong web, đồng ý xử lý dữ liệu lưu ở Identity theo phiên bản
+
+- **Ngày:** 16/12/2026
+- **Người đề xuất:** Claude theo yêu cầu của thong0609 (kế hoạch nâng cấp, đợt 2)
+- **Người duyệt:** Chưa có
+- **Trạng thái:** PROPOSED
+
+#### Bối cảnh và vấn đề
+
+Website thu thập họ tên, email, số điện thoại và địa chỉ nhưng chưa có trang chính sách nào và chưa xin đồng ý. Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân yêu cầu thông báo việc xử lý và có sự đồng ý rõ ràng, tự nguyện, có thể chứng minh được.
+
+#### Quyết định
+
+- Bốn trang `/policies/terms|privacy|returns|shipping` và trang tổng `/policies`, dựng ở server, có trong sitemap, dẫn từ chân trang. Nội dung viết bằng hai ngôn ngữ trong `apps/web/src/i18n/messages/policies.ts`, mô tả đúng những gì hệ thống làm (giữ hàng khi đặt, COD và payOS, hủy khi chờ xác nhận, phí theo ba vùng, dữ liệu nào được lưu, chia sẻ với ai).
+- `POLICY_VERSION` là ngày của bản chính sách. Đăng ký bắt buộc gửi `acceptedPolicyVersion` (ô đồng ý không đánh dấu sẵn); Identity lưu `privacy_consent_at` và `privacy_policy_version` (migration `0007`). Đây là bằng chứng đồng ý.
+- Tài khoản chưa có đồng ý (có từ trước, hoặc tạo bằng Google vì luồng Google không đi qua form) thấy lời mời ở trang Tài khoản, gọi `POST /users/me/privacy-consent`. Việc mua hàng không bị chặn: đơn hàng vẫn cần dữ liệu để thực hiện hợp đồng mua bán, và chặn khách cũ là thay đổi lớn hơn mức cần.
+- Trang Đặt hàng có dòng dẫn tới các chính sách.
+
+#### Hệ quả
+
+- Đổi nội dung chính sách theo nghĩa thì phải đổi `POLICY_VERSION`; khách đã đồng ý bản cũ chưa được hỏi lại tự động (`privacyPolicyVersion` cũ vẫn khác null). Hỏi lại khi phiên bản đổi là việc sau.
+- Chưa có trang tự phục vụ để xem, tải về, xóa dữ liệu hay rút lại đồng ý; chính sách hướng dẫn gửi yêu cầu cho cửa hàng, xử lý thủ công.
+- **Nội dung cần chủ cửa hàng duyệt trước khi đưa lên mạng:** thời hạn đổi trả (7 ngày, báo lỗi vận chuyển trong 48 giờ), thời gian giao dự kiến, thời hạn hoàn tiền và cách liên hệ là bản nháp hợp lý, không phải cam kết đã có. Đây không phải tư vấn pháp lý.
+- Tài liệu: `docs/contracts/HTTP-API.md` (mục 3, 5B), `docs/contracts/openapi.yaml`, `docs/design/MO-TA-HE-THONG.md` (F.2), `docs/product/MO-TA-WEBSITE.md` (mục 6). Test: `tests/test_identity_privacy_consent.py`, web `tests/policies.test.ts`, `tests/browser/policies.spec.ts`, A2b trong `tests/browser/auth-forms.spec.ts`.

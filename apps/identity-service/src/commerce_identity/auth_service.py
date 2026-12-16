@@ -51,6 +51,7 @@ class UserView:
     role: str
     status: str
     email_verified: bool = False
+    privacy_policy_version: str | None = None
 
 
 @dataclass(frozen=True)
@@ -69,6 +70,7 @@ def _view(user: User) -> UserView:
         role=user.role,
         status=user.status,
         email_verified=user.email_verified_at is not None,
+        privacy_policy_version=user.privacy_policy_version,
     )
 
 
@@ -108,9 +110,14 @@ def open_session_family(
 
 
 async def register_user(
-    session: AsyncSession, *, email: str, full_name: str, password: str
+    session: AsyncSession,
+    *,
+    email: str,
+    full_name: str,
+    password: str,
+    policy_version: str,
 ) -> UserView:
-    """Create a CUSTOMER. ``email`` must already be normalized."""
+    """Create a CUSTOMER who agreed to ``policy_version``. ``email`` must be normalized."""
     # Hash before touching the table, so a taken email costs the same time as a free one.
     password_hash = await hash_password(password)
     user = User(
@@ -120,6 +127,8 @@ async def register_user(
         role="CUSTOMER",
         status="ACTIVE",
         email_verified_at=None,
+        privacy_consent_at=datetime.now(UTC),
+        privacy_policy_version=policy_version,
     )
     try:
         async with session.begin():
@@ -336,6 +345,18 @@ async def logout_session(
         ).scalar_one_or_none()
         if found is not None:
             await _revoke_family(session, found, clock())
+
+
+async def record_privacy_consent(
+    session: AsyncSession, *, user_id: UUID, policy_version: str, clock: Callable[[], datetime]
+) -> None:
+    """The signed-in owner agrees to ``policy_version`` (DEC-35); a newer agreement replaces it."""
+    async with session.begin():
+        await session.execute(
+            update(User)
+            .where(User.id == user_id)
+            .values(privacy_consent_at=clock(), privacy_policy_version=policy_version)
+        )
 
 
 async def get_current_user(

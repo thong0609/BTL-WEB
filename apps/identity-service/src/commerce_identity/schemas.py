@@ -53,10 +53,22 @@ LoginPassword = Annotated[
 ]
 
 
+# The date of the privacy policy the person agreed to (DEC-35).
+PolicyVersion = Annotated[
+    str, StringConstraints(strict=True, pattern=r"^20[0-9]{2}-[01][0-9]-[0-3][0-9]$")
+]
+
+
+class PrivacyConsentRequest(ApiModel):
+    policy_version: PolicyVersion
+
+
 class RegisterRequest(ApiModel):
     email: Email
     full_name: FullName
     password: NewPassword
+    # Ticking "I agree" sends the policy's version; without it there is no account (DEC-35).
+    accepted_policy_version: PolicyVersion
     # Language of the verification email (DEC-33).
     locale: Literal["vi", "en"] = "vi"
 
@@ -105,6 +117,8 @@ class UserResponse(ApiModel):
     status: Literal["ACTIVE", "DISABLED"]
     # DEC-33: Order accepts no order from a CUSTOMER until this is true.
     email_verified: bool
+    # The privacy policy version the user agreed to; null when never asked (DEC-35).
+    privacy_policy_version: str | None
 
 
 class TokenResponse(ApiModel):

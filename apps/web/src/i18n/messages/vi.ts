@@ -47,7 +47,7 @@ export const vi = {
     products: "Sản phẩm",
   },
   footer: {
-    about: (tagline: string) => `${tagline}. Trả tiền khi nhận hàng, phí giao hàng đồng giá trên toàn quốc.`,
+    about: (tagline: string) => `${tagline}. Trả tiền khi nhận hàng hoặc chuyển khoản, giao hàng toàn quốc.`,
     shop: "Mua sắm",
     allProducts: "Tất cả sản phẩm",
     cart: "Giỏ hàng",
@@ -55,6 +55,7 @@ export const vi = {
     myOrders: "Đơn của tôi",
     trackOrder: "Tra cứu đơn hàng",
     accountInfo: "Thông tin tài khoản",
+    policies: "Chính sách",
     copyright: (year: number, site: string) => `© ${year} ${site}. Đồ án BTL-WEB.`,
   },
   session: {
@@ -350,6 +351,15 @@ export const vi = {
       submitting: "Đang đăng ký...",
       haveAccount: "Đã có tài khoản?",
       login: "Đăng nhập",
+      consent: {
+        before: "Tôi đồng ý với ",
+        terms: "Điều khoản sử dụng",
+        and: " và ",
+        privacy: "Chính sách bảo mật",
+        after: ", cho phép cửa hàng xử lý dữ liệu cá nhân của tôi để tạo tài khoản và giao hàng.",
+        required: "Bạn cần đồng ý để tạo tài khoản.",
+        google: "Tiếp tục với Google lần đầu sẽ tạo tài khoản; trang Tài khoản sẽ hỏi bạn đồng ý với các chính sách.",
+      },
     },
     guard: {
       forbidden: "Bạn không có quyền truy cập trang này.",
@@ -406,6 +416,16 @@ export const vi = {
       failed: "Chưa gửi được. Vui lòng thử lại sau.",
     },
   },
+  policies: {
+    title: "Chính sách cửa hàng",
+    updated: (date: string) => `Cập nhật ngày ${date}`,
+    notFound: "Không tìm thấy chính sách",
+  },
+  checkoutPolicies: {
+    before: "Khi đặt hàng, bạn đồng ý với ",
+    link: "các chính sách của cửa hàng",
+    after: " về giao hàng, đổi trả và dữ liệu cá nhân.",
+  },
   chat: {
     label: "Chat với cửa hàng",
     open: "Chat với cửa hàng",
@@ -416,6 +436,17 @@ export const vi = {
   },
   account: {
     title: "Tài khoản của tôi",
+    consent: {
+      title: "Đồng ý với chính sách của cửa hàng",
+      before: "Để tiếp tục xử lý dữ liệu cá nhân của bạn khi giao hàng, hãy đọc ",
+      terms: "Điều khoản sử dụng",
+      and: " và ",
+      privacy: "Chính sách bảo mật",
+      after: " rồi bấm Đồng ý.",
+      agree: "Tôi đồng ý",
+      saving: "Đang lưu…",
+      failed: "Chưa lưu được. Vui lòng thử lại.",
+    },
     role: "Vai trò",
     status: "Trạng thái",
     roles: { CUSTOMER: "Khách hàng", ADMIN: "Quản trị viên" },

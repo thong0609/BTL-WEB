@@ -85,7 +85,17 @@ test("A2b register: focus goes to the first field with an error, in page order",
   await page.getByLabel("Mật khẩu", { exact: true }).fill("mat-khau-du-dai-1");
   await page.getByRole("button", REGISTER_BUTTON).click();
   await expect(page.locator("#register-confirm-password")).toBeFocused();
+  // Every field is right but the policies are not agreed to (DEC-35): still nothing is sent.
+  await page.getByLabel("Nhập lại mật khẩu", { exact: true }).fill("mat-khau-du-dai-1");
+  await page.getByRole("button", REGISTER_BUTTON).click();
+  await expect(page.locator("#register-consent")).toBeFocused();
+  await expect(page.getByText("Bạn cần đồng ý để tạo tài khoản.")).toBeVisible();
   expect(api.count("POST", "/auth/register")).toBe(0);
+  await page.locator("#register-consent").check();
+  await expect(page.getByText("Bạn cần đồng ý để tạo tài khoản.")).toHaveCount(0);
+  await page.getByRole("button", REGISTER_BUTTON).click();
+  await expect.poll(() => api.count("POST", "/auth/register")).toBe(1);
+  expect(api.find("POST", "/auth/register")[0].body).toMatchObject({ acceptedPolicyVersion: "2026-12-16", locale: "vi" });
 });
 
 test("A2c /login: when the session check fails (503) there is a 'Thử lại' button, and it asks again", async ({ page, context }) => {
@@ -132,7 +142,7 @@ test("A2d the 'could not check the session' notice is gone once a login has succ
 test("A2e every text input on /login and /register has a computed font-size of at least 16px", async ({ page, context }) => {
   const api = await installApi(context, { hasSession: false });
   const sizes: Record<string, number[]> = {};
-  const read = (selector = "main input") =>
+  const read = (selector = 'main input:not([type="checkbox"])') =>
     page.evaluate((s) => Array.from(document.querySelectorAll(s)).map((el) => parseFloat(getComputedStyle(el).fontSize)), selector);
   await openLogin(page, api);
   sizes.login = await read();
@@ -238,6 +248,7 @@ async function fillRegister(page: Page) {
   await page.getByLabel("Email", { exact: true }).fill(USER.email);
   await page.getByLabel("Mật khẩu", { exact: true }).fill("mat-khau-du-dai-1");
   await page.getByLabel("Nhập lại mật khẩu", { exact: true }).fill("mat-khau-du-dai-1");
+  await page.locator("#register-consent").check();
 }
 
 test("A3d register: two clicks in the same tick send one POST /auth/register", async ({ page, context }) => {

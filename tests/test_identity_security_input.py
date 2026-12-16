@@ -337,15 +337,16 @@ def test_a_body_that_is_not_declared_json_is_refused(api, content_type):
 def test_a_duplicate_json_key_is_validated_and_used_as_the_same_value(api):
     client, _ = api
     good, bad = "correct horse battery", "short"
-    refused = f'{{"email":"d@example.com","fullName":"A","password":"{good}","password":"{bad}"}}'
+    start = '{"email":"d@example.com","fullName":"A","acceptedPolicyVersion":"2026-12-16"'
+    refused = f'{start},"password":"{good}","password":"{bad}"}}'
     assert client.post(REGISTER, content=refused, headers=JSON).status_code == 400
-    accepted = f'{{"email":"d@example.com","fullName":"A","password":"{bad}","password":"{good}"}}'
+    accepted = f'{start},"password":"{bad}","password":"{good}"}}'
     assert client.post(REGISTER, content=accepted, headers=JSON).status_code == 201
     assert client.post(LOGIN, json={"email": "d@example.com", "password": good}).status_code == 200
     assert client.post(LOGIN, json={"email": "d@example.com", "password": bad}).status_code == 401
     twin = (
         '{"email":"x@example.com","email":"y@example.com",'
-        '"fullName":"A","password":"correct horse battery"}'
+        '"fullName":"A","password":"correct horse battery","acceptedPolicyVersion":"2026-12-16"}'
     )
     assert client.post(REGISTER, content=twin, headers=JSON).json()["email"] == "y@example.com"
 

@@ -36,6 +36,10 @@ class User(CreatedAtMixin, UpdatedAtMixin, Base):
         UniqueConstraint("email", name="uq_users_email"),
         CheckConstraint("role IN ('CUSTOMER','ADMIN')", name="role_valid"),
         CheckConstraint("status IN ('ACTIVE','DISABLED')", name="status_valid"),
+        CheckConstraint(
+            "(privacy_consent_at IS NULL) = (privacy_policy_version IS NULL)",
+            name="privacy_consent_complete",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
@@ -47,6 +51,10 @@ class User(CreatedAtMixin, UpdatedAtMixin, Base):
     # When the owner proved the mailbox (DEC-33): an emailed link, a password reset, Google, or
     # an ADMIN on the owner's word. NULL until then; accounts older than DEC-33 were backfilled.
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When the owner agreed to the privacy policy, and to which version (DEC-35, a date such
+    # as "2026-12-16"). NULL for accounts made before, and for Google sign-ups until asked.
+    privacy_consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    privacy_policy_version: Mapped[str | None] = mapped_column(String(10))
 
 
 class RefreshSession(CreatedAtMixin, Base):

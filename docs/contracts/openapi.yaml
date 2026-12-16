@@ -238,6 +238,32 @@
           "$ref": "#/components/responses/RateLimited"
         "503":
           "$ref": "#/components/responses/Unavailable"
+  "/users/me/privacy-consent":
+    "post":
+      "operationId": "post_users_me_privacy_consent"
+      "tags":
+        - "users"
+      "summary": "The signed-in user agrees to a version of the privacy policy (DEC-35)"
+      "security":
+        -
+          "bearerAuth": []
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/PrivacyConsent"
+      "responses":
+        "204":
+          "description": "Recorded."
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
   "/admin/users/email-verification":
     "post":
       "operationId": "post_admin_users_email_verification"
@@ -3072,6 +3098,12 @@
         "emailVerified":
           "type": "boolean"
           "description": "DEC-33: Order accepts no order from a CUSTOMER while false"
+        "privacyPolicyVersion":
+          "type":
+            - "string"
+            - "null"
+          "description": "DEC-35: the privacy policy version the user agreed to; null when never asked"
+          "example": "2026-12-16"
       "required":
         - "id"
         - "email"
@@ -3079,6 +3111,7 @@
         - "role"
         - "status"
         - "emailVerified"
+        - "privacyPolicyVersion"
       "additionalProperties": false
     "Register":
       "type": "object"
@@ -3103,10 +3136,15 @@
             - "en"
           "default": "vi"
           "description": "Language of the verification email (DEC-33)"
+        "acceptedPolicyVersion":
+          "type": "string"
+          "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]$"
+          "description": "The policy version the person ticked I agree to (DEC-35)"
       "required":
         - "email"
         - "fullName"
         - "password"
+        - "acceptedPolicyVersion"
       "additionalProperties": false
     "ForgotPassword":
       "type": "object"
@@ -3123,6 +3161,15 @@
           "default": "vi"
       "required":
         - "email"
+      "additionalProperties": false
+    "PrivacyConsent":
+      "type": "object"
+      "properties":
+        "policyVersion":
+          "type": "string"
+          "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]$"
+      "required":
+        - "policyVersion"
       "additionalProperties": false
     "VerifyEmail":
       "type": "object"
