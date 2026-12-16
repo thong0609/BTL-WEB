@@ -136,6 +136,8 @@ async def sign_in_with_google(
                     full_name=full_name,
                     role="CUSTOMER",
                     status="ACTIVE",
+                    # Google said email_verified is true (DEC-33).
+                    email_verified_at=clock(),
                 )
                 session.add(user)
                 await session.flush()
@@ -205,6 +207,9 @@ async def link_google(
                 return GoogleResult(error=GOOGLE_IDENTITY_TAKEN)
             if email != user.email:
                 return GoogleResult(error=GOOGLE_EMAIL_MISMATCH)
+            if user.email_verified_at is None:
+                # The same mailbox, and Google verified it (DEC-33).
+                user.email_verified_at = datetime.now(UTC)
             session.add(
                 UserIdentity(
                     id=uuid4(),

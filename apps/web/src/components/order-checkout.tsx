@@ -11,6 +11,8 @@ import { couponError, createPayload, formatMoney, normalizeCouponCode, paymentMe
 import { ADDRESS_LIMIT, addAddress, addressOf, listAddresses, recipientOf, type Address } from "@/lib/addresses";
 import { AddressFields, isWardIn, useDivisions } from "./address-fields";
 import { SessionGate, type Session } from "./order-session";
+import { EmailVerifyNotice } from "./auth/email-verify-notice";
+import { needsVerification } from "@/lib/auth/email-verification";
 import { useLocale, useMessages } from "@/i18n/client";
 import type { Messages } from "@/i18n/messages";
 
@@ -200,6 +202,7 @@ function Checkout({ session }: { session: Session }) {
     <section className="panel">
       <h2 className="text-2xl font-bold">{m.checkout.shipping}</h2>
       <p className="mt-2 text-sm text-ink-soft">{m.checkout.shippingLead}</p>
+      <EmailVerifyNotice user={session.user} request={session.request} className="mt-5" />
       {pending && <div className="alert-info mt-5" role="status"><p>{m.checkout.pending}</p><button className="btn-primary mt-3" disabled={busy} onClick={() => void send(pending.body)}>{m.checkout.resend}</button></div>}
       <form ref={form} onSubmit={submit} noValidate className="mt-6 space-y-4">
         <fieldset disabled={busy || !!pending} className="space-y-4">
@@ -216,7 +219,7 @@ function Checkout({ session }: { session: Session }) {
           <label className="field-label">{m.checkout.payment}<select name="paymentMethod" className="field"><option value="COD">{m.checkout.cod}</option><option value="PAYOS">{m.checkout.payos}</option><option value="SIMULATED">{m.checkout.simulated}</option></select></label>
           <label className="field-label">{m.checkout.note}<textarea name="note" className="field" rows={2} maxLength={1000} /></label>
         </fieldset>
-        {quote && <button className="btn-primary w-full" disabled={busy || !!pending}>{busy ? m.checkout.sending : m.checkout.place(formatMoney(quote.totalAmount, locale))}</button>}
+        {quote && <button className="btn-primary w-full" disabled={busy || !!pending || needsVerification(session.user)}>{busy ? m.checkout.sending : m.checkout.place(formatMoney(quote.totalAmount, locale))}</button>}
       </form>
       {notice && <p role="status" className="alert-info mt-4">{notice.say(m)}</p>}
       {error && <p role="alert" className="alert-error mt-4">{error.say(m)}</p>}

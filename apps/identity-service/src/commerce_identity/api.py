@@ -30,6 +30,11 @@ from commerce_identity.auth_service import (
 )
 from commerce_identity.components import AuthComponents, get_auth, get_rate_limits
 from commerce_identity.db import session_dependency
+from commerce_identity.email_verification import (
+    issue_verification,
+    mark_verified,
+    verify_email,
+)
 from commerce_identity.google_service import list_identities
 from commerce_identity.origins import require_trusted_origin
 from commerce_identity.password_reset import request_password_reset, reset_password
@@ -46,17 +51,22 @@ from commerce_identity.schemas import (
     IdentitiesResponse,
     IdentityResponse,
     LoginRequest,
+    MarkVerifiedRequest,
     RegisterRequest,
+    ResendVerificationRequest,
     ResetPasswordRequest,
     TokenResponse,
     UserResponse,
+    VerifyEmailRequest,
 )
+from commerce_identity.verify_mail import VerifyMailer
 
 REFRESH_COOKIE_NAME = "refreshToken"
 REFRESH_COOKIE_PATH = "/api/v1/auth"
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 users_router = APIRouter(prefix="/api/v1/users", tags=["users"])
+admin_router = APIRouter(prefix="/api/v1/admin/users", tags=["admin"])
 
 SessionDep = Annotated[AsyncSession, Depends(session_dependency)]
 AuthDep = Annotated[AuthComponents, Depends(get_auth)]
@@ -69,6 +79,14 @@ def _get_mailer(request: Request) -> ResetMailer:
 
 
 MailerDep = Annotated[ResetMailer, Depends(_get_mailer)]
+
+
+def _get_verify_mailer(request: Request) -> VerifyMailer:
+    mailer: VerifyMailer = request.app.state.verify_mailer
+    return mailer
+
+
+VerifyMailerDep = Annotated[VerifyMailer, Depends(_get_verify_mailer)]
 
 
 def _check_origin(request: Request, auth: AuthDep) -> None:
@@ -112,12 +130,19 @@ def _user_response(user: UserView) -> UserResponse:
         full_name=user.full_name,
         role=user.role,
         status=user.status,
+        email_verified=user.email_verified,
     )
 
 
 @router.post("/register", status_code=201, response_model=UserResponse)
 async def register(
-    body: RegisterRequest, response: Response, session: SessionDep, limits: LimitsDep
+    body: RegisterRequest,
+    response: Response,
+    background: BackgroundTasks,
+    session: SessionDep,
+    auth: AuthDep,
+    limits: LimitsDep,
+    mailer: VerifyMailerDep,
 ) -> UserResponse:
     # Every request that passed validation counts, a 409 included: the answer must not show
     # whether the email exists. A request that failed validation has no usable email.
@@ -131,6 +156,11 @@ async def register(
         user = await register_user(
             session, email=body.email, full_name=body.full_name, password=body.password
         )
+    # The verification email goes after the response (DEC-33).
+    issued = await issue_verification(
+        session, user_id=user.id, ttl=timedelta(hours=mailer.ttl_hours), clock=auth.clock
+    )
+    background.add_task(mailer.send, issued, body.locale)
     response.headers["Cache-Control"] = "no-store"
     return _user_response(user)
 
@@ -258,6 +288,65 @@ async def password_reset(
     return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
 
+async def _signed_in(
+    session: AsyncSession, auth: AuthComponents, authorization: str | None
+) -> UserView:
+    return await get_current_user(
+        session, authorization=authorization, access_tokens=_require_signing(auth)
+    )
+
+
+AuthorizationHeader = Annotated[str | None, Header()]
+
+
+@router.post("/email/verify", status_code=204)
+async def email_verify(body: VerifyEmailRequest, session: SessionDep, auth: AuthDep) -> Response:
+    # No rate limit, as for password reset: a token is 256 random bits, nothing to guess.
+    await verify_email(session, token=body.token, clock=auth.clock)
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+
+@users_router.post("/me/email-verification", status_code=202)
+async def resend_verification(
+    body: ResendVerificationRequest,
+    background: BackgroundTasks,
+    session: SessionDep,
+    auth: AuthDep,
+    limits: LimitsDep,
+    mailer: VerifyMailerDep,
+    authorization: AuthorizationHeader = None,
+) -> Response:
+    user = await _signed_in(session, auth, authorization)
+    # Shares the per-email limit of forgotten-password emails: it caps what one address gets.
+    async with rate_limited(
+        limits.store,
+        limits.forgot_password,
+        email_key(user.email),
+        counts=counts_always,
+        reset_on_success=False,
+    ):
+        issued = await issue_verification(
+            session, user_id=user.id, ttl=timedelta(hours=mailer.ttl_hours), clock=auth.clock
+        )
+    background.add_task(mailer.send, issued, body.locale)
+    return Response(status_code=202, headers={"Cache-Control": "no-store"})
+
+
+@admin_router.post("/email-verification", status_code=204)
+async def admin_mark_verified(
+    body: MarkVerifiedRequest,
+    session: SessionDep,
+    auth: AuthDep,
+    authorization: AuthorizationHeader = None,
+) -> Response:
+    """An ADMIN marks an account verified on the owner's word (DEC-33)."""
+    actor = await _signed_in(session, auth, authorization)
+    if actor.role != "ADMIN" or actor.status != "ACTIVE":
+        raise ServiceError(403, "FORBIDDEN", "Permission denied")
+    await mark_verified(session, email=body.email, clock=auth.clock)
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+
 @users_router.get("/me", response_model=UserResponse)
 async def me(
     response: Response,
@@ -289,17 +378,6 @@ async def identities(
             IdentityResponse(provider="GOOGLE", email=email) for _provider, email in view.identities
         ],
     )
-
-
-async def _signed_in(
-    session: AsyncSession, auth: AuthComponents, authorization: str | None
-) -> UserView:
-    return await get_current_user(
-        session, authorization=authorization, access_tokens=_require_signing(auth)
-    )
-
-
-AuthorizationHeader = Annotated[str | None, Header()]
 
 
 @users_router.get("/me/addresses", response_model=AddressList)

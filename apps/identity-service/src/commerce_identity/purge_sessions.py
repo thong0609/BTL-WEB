@@ -14,9 +14,10 @@ every row up to and including the boundary value, so a family is never cut in tw
 transaction per batch, committed before the next. A foreign key violation stops the command
 with an error; it is never skipped.
 
-Password reset links whose ``expires_at`` is earlier than the same cutoff are deleted too,
-after the sessions. Nothing points at those rows, so they go in batches chosen by ``LIMIT``.
-Their count is printed on a second line, only when there is one to report.
+Emailed links (password reset and email verification) whose ``expires_at`` is earlier than the
+same cutoff are deleted too, after the sessions. Nothing points at those rows, so they go in
+batches chosen by ``LIMIT``. Their count is printed on a second line, only when there is one
+to report.
 
 The tool uses the service's own runtime database URL (``identity_runtime`` already has DELETE),
 so it grants nothing new.
@@ -35,10 +36,11 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from commerce_backend_common.database import Database, DatabaseConfigurationError
 from commerce_identity.db import SPEC
-from commerce_identity.models import PasswordResetToken, RefreshSession
+from commerce_identity.models import EmailVerificationToken, PasswordResetToken, RefreshSession
 from commerce_identity.settings import Settings
 
 COMMAND = "purge-sessions"
+_LINKS = (PasswordResetToken, EmailVerificationToken)
 EXIT_OK = 0
 EXIT_FAILED = 1
 DEFAULT_OLDER_THAN_DAYS = 7
@@ -136,40 +138,41 @@ async def purge(database: Database, cutoff: datetime, batch_size: int) -> tuple[
 
 
 async def count_expired_links(database: Database, cutoff: datetime) -> int:
+    total = 0
     async with database.session() as session:
-        result = await session.execute(
-            select(func.count())
-            .select_from(PasswordResetToken)
-            .where(PasswordResetToken.expires_at < cutoff)
-        )
-        return int(result.scalar_one())
+        for model in _LINKS:
+            result = await session.execute(
+                select(func.count()).select_from(model).where(model.expires_at < cutoff)
+            )
+            total += int(result.scalar_one())
+    return total
 
 
 async def purge_links(database: Database, cutoff: datetime, batch_size: int) -> int:
-    """Delete every reset link with ``expires_at < cutoff``. Returns the number deleted."""
+    """Delete every emailed link with ``expires_at < cutoff``. Returns the number deleted."""
     deleted = 0
-    while True:
-        batch = (
-            select(PasswordResetToken.id)
-            .where(PasswordResetToken.expires_at < cutoff)
-            .limit(batch_size)
-            .scalar_subquery()
-        )
-        async with database.session() as session:
-            result = await session.execute(
-                delete(PasswordResetToken).where(PasswordResetToken.id.in_(batch))
+    for model in _LINKS:
+        while True:
+            batch = (
+                select(model.id)
+                .where(model.expires_at < cutoff)
+                .limit(batch_size)
+                .scalar_subquery()
             )
-            await session.commit()
-        removed = result.rowcount  # type: ignore[attr-defined]
-        if not removed:
-            return deleted
-        deleted += removed
+            async with database.session() as session:
+                result = await session.execute(delete(model).where(model.id.in_(batch)))
+                await session.commit()
+            removed = result.rowcount  # type: ignore[attr-defined]
+            if not removed:
+                break
+            deleted += removed
+    return deleted
 
 
 async def _run(
     settings: Settings, cutoff: datetime, batch_size: int, dry_run: bool
 ) -> tuple[int, int, int]:
-    """Returns (session rows, batches, reset links)."""
+    """Returns (session rows, batches, emailed links)."""
     database = Database(settings, SPEC)
     try:
         if dry_run:
@@ -236,11 +239,9 @@ def run(
             file=out_stream,
         )
         if links:
-            print(
-                f"Dry run: {links} expired password reset links would be deleted.", file=out_stream
-            )
+            print(f"Dry run: {links} expired email links would be deleted.", file=out_stream)
     else:
         print(f"Deleted {rows} rows in {batches} batches", file=out_stream)
         if links:
-            print(f"Deleted {links} expired password reset links", file=out_stream)
+            print(f"Deleted {links} expired email links", file=out_stream)
     return EXIT_OK

@@ -163,7 +163,9 @@ Giỏ hàng là danh sách dự định mua, không bảo đảm giá hoặc t�
 - Không cho tạo nhiều tài khoản với cùng email.
 - Sau khi đăng nhập từ giỏ hàng, khách được tiếp tục đặt hàng.
 
-Khôi phục mật khẩu và xác minh email được xem là phần bổ sung, chưa bắt buộc cho bản demo đầu tiên.
+Khôi phục mật khẩu qua email đã có.
+
+Xác minh email (DEC-33): đăng ký xong, khách nhận email có link xác minh (hết hạn sau 24 giờ). Trang `/verify-email` mở từ link đó, báo đã xác minh hoặc link không dùng được. Khi chưa xác minh, trang Tài khoản và trang Đặt hàng hiện thông báo "Email chưa được xác minh" kèm nút "Gửi lại email xác minh", nút Đặt hàng bị khóa. Trang Tài khoản ghi "(Đã xác minh)" hoặc "(Chưa xác minh)" cạnh email. Đăng ký bằng Google thì email đã được xác minh sẵn.
 
 Trang Tài khoản của khách có Sổ địa chỉ: tối đa 10 địa chỉ, mỗi địa chỉ có tên gợi nhớ (không bắt buộc, ví dụ "Nhà"), người nhận, số điện thoại, tỉnh/thành, phường/xã và số nhà, tên đường. Khách thêm, sửa, xóa (có hỏi lại) và đặt một địa chỉ làm mặc định. Địa chỉ đầu tiên tự là mặc định. Đủ 10 thì nút thêm được thay bằng thông báo. Địa chỉ có phường/xã không còn trong danh mục được đánh dấu cần sửa. Tài khoản admin không có sổ địa chỉ, và admin không xem được sổ của khách.
 

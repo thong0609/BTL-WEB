@@ -23,7 +23,7 @@ Ký hiệu: `[ ]` chưa làm · `[~]` đang làm · `[x]` xong (ghi số PR).
 - [x] **Sản phẩm liên quan / mua kèm** (T, #88).
 - [x] **Hỏi đáp dưới sản phẩm** (TB, #89).
 - [x] **Tra cứu đơn không cần đăng nhập** (T, #90): bằng số điện thoại và mã đơn. Trang `/track`; sai mã hay sai số trả lời như nhau; 5 lần sai mỗi mã trong 15 phút thì chặn; không lộ địa chỉ, số điện thoại (DEC-32).
-- [ ] **Xác minh email khi đăng ký** (T).
+- [x] **Xác minh email khi đăng ký** (T, #91): link trong email, hết hạn 24 giờ, gửi lại được; chưa xác minh thì không đặt được đơn (Order trả `EMAIL_NOT_VERIFIED`); Google, đặt lại mật khẩu và ADMIN xác nhận hộ cũng tính là đã xác minh; tài khoản cũ coi như đã xác minh (DEC-33).
 - [ ] **Nút chat Zalo / Messenger** (T).
 - [ ] **Trang chính sách**: điều khoản, bảo mật, đổi trả, giao hàng; xin đồng ý xử lý dữ liệu cá nhân (T).
 

@@ -44,6 +44,9 @@ class User(CreatedAtMixin, UpdatedAtMixin, Base):
     full_name: Mapped[str] = mapped_column(String(150), nullable=False)
     role: Mapped[str] = mapped_column(String(20), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False)
+    # When the owner proved the mailbox (DEC-33): an emailed link, a password reset, Google, or
+    # an ADMIN on the owner's word. NULL until then; accounts older than DEC-33 were backfilled.
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class RefreshSession(CreatedAtMixin, Base):
@@ -110,6 +113,27 @@ class PasswordResetToken(CreatedAtMixin, Base):
         CheckConstraint("token_hash ~ '^[0-9a-f]{64}$'", name="token_hash_format"),
         Index("ix_password_reset_tokens_user_id_used_at", "user_id", "used_at"),
         Index("ix_password_reset_tokens_expires_at", "expires_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey(f"{SPEC.schema}.users.id", ondelete="RESTRICT"), nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # Set when the link was used, or when a newer link replaced it. Never cleared.
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class EmailVerificationToken(CreatedAtMixin, Base):
+    """One emailed link proving the account's mailbox (DEC-33). Only the SHA-256 is stored."""
+
+    __tablename__ = "email_verification_tokens"
+    __table_args__ = (
+        UniqueConstraint("token_hash", name="uq_email_verification_tokens_token_hash"),
+        CheckConstraint("token_hash ~ '^[0-9a-f]{64}$'", name="token_hash_format"),
+        Index("ix_email_verification_tokens_user_id_used_at", "user_id", "used_at"),
+        Index("ix_email_verification_tokens_expires_at", "expires_at"),
     )
 
     id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True, default=uuid4)

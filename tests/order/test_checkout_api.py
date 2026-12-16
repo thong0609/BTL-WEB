@@ -278,6 +278,31 @@ def test_catalog_failure_does_not_accept_order_and_same_key_can_retry(
     asyncio.run(exercise())
 
 
+def test_unverified_customer_cannot_create_an_order(
+    order_runtime_store, create_payload, quote_payload
+):
+    async def exercise():
+        catalog = CatalogStub(quote_payload)
+        app = order_app(order_runtime_store, catalog)
+        unverified = Actor(CUSTOMER.user_id, ActorRole.CUSTOMER, email_verified=False)
+        app.dependency_overrides[current_actor] = lambda: unverified
+        async with (
+            app.router.lifespan_context(app),
+            httpx.AsyncClient(
+                transport=httpx.ASGITransport(app), base_url="http://order.test"
+            ) as client,
+        ):
+            response = await client.post(
+                "/api/v1/orders", json=create_payload, headers={"Idempotency-Key": "unverified"}
+            )
+            assert response.status_code == 403
+            assert response.json()["code"] == "EMAIL_NOT_VERIFIED"
+            assert catalog.seen == []
+            await assert_counts(order_runtime_store, 0)
+
+    asyncio.run(exercise())
+
+
 def test_invalid_create_body_and_key_have_no_catalog_or_database_effect(
     order_runtime_store, create_payload, quote_payload
 ):

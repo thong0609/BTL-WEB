@@ -25,6 +25,9 @@ class Actor:
     email: str | None = field(default=None, compare=False, repr=False)
     # From Identity at request time; shortened onto the reviews the user writes (DEC-25).
     full_name: str | None = field(default=None, compare=False, repr=False)
+    # From Identity at request time; a CUSTOMER places no order until true (DEC-33). Verifiers
+    # injected by tests vouch for verified users unless they say otherwise.
+    email_verified: bool = field(default=True, compare=False)
 
 
 @dataclass(frozen=True)

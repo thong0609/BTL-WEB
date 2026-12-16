@@ -72,4 +72,4 @@ export function jsonLdText(data: unknown): string {
 }
 
 /** Pages only for the signed-in or the staff: kept out of search results. */
-export const PRIVATE_PATHS = ["/admin", "/account", "/checkout", "/orders", "/track", "/login", "/register", "/forgot-password", "/reset-password"] as const;
+export const PRIVATE_PATHS = ["/admin", "/account", "/checkout", "/orders", "/track", "/login", "/register", "/forgot-password", "/reset-password", "/verify-email"] as const;

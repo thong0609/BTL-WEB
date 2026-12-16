@@ -129,6 +129,9 @@ async def reset_password(
         if user.status != "ACTIVE":
             raise invalid_reset_link()
         user.password_hash = password_hash
+        if user.email_verified_at is None:
+            # The reset link reached the mailbox: that proves it too (DEC-33).
+            user.email_verified_at = now
         await session.execute(
             update(PasswordResetToken)
             .where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None))

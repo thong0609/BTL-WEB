@@ -6,7 +6,7 @@ import { createSessionManager, type AuthUser, type Requester, type TokenResponse
 type Options = NonNullable<Parameters<Requester>[1]>;
 type Call = { path: string; method: string; auth: string | null; body?: BodyInit | null };
 
-const user: AuthUser = { id: "11111111-1111-4111-8111-111111111111", email: "a@example.com", fullName: "An", role: "CUSTOMER", status: "ACTIVE" };
+const user: AuthUser = { id: "11111111-1111-4111-8111-111111111111", email: "a@example.com", fullName: "An", role: "CUSTOMER", status: "ACTIVE", emailVerified: true };
 const token = (n: number): TokenResponse => ({ accessToken: `at${n}`, expiresIn: 900, user });
 const tick = (ms = 5) => new Promise((resolve) => setTimeout(resolve, ms));
 const unauthorized = () => new ApiError("expired", "AUTH_INVALID", 401, "req-1");
@@ -39,7 +39,7 @@ test("register only creates the account and does not start a session", async () 
   assert.deepEqual(await manager.register("a@example.com", "An", "secret-password"), user);
   assert.equal(manager.getState().status, "unknown");
   assert.equal(calls[0].path, "/auth/register");
-  assert.deepEqual(JSON.parse(String(calls[0].body)), { email: "a@example.com", fullName: "An", password: "secret-password" });
+  assert.deepEqual(JSON.parse(String(calls[0].body)), { email: "a@example.com", fullName: "An", password: "secret-password", locale: "vi" });
 });
 
 test("restore: success authenticates, 401 becomes anonymous, network error keeps the state", async () => {

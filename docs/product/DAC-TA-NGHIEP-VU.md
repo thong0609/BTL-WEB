@@ -48,6 +48,7 @@ Khách chưa đăng nhập được xem hàng và dùng giỏ trên cùng trình
 | UC-ID-05 | Giới hạn đăng nhập/đăng ký sai (thêm sau MVP) | Mọi người | UI-04 | AT-32 |
 | UC-ORD-06 | Mã giảm giá (thêm sau MVP) | CUSTOMER, ADMIN | UI-05, trang Mã giảm giá của admin | AT-33 |
 | UC-ID-06 | Sổ địa chỉ, chọn Tỉnh → Phường/Xã (thêm sau MVP) | CUSTOMER | UI-05, trang Tài khoản | AT-34 |
+| UC-ID-07 | Xác minh email khi đăng ký (thêm sau MVP) | CUSTOMER; ADMIN xác nhận hộ | UI-04, UI-05, trang Tài khoản, `/verify-email` | AT-44 |
 | UC-ORD-07 | Phí ship theo vùng (thêm sau MVP) | CUSTOMER | UI-05 | AT-35 |
 | UC-ORD-08 | Đánh giá sản phẩm đã mua (thêm sau MVP) | Mọi người xem; CUSTOMER viết; ADMIN ẩn/hiện | UI-02, UI-03, trang Đánh giá của admin | AT-36 |
 | UC-ORD-09 | Tra cứu đơn không cần đăng nhập (thêm sau MVP) | Khách vãng lai có mã đơn và số điện thoại | Trang `/track` | AT-43 |
@@ -62,6 +63,10 @@ Khách chưa đăng nhập được xem hàng và dùng giỏ trên cùng trình
 ### UC-ID-01 — Đăng ký
 
 **Điều kiện:** chưa có email tương ứng. **Đầu vào:** họ tên, email, mật khẩu. Chuẩn hóa email, kiểm tra định dạng và độ dài, tạo CUSTOMER ACTIVE, băm mật khẩu. **Kết quả:** tài khoản tạo thành công, chuyển đăng nhập; không tự tạo ADMIN. Email trùng trả xung đột, lỗi validation chỉ rõ field; không lưu bản ghi dang dở hoặc mật khẩu trong log. Nghiệm thu AT-01.
+
+### UC-ID-07 — Xác minh email khi đăng ký
+
+Đăng ký xong (UC-ID-01), Identity gửi email có link xác minh tới địa chỉ vừa đăng ký, bằng ngôn ngữ của trang. Khách mở link (`/verify-email`), email được đánh dấu đã xác minh; mở lại link cũ của tài khoản đã xác minh vẫn báo thành công. Link chỉ dùng được khi là link mới nhất, chưa dùng và chưa quá 24 giờ; mọi lỗi khác báo chung "link không hợp lệ". Khi chưa xác minh, khách vẫn xem hàng, giỏ hàng và báo giá, nhưng không đặt được đơn: trang Đặt hàng hiện thông báo và khóa nút; nếu vẫn gửi, Order trả `EMAIL_NOT_VERIFIED`. Khách bấm "Gửi lại email xác minh" ở trang Tài khoản hoặc Đặt hàng (chung giới hạn 3 email mỗi giờ với quên mật khẩu). Email được coi là đã xác minh khi đăng ký bằng Google, liên kết Google cùng email, đặt lại mật khẩu thành công, hoặc ADMIN xác nhận hộ khi khách liên hệ cửa hàng. Tài khoản có từ trước được coi là đã xác minh. AT-44.
 
 ### UC-ID-02 — Đăng nhập và phiên
 

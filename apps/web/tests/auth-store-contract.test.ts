@@ -7,7 +7,7 @@ import { createSessionManager, type AuthUser, type Requester, type TokenResponse
 // requires that getState returns the SAME object until something changed (otherwise it renders in
 // a loop), and that every change notifies the subscribers. These tests pin that contract.
 
-const user: AuthUser = { id: "11111111-1111-4111-8111-111111111111", email: "a@example.com", fullName: "An", role: "CUSTOMER", status: "ACTIVE" };
+const user: AuthUser = { id: "11111111-1111-4111-8111-111111111111", email: "a@example.com", fullName: "An", role: "CUSTOMER", status: "ACTIVE", emailVerified: true };
 const token: TokenResponse = { accessToken: "at1", expiresIn: 900, user };
 
 function manager(handler: (path: string) => unknown) {

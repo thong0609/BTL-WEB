@@ -25,6 +25,8 @@ class _Principal(BaseModel):
     full_name: object = Field(default=None, alias="fullName")
     role: Literal["ADMIN", "CUSTOMER"]
     status: Literal["ACTIVE", "DISABLED"]
+    # DEC-33. Required: an Identity that does not say is not trusted to have checked.
+    email_verified: bool = Field(alias="emailVerified", strict=True)
 
 
 def _unavailable() -> ServiceError:
@@ -59,4 +61,10 @@ class IdentityTokenVerifier:
             raise ServiceError(403, "FORBIDDEN", "Permission denied")
         name = principal.full_name
         full_name = name if isinstance(name, str) and 0 < len(name) <= 150 else None
-        return Actor(principal.id, ActorRole(principal.role), principal.email, full_name)
+        return Actor(
+            principal.id,
+            ActorRole(principal.role),
+            principal.email,
+            full_name,
+            email_verified=principal.email_verified,
+        )

@@ -370,7 +370,7 @@ test("custom timing options are honoured", async () => {
   assert.deepEqual(await attempt.result, { status: "failed", reason: "cancelled" });
 });
 
-const user: AuthUser = { id: "11111111-1111-4111-8111-111111111111", email: "a@example.com", fullName: "An", role: "CUSTOMER", status: "ACTIVE" };
+const user: AuthUser = { id: "11111111-1111-4111-8111-111111111111", email: "a@example.com", fullName: "An", role: "CUSTOMER", status: "ACTIVE", emailVerified: true };
 const signedIn: SessionState = { status: "authenticated", user };
 const anonymous: SessionState = { status: "anonymous", user: null };
 const unknown: SessionState = { status: "unknown", user: null };

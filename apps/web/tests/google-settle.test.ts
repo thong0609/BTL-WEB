@@ -5,7 +5,7 @@ import { decidePopupResult, settleLink, settleLogin } from "../src/lib/auth/goog
 import type { IdentitiesView } from "../src/lib/auth/identities";
 import type { AuthUser, SessionState } from "../src/lib/auth/session";
 
-const user: AuthUser = { id: "11111111-1111-4111-8111-111111111111", email: "a@example.com", fullName: "An", role: "CUSTOMER", status: "ACTIVE" };
+const user: AuthUser = { id: "11111111-1111-4111-8111-111111111111", email: "a@example.com", fullName: "An", role: "CUSTOMER", status: "ACTIVE", emailVerified: true };
 const signedIn: SessionState = { status: "authenticated", user };
 const disabledUser: SessionState = { status: "authenticated", user: { ...user, status: "DISABLED" } };
 const anonymous: SessionState = { status: "anonymous", user: null };

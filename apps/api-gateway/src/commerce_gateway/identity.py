@@ -174,6 +174,21 @@ async def reset_password(request: Request) -> Response:
     return await _forward(request, "/api/v1/auth/password/reset")
 
 
+@router.post("/auth/email/verify")
+async def email_verify(request: Request) -> Response:
+    return await _forward(request, "/api/v1/auth/email/verify")
+
+
+@router.post("/users/me/email-verification")
+async def resend_verification(request: Request) -> Response:
+    return await _forward(request, "/api/v1/users/me/email-verification")
+
+
+@router.post("/admin/users/email-verification")
+async def admin_mark_verified(request: Request) -> Response:
+    return await _forward(request, "/api/v1/admin/users/email-verification")
+
+
 @router.post("/auth/refresh")
 async def refresh(request: Request) -> Response:
     return await _forward(request, "/api/v1/auth/refresh")

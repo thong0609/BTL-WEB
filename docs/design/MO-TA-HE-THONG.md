@@ -188,6 +188,7 @@ Tài khoản khách và quản trị; chưa tách bảng role vì MVP chỉ có 
 | `full_name` | varchar(150) | Tên hiển thị; khác tên người nhận snapshot trên đơn. |
 | `role` | varchar(20) | CUSTOMER hoặc ADMIN. |
 | `status` | varchar(20) | ACTIVE hoặc DISABLED. |
+| `email_verified_at` | timestamptz, NULL | Lúc chủ tài khoản chứng minh được hộp thư (link xác minh, đặt lại mật khẩu, Google, ADMIN xác nhận); NULL là chưa xác minh (DEC-33). Không bao giờ xóa. |
 | `created_at` | timestamptz | Thời điểm tạo. |
 | `updated_at` | timestamptz | Lần cập nhật gần nhất. |
 
@@ -224,6 +225,21 @@ Liên kết tài khoản với nhà cung cấp danh tính ngoài. Mỗi người
 | `provider_subject` | varchar(255) | Mã định danh ổn định từ provider. |
 | `provider_email` | varchar(254), NULL | Email do provider cung cấp. |
 | `created_at` | timestamptz | Thời điểm liên kết. |
+
+#### F.3A2. identity_db — email_verification_tokens
+
+Mỗi dòng là một link xác minh email đã gửi (DEC-33, migration Identity `0006_identity_email_verification`). Cấu trúc như `password_reset_tokens`.
+
+| Field | Kiểu / yêu cầu | Ý nghĩa |
+| --- | --- | --- |
+| `id` | uuid, PK | Mã link. |
+| `user_id` | uuid, FK users.id ON DELETE RESTRICT | Chủ tài khoản. |
+| `token_hash` | varchar(64), UQ, CHECK hex 64 | SHA-256 của token; token gốc chỉ có trong email. |
+| `expires_at` | timestamptz | Hết hạn (mặc định 24 giờ sau khi gửi). |
+| `used_at` | timestamptz, NULL | Lúc link được dùng hoặc bị link mới thay. |
+| `created_at` | timestamptz | Lúc gửi. |
+
+Index `(user_id, used_at)` và `(expires_at)`. Lệnh `purge-sessions` xóa link hết hạn cùng link đặt lại mật khẩu.
 
 #### F.3B. identity_db — user_addresses
 

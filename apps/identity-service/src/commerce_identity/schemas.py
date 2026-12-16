@@ -57,6 +57,8 @@ class RegisterRequest(ApiModel):
     email: Email
     full_name: FullName
     password: NewPassword
+    # Language of the verification email (DEC-33).
+    locale: Literal["vi", "en"] = "vi"
 
 
 class LoginRequest(ApiModel):
@@ -79,6 +81,18 @@ class ResetPasswordRequest(ApiModel):
     password: NewPassword
 
 
+class VerifyEmailRequest(ApiModel):
+    token: ResetToken
+
+
+class ResendVerificationRequest(ApiModel):
+    locale: Literal["vi", "en"] = "vi"
+
+
+class MarkVerifiedRequest(ApiModel):
+    email: Email
+
+
 class LinkBeginRequest(ApiModel):
     password: LoginPassword
 
@@ -89,6 +103,8 @@ class UserResponse(ApiModel):
     full_name: str
     role: Literal["CUSTOMER", "ADMIN"]
     status: Literal["ACTIVE", "DISABLED"]
+    # DEC-33: Order accepts no order from a CUSTOMER until this is true.
+    email_verified: bool
 
 
 class TokenResponse(ApiModel):

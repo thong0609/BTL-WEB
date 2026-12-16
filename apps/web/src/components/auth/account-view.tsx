@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AuthCard } from "./auth-card";
 import { SignInMethods } from "./sign-in-methods";
 import { AddressBook } from "./address-book";
+import { EmailVerifyNotice } from "./email-verify-notice";
 import { roleLabel, statusLabel } from "@/lib/auth/account";
 import { isActiveUser } from "@/lib/auth/guard";
 import { useAuth } from "@/lib/auth/provider";
@@ -62,7 +63,7 @@ export function AccountView() {
         </div>
         <div>
           <dt className="text-sm text-muted">{m.auth.email}</dt>
-          <dd>{user.email}</dd>
+          <dd>{user.email}{user.role === "CUSTOMER" ? <span className={`ml-2 text-xs ${user.emailVerified === false ? "text-bad" : "text-ok"}`}>({user.emailVerified === false ? m.verifyEmail.unverified : m.verifyEmail.verified})</span> : null}</dd>
         </div>
         <div>
           <dt className="text-sm text-muted">{m.account.role}</dt>
@@ -78,6 +79,7 @@ export function AccountView() {
           {m.account.stale}
         </p>
       ) : null}
+      <EmailVerifyNotice user={user} request={authorizedRequest} className="mt-6" />
       <SignInMethods />
       {user.role === "CUSTOMER" && isActiveUser(user) ? <AddressBook /> : null}
       <button
