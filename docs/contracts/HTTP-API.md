@@ -82,6 +82,7 @@ Caller Catalog đang theo [OpenAPI internal dự thảo](catalog-internal.openap
 | GET | `/products/by-slug/{slug}` | Catalog public | `Product` ACTIVE có slug này, hoặc từng có slug này (DEC-26); `slug` trong kết quả là slug hiện tại. Slug sai dạng trả 400, không có trả 404 |
 | GET | `/products/{id}/reviews?page=&pageSize=` | Order public | `ReviewPage`: điểm tổng hợp và đánh giá đang hiện, mới nhất trước; mục 5E |
 | GET | `/reviews/summary?productId=&productId=` | Order public | `{items:[RatingSummary]}` cho 1–100 sản phẩm |
+| GET | `/best-sellers?limit=` | Order public | `{days, productIds}`: id bán chạy 30 ngày qua; mục 5G |
 | GET/PUT/DELETE | `/products/{id}/reviews/mine` | Order CUSTOMER | Đánh giá của chính mình: xem, viết hoặc sửa, xóa (204) |
 | POST | `/orders/quote` | Order CUSTOMER | Quote không giữ hàng |
 | POST | `/orders` | Order CUSTOMER | 202 + orderId |
@@ -321,6 +322,13 @@ Chỉ ADMIN (khách bị 403), `Cache-Control: no-store` (DEC-27).
 - **`series`:** mỗi ngày (`YYYY-MM-DD`) hoặc tháng (`YYYY-MM`) của khoảng một mục `{period, orderCount, revenueAmount}`, kể cả kỳ bằng 0, theo thứ tự thời gian.
 - **`topProducts`:** tối đa 10 `{productId, productName, productSku, quantity, revenueAmount}`, nhiều số lượng trước. `revenueAmount` là tiền hàng trước giảm giá của đơn.
 - Tiền là chuỗi chữ số như mọi nơi khác. Gateway chỉ chuyển tiếp `from`, `to`, `groupBy`.
+
+## 5G. Trang chủ: nổi bật và bán chạy
+
+DEC-28.
+
+- **Nổi bật (Catalog):** `Product` có `isFeatured` (boolean). `ProductInput` nhận `isFeatured` (mặc định `false`), `ProductPatch` nhận `isFeatured` hoặc bỏ qua; giá trị không phải boolean JSON bị 400. `GET /products` và `GET /admin/products` lọc bằng `featured=true|false`; giá trị khác bị 400.
+- **`GET /best-sellers` (Order, công khai):** `limit` 1–12, mặc định 8; ngoài khoảng hoặc không phải số bị 400. Trả `{days: 30, productIds: [uuid]}`, nhiều số lượng bán trước, chỉ tính đơn `COMPLETED` hoàn thành trong 30 ngày qua. Không có số lượng, tên hay tiền. `Cache-Control: public, max-age=300`; database lỗi trả 503. Gateway chỉ chuyển tiếp `limit`, không kèm token.
 
 ## 6. API nội bộ
 

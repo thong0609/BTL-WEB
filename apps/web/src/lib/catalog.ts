@@ -42,6 +42,8 @@ export interface Product {
   recentLowestPriceAmount?: string | null;
   currency: "VND";
   status: ProductStatus;
+  /** Shown in the home page's featured shelf; set by the admin. */
+  isFeatured?: boolean;
   version: number;
   images: ProductImageItem[];
   availability: Availability;
@@ -89,6 +91,7 @@ export interface ProductInput {
   priceAmount: string;
   currency?: "VND";
   status?: ProductStatus;
+  isFeatured?: boolean;
 }
 
 export interface ProductPatch {
@@ -101,6 +104,7 @@ export interface ProductPatch {
   priceAmount?: string;
   currency?: "VND";
   status?: ProductStatus;
+  isFeatured?: boolean;
   imageIds?: string[];
 }
 
@@ -113,6 +117,7 @@ export interface ProductQuery {
   maxPrice?: string;
   sort?: SortOption;
   status?: ProductStatus;
+  featured?: boolean;
 }
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -227,6 +232,7 @@ export async function fetchProducts(
     minPrice: query.minPrice,
     maxPrice: query.maxPrice,
     sort: query.sort,
+    featured: query.featured === undefined ? undefined : String(query.featured),
   });
   return apiRequest<PageResponse<Product>>(`/products${qs}`, { signal });
 }

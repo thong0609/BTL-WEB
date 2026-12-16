@@ -99,6 +99,7 @@ def product_view(
         sale_ends_at=reference[1] if reference else None,
         currency="VND",
         status=cast(ProductStatus, product.status),
+        is_featured=product.is_featured,
         version=product.version,
         images=[image_view(img) for img in ordered_images],
         availability=availability,
@@ -454,8 +455,11 @@ def _build_product_query(
     page: int,
     page_size: int,
     fuzzy: bool = False,
+    featured: bool | None = None,
 ) -> tuple[Select[Product], list[ColumnElement[bool]]]:
     predicates: list[ColumnElement[bool]] = []
+    if featured is not None:
+        predicates.append(Product.is_featured.is_(featured))
     if not admin:
         predicates.append(Product.status == "ACTIVE")
     elif status is not None:
@@ -542,9 +546,11 @@ async def list_products(
     sort: SortOrder | None,
     page: int,
     page_size: int,
+    featured: bool | None = None,
 ) -> Page[ProductOut]:
     def build(fuzzy: bool) -> tuple[Select[Product], list[ColumnElement[bool]]]:
         return _build_product_query(
+            featured=featured,
             admin=admin,
             q=q,
             category_id=category_id,
@@ -610,6 +616,7 @@ async def create_product(session: AsyncSession, body: ProductInput) -> ProductOu
             price_amount=body.price_amount,
             currency=body.currency,
             status=body.status,
+            is_featured=body.is_featured,
             version=0,
         )
         product.images = []
@@ -666,6 +673,8 @@ async def patch_product(session: AsyncSession, product_id: UUID, body: ProductPa
             product.currency = body.currency
         if body.status is not None:
             product.status = body.status
+        if body.is_featured is not None:
+            product.is_featured = body.is_featured
 
         if body.image_ids is not None:
             id_to_img = {img.id: img for img in product.images}

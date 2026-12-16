@@ -51,6 +51,7 @@ Khách chưa đăng nhập được xem hàng và dùng giỏ trên cùng trình
 | UC-ORD-07 | Phí ship theo vùng (thêm sau MVP) | CUSTOMER | UI-05 | AT-35 |
 | UC-ORD-08 | Đánh giá sản phẩm đã mua (thêm sau MVP) | Mọi người xem; CUSTOMER viết; ADMIN ẩn/hiện | UI-02, UI-03, trang Đánh giá của admin | AT-36 |
 | UC-ADM-06 | Báo cáo doanh thu (thêm sau MVP) | ADMIN | Trang Báo cáo của admin | AT-38 |
+| UC-CAT-02 | Trang chủ bán hàng (thêm sau MVP) | Mọi người xem; ADMIN chọn hàng nổi bật | UI-01, form sản phẩm của admin | AT-39 |
 
 ## 3. Đặc tả từng use case
 
@@ -159,6 +160,10 @@ Thẻ sản phẩm ở trang chủ và trang danh sách hiện số sao trung b�
 ### UC-ADM-06 — Báo cáo doanh thu
 
 ADMIN mở `/admin/reports`, chọn 7 ngày, 30 ngày (mặc định), tháng này, 12 tháng, hoặc tự chọn từ ngày, đến ngày và xem theo ngày hay theo tháng. Trang hiện doanh thu, số đơn hoàn thành, trung bình mỗi đơn, số sản phẩm đã bán, biểu đồ doanh thu từng ngày/tháng (kèm bảng số liệu) và 10 sản phẩm bán chạy. Chỉ đơn đã hoàn thành được tính, vào ngày hoàn thành theo giờ Việt Nam. Khoảng sai (ngày bắt đầu sau ngày kết thúc, quá 366 ngày hoặc 36 tháng) được báo ngay, không gửi đi. Khách không xem được báo cáo. AT-38.
+
+### UC-CAT-02 — Trang chủ bán hàng
+
+Dưới phần giới thiệu, trang chủ có banner ba khuyến mãi tự chuyển mỗi 6 giây; khách bấm chấm để chọn, bấm "Tạm dừng" để dừng; banner đứng yên khi rê chuột, khi đang focus và khi máy đặt giảm chuyển động. Tiếp theo là các kệ: "Nổi bật" (tối đa 8 sản phẩm admin đánh dấu nổi bật ở form sản phẩm), "Bán chạy" (4 sản phẩm bán nhiều nhất trong 30 ngày qua, tính đơn đã hoàn thành), "Bạn đã xem gần đây" (4 sản phẩm khách mở gần nhất trên trình duyệt này), rồi các kệ theo danh mục như trước. Sản phẩm ngừng bán không hiện ở kệ nào. Kệ không có sản phẩm hoặc không tải được thì ẩn. Khách không thấy số lượng đã bán. AT-39.
 
 ## 4. Giới hạn và điểm phải review
 

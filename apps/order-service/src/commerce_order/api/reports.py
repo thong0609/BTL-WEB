@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.exc import DBAPIError
 
 from commerce_backend_common.errors import ServiceError
@@ -12,12 +12,30 @@ from commerce_order.api.dependencies import (
     SessionDependency,
     private_response,
 )
-from commerce_order.api.schemas import ReportGroup, RevenueReport
-from commerce_order.services.reports import RevenueReports
+from commerce_order.api.schemas import BestSellers, ReportGroup, RevenueReport
+from commerce_order.services.reports import BEST_SELLER_LIMIT, RevenueReports
 
 router = APIRouter(
     prefix="/api/v1/admin/reports", tags=["Admin"], dependencies=[Depends(private_response)]
 )
+
+
+public_router = APIRouter(prefix="/api/v1", tags=["Reports"])
+
+
+@public_router.get("/best-sellers", response_model=BestSellers)
+async def best_sellers(
+    session: SessionDependency,
+    response: Response,
+    limit: Annotated[int, Query(ge=1, le=BEST_SELLER_LIMIT)] = 8,
+) -> BestSellers:
+    """Public, for the home page: ids in order, no quantities or money."""
+    try:
+        result = await RevenueReports(session).best_sellers(limit)
+    except DBAPIError as exc:
+        raise ServiceError(503, "DEPENDENCY_UNAVAILABLE", "Order storage is unavailable") from exc
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return result
 
 
 @router.get("/revenue", response_model=RevenueReport)

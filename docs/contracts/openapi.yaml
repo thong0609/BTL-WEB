@@ -664,6 +664,34 @@
           "$ref": "#/components/responses/NotFound"
         "503":
           "$ref": "#/components/responses/Unavailable"
+  "/best-sellers":
+    "get":
+      "operationId": "get_best_sellers"
+      "tags":
+        - "products"
+      "summary": "Ids of the products sold most in completed orders of the last 30 days, best first; no figures"
+      "security": []
+      "parameters":
+        -
+          "name": "limit"
+          "in": "query"
+          "required": false
+          "schema":
+            "type": "integer"
+            "minimum": 1
+            "maximum": 12
+            "default": 8
+      "responses":
+        "200":
+          "description": "Success"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/BestSellers"
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
   "/admin/reports/revenue":
     "get":
       "operationId": "get_admin_reports_revenue"
@@ -876,6 +904,13 @@
               - "NEWEST"
               - "PRICE_ASC"
               - "PRICE_DESC"
+        -
+          "name": "featured"
+          "in": "query"
+          "required": false
+          "schema":
+            "type": "boolean"
+            "description": "Only products the shop features (true) or only the others (false)"
       "responses":
         "200":
           "description": "Success"
@@ -1358,6 +1393,12 @@
               - "NEWEST"
               - "PRICE_ASC"
               - "PRICE_DESC"
+        -
+          "name": "featured"
+          "in": "query"
+          "required": false
+          "schema":
+            "type": "boolean"
         -
           "name": "status"
           "in": "query"
@@ -2693,6 +2734,22 @@
         - "createdAt"
         - "updatedAt"
       "additionalProperties": false
+    "BestSellers":
+      "type": "object"
+      "properties":
+        "days":
+          "type": "integer"
+          "minimum": 1
+        "productIds":
+          "type": "array"
+          "maxItems": 12
+          "items":
+            "type": "string"
+            "format": "uuid"
+      "required":
+        - "days"
+        - "productIds"
+      "additionalProperties": false
     "RevenueTotals":
       "type": "object"
       "description": "COMPLETED orders of the range. revenueAmount = subtotal − discount + shipping; averageOrderAmount is rounded down, 0 without orders."
@@ -3283,6 +3340,9 @@
             - "DRAFT"
             - "ACTIVE"
             - "DISCONTINUED"
+        "isFeatured":
+          "type": "boolean"
+          "description": "Shown in the home page's featured shelf"
         "version":
           "type": "integer"
           "minimum": 0
@@ -3370,6 +3430,9 @@
             - "DRAFT"
             - "ACTIVE"
             - "DISCONTINUED"
+        "isFeatured":
+          "type": "boolean"
+          "default": false
       "required":
         - "sku"
         - "slug"
@@ -3414,6 +3477,8 @@
             - "DRAFT"
             - "ACTIVE"
             - "DISCONTINUED"
+        "isFeatured":
+          "type": "boolean"
         "expectedVersion":
           "type": "integer"
           "minimum": 0

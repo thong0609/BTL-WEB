@@ -122,6 +122,7 @@ Nội dung:
 - Danh mục và bộ lọc khoảng giá.
 - Sắp xếp: mới nhất, giá tăng dần, giá giảm dần.
 - Thẻ sản phẩm gồm hình, tên, giá, tình trạng còn/hết hàng và số sao trung bình (khi đã có đánh giá).
+- Trang chủ có banner khuyến mãi tự chuyển (dừng được, đứng yên khi giảm chuyển động) và các kệ "Nổi bật", "Bán chạy" (30 ngày qua), "Bạn đã xem gần đây" (lưu trên trình duyệt) trước các kệ theo danh mục; kệ trống thì ẩn (DEC-28).
 - Liên kết đến giỏ hàng, tài khoản và đơn hàng.
 - Thông tin liên hệ và chính sách mua hàng cơ bản ở cuối trang.
 
@@ -230,6 +231,7 @@ MVP không hỗ trợ sửa sản phẩm hoặc địa chỉ trực tiếp trên
 
 - Thêm sản phẩm với mã hàng, tên, danh mục, giá, mô tả, thông số và hình ảnh.
 - Chỉnh sửa thông tin, đổi giá và chuyển trạng thái đang bán/ngừng bán.
+- Đánh dấu sản phẩm nổi bật để hiện ở trang chủ.
 - Tìm kiếm và lọc danh sách quản trị.
 - Không xóa mất thông tin sản phẩm đã xuất hiện trong đơn hàng; ưu tiên ngừng bán.
 - Đổi giá chỉ ảnh hưởng lượt mua mới, không thay đổi giá trong đơn đã tiếp nhận.

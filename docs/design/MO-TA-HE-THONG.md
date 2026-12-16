@@ -274,6 +274,7 @@ Nguồn dữ liệu hiện tại của sản phẩm; không chứa tồn kho.
 | `price_amount` | bigint | Giá hiện tại theo đồng. |
 | `currency` | varchar(3) DEFAULT VND | Tiền tệ. |
 | `status` | varchar(20) | DRAFT, ACTIVE hoặc DISCONTINUED. |
+| `is_featured` | boolean DEFAULT false | Hiện ở kệ "Nổi bật" trang chủ (DEC-28). |
 | `version` | integer DEFAULT 0 | Phiên bản thông tin để phát hiện thay đổi. |
 | `created_at` | timestamptz | Thời điểm tạo. |
 | `updated_at` | timestamptz | Lần sửa cuối. |

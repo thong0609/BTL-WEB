@@ -209,3 +209,27 @@ def test_revenue_counts_completed_orders_on_their_vietnam_day(
         ).status_code == 401
 
     run(order_runtime_store, quote_payload, scenario)
+
+
+@pytest.mark.integration
+def test_best_sellers_are_public_ids_of_the_last_thirty_days(
+    order_runtime_store, create_payload, quote_payload
+):
+    async def scenario(shop, client):
+        now = datetime.now(UTC)
+        await shop.order(client, create_payload, OrderStatus.COMPLETED, now)
+        # Completed long ago, or not completed: neither counts.
+        await shop.order(client, create_payload, OrderStatus.CANCELLED, now)
+        product = quote_payload["items"][0]["productId"]
+
+        response = await client.get("/api/v1/best-sellers", params={"limit": 3, "x": 1})
+        assert response.status_code == 200, response.text
+        assert response.headers["cache-control"] == "public, max-age=300"
+        body = response.json()
+        assert body["days"] == 30 and product in body["productIds"]
+        assert set(body) == {"days", "productIds"}  # no quantities, no money
+        assert len(body["productIds"]) <= 3
+        for bad in ({"limit": 0}, {"limit": 13}, {"limit": "x"}):
+            assert (await client.get("/api/v1/best-sellers", params=bad)).status_code == 400
+
+    run(order_runtime_store, quote_payload, scenario)

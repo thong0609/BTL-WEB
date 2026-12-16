@@ -546,3 +546,10 @@ class RevenueReport(ApiModel):
     totals: RevenueTotals
     series: list[RevenuePoint]
     top_products: list[TopProduct]
+
+
+class BestSellers(ApiModel):
+    """Products sold most in completed orders of the last days, best first; ids only."""
+
+    days: Annotated[int, Field(strict=True, ge=1)]
+    product_ids: list[UUID]

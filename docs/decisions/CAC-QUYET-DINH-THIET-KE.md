@@ -23,6 +23,7 @@ Ngày lập 24/10/2026. Phân biệt **đã xác nhận bởi người dùng** v
 | DEC-25 | Đánh giá sản phẩm thuộc Order, chỉ người đã nhận hàng | Đề xuất | Mỗi khách một đánh giá mỗi sản phẩm; admin ẩn/hiện; đánh giá ẩn không tính điểm |
 | DEC-26 | SEO: trang sản phẩm theo slug, dựng ở server | Đề xuất | Link cũ (id, slug cũ) chuyển 308; gateway không trả lời thì trang vẫn tải ở trình duyệt; cần `SITE_URL` |
 | DEC-27 | Báo cáo doanh thu từ đơn COMPLETED, theo ngày hoàn thành giờ Việt Nam | Đề xuất | Tính lúc đọc trong Order; doanh thu = tổng khách trả; bán chạy tính tiền hàng trước giảm giá |
+| DEC-28 | Trang chủ: cờ nổi bật ở Catalog, bán chạy công khai chỉ là danh sách id, đã xem lưu ở trình duyệt | Đề xuất | Bán chạy 30 ngày từ đơn COMPLETED; không lộ số lượng; đã xem chỉ giữ id trong localStorage |
 
 ## Các mục cần chốt trong buổi khởi động
 
@@ -600,3 +601,29 @@ Admin chỉ thấy số đơn theo trạng thái, không biết cửa hàng bán
 - Đơn chuyển sang `COMPLETED` hôm nay cho một đơn đặt từ tuần trước làm tăng doanh thu hôm nay; xem lại báo cáo cũ sau khi có đơn mới hoàn thành có thể cho số khác.
 - Chưa có: so sánh với kỳ trước, xuất Excel/CSV, doanh thu theo danh mục, lợi nhuận (chưa có giá vốn), hoàn tiền sau khi hoàn thành.
 - Tài liệu: `docs/contracts/HTTP-API.md` (mục 3, 5F), `docs/contracts/openapi.yaml`. Test: `tests/order/test_reports.py`, web `tests/reports.test.ts`, `tests/browser/reports.spec.ts`.
+
+### DEC-28 — Trang chủ: cờ nổi bật ở Catalog, bán chạy công khai chỉ là danh sách id, đã xem lưu ở trình duyệt
+
+- **Ngày:** 16/12/2026
+- **Người đề xuất:** Claude theo yêu cầu của thong0609 (kế hoạch nâng cấp, đợt 2)
+- **Người duyệt:** Chưa có
+- **Trạng thái:** PROPOSED
+
+#### Bối cảnh và vấn đề
+
+Trang chủ chỉ có các kệ theo danh mục. Một cửa hàng thật có banner khuyến mãi, hàng nổi bật do cửa hàng chọn, hàng bán chạy và hàng khách vừa xem. Cần chọn dữ liệu nào nằm ở service nào và khách được thấy đến đâu.
+
+#### Quyết định
+
+- **Nổi bật:** cột `products.is_featured` (mặc định `false`) của Catalog. Admin bật/tắt ở form sản phẩm. API công khai và admin lọc bằng `featured=true|false`. Trang chủ lấy tối đa 8 sản phẩm nổi bật đang bán, mới nhất trước.
+- **Bán chạy:** `GET /best-sellers?limit=1..12` (mặc định 8) của Order, không cần đăng nhập, trả `{days: 30, productIds}`. Xếp theo tổng số lượng trong đơn `COMPLETED` có `completed_at` trong 30 ngày qua; bằng nhau thì xét số đơn, rồi id. Không trả số lượng, tên hay tiền: số bán của cửa hàng chỉ admin xem (DEC-27). Web lấy chi tiết từng id ở Catalog và bỏ sản phẩm không còn bán. `Cache-Control: public, max-age=300`.
+- **Đã xem gần đây:** chỉ lưu trong `localStorage` của trình duyệt (khóa `commerce.recent.v1`), tối đa 8 id, mới nhất trước. Không gửi về server, không gắn với tài khoản. Dữ liệu hỏng hay bị chặn thì coi như chưa xem gì.
+- **Banner:** ba khuyến mãi cố định trong mã web (giao COD, bàn phím, mã giảm giá), tự chuyển mỗi 6 giây. Dừng khi rê chuột hay đặt focus vào banner; có nút tạm dừng; không tự chuyển khi người dùng chọn giảm chuyển động.
+- Kệ nào không có sản phẩm, hoặc nguồn lỗi, thì không hiện; trang chủ vẫn hiện các kệ theo danh mục.
+
+#### Hệ quả
+
+- Catalog có migration `0006_featured_products` (thêm cột, không đổi dữ liệu cũ). Order không thêm bảng.
+- Kệ bán chạy cần N+1 lượt gọi chi tiết sản phẩm (tối đa 4 trên trang chủ). Đủ với đồ án; nhiều hơn thì cần API lấy nhiều sản phẩm một lần.
+- Đã xem không theo khách qua máy khác. Banner chưa quản lý được từ admin; muốn đổi nội dung phải sửa mã.
+- Tài liệu: `docs/contracts/HTTP-API.md` (mục 3, 5G), `docs/contracts/openapi.yaml`. Test: `tests/test_catalog_featured.py`, `tests/order/test_reports.py`, web `tests/home.test.ts`, `tests/browser/home.spec.ts`.
