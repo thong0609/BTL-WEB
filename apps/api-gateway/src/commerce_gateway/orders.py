@@ -217,3 +217,41 @@ async def admin_reviews(request: Request) -> Response:
 @router.patch("/admin/reviews/{id}")
 async def admin_moderate_review(id: UUID, request: Request) -> Response:
     return await _forward(request, f"/api/v1/admin/reviews/{id}", queries=False)
+
+
+# Product questions (DEC-31): answered ones are public, asking is the customer's, answering
+# and hiding the admin's.
+@router.get("/products/{id}/questions")
+async def product_questions(id: UUID, request: Request) -> Response:
+    return await _forward(
+        request, f"/api/v1/products/{id}/questions", allowed_queries=REVIEW_PAGE, public=True
+    )
+
+
+@router.get("/products/{id}/questions/mine")
+async def my_questions(id: UUID, request: Request) -> Response:
+    return await _forward(request, f"/api/v1/products/{id}/questions/mine", queries=False)
+
+
+@router.post("/products/{id}/questions/mine")
+async def ask_question(id: UUID, request: Request) -> Response:
+    return await _forward(request, f"/api/v1/products/{id}/questions/mine", queries=False)
+
+
+@router.get("/admin/questions")
+async def admin_questions(request: Request) -> Response:
+    return await _forward(
+        request,
+        "/api/v1/admin/questions",
+        allowed_queries=frozenset({"page", "pageSize", "state", "productId"}),
+    )
+
+
+@router.put("/admin/questions/{id}/answer")
+async def admin_answer_question(id: UUID, request: Request) -> Response:
+    return await _forward(request, f"/api/v1/admin/questions/{id}/answer", queries=False)
+
+
+@router.patch("/admin/questions/{id}")
+async def admin_moderate_question(id: UUID, request: Request) -> Response:
+    return await _forward(request, f"/api/v1/admin/questions/{id}", queries=False)

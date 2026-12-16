@@ -140,6 +140,7 @@ Trạng thái cần có: đang tải, không có sản phẩm, không có kết 
 - Chọn số lượng nguyên dương và thêm vào giỏ.
 - Thông tin giao hàng và liên hệ cửa hàng.
 - Kệ "Thường được mua cùng" (từ đơn đã hoàn thành, chỉ khi ít nhất 2 đơn có cả hai) và "Sản phẩm tương tự" (cùng danh mục, giống thông số nhất); kệ trống thì ẩn (DEC-30).
+- Hỏi đáp: câu hỏi đã được cửa hàng trả lời; khách đã đăng nhập đặt câu hỏi (tối đa 3 câu chờ mỗi sản phẩm) và thấy câu của mình kèm trạng thái (DEC-31).
 - Đánh giá của khách hàng: điểm trung bình, số đánh giá theo mức sao, các đánh giá mới nhất và nút xem thêm. Khách đã nhận sản phẩm viết, sửa hoặc xóa đánh giá của mình (1–5 sao, nhận xét không bắt buộc). Tên người viết hiện dạng rút gọn, ví dụ "T. H. Thông".
 
 Sản phẩm hết hàng không được thêm mới vào giỏ. Nếu sản phẩm đã có trong giỏ rồi mới hết hàng, khách được thông báo khi xem giỏ hoặc đặt hàng. Sản phẩm ngừng bán không được đặt mới.
@@ -272,6 +273,12 @@ Nhân viên không được tùy ý sửa giá hoặc tổng tiền của đơn 
 
 - Danh sách mọi đánh giá, mới nhất trước: sản phẩm (bấm để mở trang sản phẩm), số sao, nhận xét, người viết, ngày và trạng thái đang hiện hoặc đã ẩn. Lọc tất cả, đang hiện, đã ẩn; 20 đánh giá mỗi trang.
 - Ẩn hoặc hiện lại một đánh giá. Admin không sửa và không xóa nội dung của khách. Đánh giá ẩn không hiện cho khách khác và không tính vào điểm trung bình.
+
+### 7.7B. Hỏi đáp sản phẩm
+
+- Danh sách câu hỏi, mặc định các câu chờ trả lời (cũ nhất trước); lọc đã trả lời, đã ẩn, tất cả.
+- Trả lời hoặc sửa câu trả lời; câu hỏi hiện trên trang sản phẩm sau khi được trả lời.
+- Ẩn hoặc hiện lại câu hỏi không phù hợp.
 
 ### 7.8. Báo cáo doanh thu
 

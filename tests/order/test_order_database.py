@@ -149,6 +149,13 @@ async def persist_snapshot(session):
                 product_name="Chuột thử",
                 rating=5,
             ),
+            models.ProductQuestion(
+                product_id=uuid4(),
+                product_name="Chuột thử",
+                customer_id=order.customer_id,
+                author_name="K. Thử",
+                question="Có dùng cho Mac?",
+            ),
             models.OrderWorkflow(
                 order_id=order.id,
                 phase=WorkflowPhase.CHECKOUT,

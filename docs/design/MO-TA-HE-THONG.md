@@ -149,7 +149,7 @@ Cơ chế bắt buộc:
 | `identity_db` | `users`, `refresh_sessions`, `user_identities` |
 | `catalog_db` | `products`, `categories`, `product_images`, `product_prices`, `product_slugs` |
 | `inventory_db` | `stock_items`, `reservations`, `reservation_items`, `inventory_operations`, `stock_movements`, `processed_messages`, `outbox_messages` |
-| `orders_db` | `orders`, `order_items`, `order_status_history`, `order_workflows`, `idempotency_requests`, `order_action_requests`, `processed_messages`, `outbox_messages`, `coupons`, `product_reviews` |
+| `orders_db` | `orders`, `order_items`, `order_status_history`, `order_workflows`, `idempotency_requests`, `order_action_requests`, `processed_messages`, `outbox_messages`, `coupons`, `product_reviews`, `product_questions` |
 | `payments_db` | `payment_attempts`, `refund_attempts`, `payment_status_history`, `demo_configuration`, `demo_configuration_history`, `processed_messages`, `outbox_messages` |
 
 Mỗi service có SQLAlchemy models, Alembic migrations và credentials riêng; không chia sẻ ORM model hoặc SQLAlchemy session giữa các service. Không foreign key xuyên database.
@@ -537,6 +537,25 @@ UQ(customer_id, scope, idempotency_key). Tạo order, workflow và idempotency r
 | `created_at`, `updated_at` | timestamptz | Thời điểm viết, sửa. |
 
 Index (product_id, created_at) cho danh sách và điểm của một sản phẩm; (created_at) cho trang admin.
+
+#### F.16C. orders_db — product_questions
+
+Hỏi đáp sản phẩm (DEC-31). Câu hỏi chỉ hiện công khai khi đã trả lời và không bị ẩn; `product_id` không có FK sang Catalog (Order hỏi Catalog lúc nhận câu hỏi).
+
+| Field | Kiểu / yêu cầu | Ý nghĩa |
+| --- | --- | --- |
+| `id` | uuid, PK | Mã câu hỏi. |
+| `product_id` | uuid | Sản phẩm (id của Catalog). |
+| `product_name` | varchar(200) | Tên sản phẩm lúc hỏi, cho trang admin. |
+| `customer_id` | uuid | Người hỏi (id của Identity). |
+| `author_name` | varchar(80), NULL | Tên rút gọn chép lúc hỏi. |
+| `question` | text, CHECK 1–500 ký tự | Câu hỏi. |
+| `answer` | text, NULL, CHECK 1–2000 ký tự | Câu trả lời của cửa hàng. |
+| `answered_at` | timestamptz, NULL | Lần trả lời hoặc sửa gần nhất; CHECK có cùng lúc với `answer`. |
+| `is_hidden` | boolean DEFAULT false | Admin đã ẩn. |
+| `created_at`, `updated_at` | timestamptz | Thời điểm hỏi, sửa. |
+
+Index (product_id, answered_at) cho danh sách công khai; (customer_id, product_id) để đếm câu chờ của một khách; (created_at) cho trang admin.
 
 #### F.17. payments_db — payment_attempts
 
