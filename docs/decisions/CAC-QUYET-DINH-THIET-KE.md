@@ -29,6 +29,7 @@ Ngày lập 24/10/2026. Phân biệt **đã xác nhận bởi người dùng** v
 | DEC-31 | Hỏi đáp sản phẩm ở Order, chỉ hiện khi cửa hàng đã trả lời | Đề xuất | Khách đăng nhập mới hỏi; tối đa 3 câu chờ mỗi sản phẩm; Catalog xác nhận sản phẩm đang bán; admin trả lời, ẩn |
 | DEC-32 | Tra cứu đơn không cần đăng nhập bằng mã đơn và số điện thoại | Đề xuất | Trả lời giống nhau khi sai mã hoặc sai số; 5 lần sai mỗi mã trong 15 phút; chỉ trả thông tin không riêng tư |
 | DEC-33 | Xác minh email trước khi đặt đơn | Đề xuất | Link trong email (24 giờ, chỉ lưu SHA-256); Order chặn `POST /orders` khi `emailVerified` false; Google, đặt lại mật khẩu, ADMIN xác nhận hộ cũng tính; tài khoản cũ coi như đã xác minh |
+| DEC-34 | Nút chat Zalo / Messenger là link thường, không nhúng widget | Đề xuất | Link `zalo.me`, `m.me` mở tab mới; cấu hình ở server bằng biến môi trường; không script bên thứ ba, không lộ dữ liệu khách |
 
 ## Các mục cần chốt trong buổi khởi động
 
@@ -758,3 +759,26 @@ Khách thường quên mật khẩu, hoặc người nhận hàng không phải 
 - Không có cách đổi email; khách gõ nhầm email phải đăng ký lại bằng email đúng.
 - Sau khi xác minh ở một tab, tab khác cập nhật khi tải lại trang hoặc khi refresh token; Order luôn đọc trạng thái mới nhất nên không có đơn lọt.
 - Tài liệu: `docs/contracts/HTTP-API.md` (mục 3, 5, 5B), `docs/contracts/openapi.yaml`, `docs/design/MO-TA-HE-THONG.md` (F.2, F.3A2). Test: `tests/test_identity_email_verification.py`, `tests/order/test_identity_verifier.py`, web `tests/email-verification.test.ts`, `tests/browser/email-verification.spec.ts`, AB6 trong `tests/browser/address-book.spec.ts`.
+
+### DEC-34 — Nút chat Zalo / Messenger là link thường, không nhúng widget
+
+- **Ngày:** 16/12/2026
+- **Người đề xuất:** Claude theo yêu cầu của thong0609 (kế hoạch nâng cấp, đợt 2)
+- **Người duyệt:** Chưa có
+- **Trạng thái:** PROPOSED
+
+#### Bối cảnh và vấn đề
+
+Khách Việt Nam quen hỏi shop qua Zalo hoặc Messenger. Có hai cách: nhúng widget chat (script của Zalo hoặc Facebook chạy trên trang) hoặc chỉ đặt link mở cuộc trò chuyện. Plugin chat của Facebook trên website đã ngừng hoạt động từ năm 2024; widget của Zalo cần tài khoản Official Account và tải script bên ngoài.
+
+#### Quyết định
+
+- Nút nổi "Chat với cửa hàng" ở mọi trang khu bán hàng (không ở khu admin), mở menu hai link: `https://zalo.me/<ZALO_CHAT>` và `https://m.me/<MESSENGER_PAGE>`, mở tab mới với `rel="noopener noreferrer"`.
+- Cấu hình bằng biến môi trường của server web `ZALO_CHAT` (chỉ chữ số, 9–20) và `MESSENGER_PAGE` (chữ, số, dấu chấm, 5–50), đọc ở mỗi request. Giá trị sai dạng bị bỏ qua để lỗi gõ không thành link tới nơi khác. Thiếu cả hai thì không có nút.
+- Không tải script nào của Zalo hay Facebook: không cookie bên thứ ba, không gửi hành vi của khách cho bên ngoài khi chưa bấm, Content-Security-Policy không đổi.
+
+#### Hệ quả
+
+- Khách phải có Zalo hoặc Messenger (ứng dụng hoặc web); cuộc trò chuyện diễn ra ngoài website, cửa hàng không lưu lịch sử chat.
+- Không biết khách đang xem sản phẩm nào khi bấm chat; có thể thêm nội dung mẫu sau.
+- Tài liệu: `docs/development/HUONG-DAN-CHAY-DU-AN.md`, `docs/product/MO-TA-WEBSITE.md` (mục 6). Test: web `tests/chat.test.ts`, `tests/browser/chat.spec.ts`.

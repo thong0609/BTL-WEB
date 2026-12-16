@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import { Be_Vietnam_Pro, Bricolage_Grotesque } from "next/font/google";
 import { AuthProvider } from "@/lib/auth/provider";
 import { OrderSessionProvider } from "@/components/order-session";
+import { ChatButtons } from "@/components/shop/chat-buttons";
 import { SiteFooter } from "@/components/shop/site-footer";
 import { StoreOnly } from "@/components/shop/store-only";
 import { LocaleProvider } from "@/i18n/client";
 import { getLocale, getMessages } from "@/i18n/server";
+import { chatLinks } from "@/lib/chat";
 import { siteOrigin } from "@/lib/seo";
 import { SITE_NAME } from "@/lib/site";
 import "./globals.css";
@@ -46,7 +48,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <OrderSessionProvider>
               <div className="flex-1">{children}</div>
             </OrderSessionProvider>
-            <StoreOnly><SiteFooter /></StoreOnly>
+            <StoreOnly><SiteFooter /><ChatButtons {...chatLinks()} /></StoreOnly>
           </AuthProvider>
         </LocaleProvider>
       </body>

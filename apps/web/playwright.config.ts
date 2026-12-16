@@ -18,7 +18,7 @@ export default defineConfig({
       url: "http://127.0.0.1:3191",
       reuseExistingServer: false,
       timeout: 120_000,
-      env: { GATEWAY_URL: "http://127.0.0.1:3192", SITE_URL: "https://shop.example.test", NEXT_TELEMETRY_DISABLED: "1" },
+      env: { GATEWAY_URL: "http://127.0.0.1:3192", SITE_URL: "https://shop.example.test", ZALO_CHAT: "0900000001", MESSENGER_PAGE: "commerce.demo", NEXT_TELEMETRY_DISABLED: "1" },
     },
   ],
 });

@@ -112,7 +112,7 @@ GATEWAY_URL=http://127.0.0.1:3000
 SITE_URL=http://localhost:3100
 ```
 
-`SITE_URL` là địa chỉ công khai của shop (chỉ origin), dùng cho link canonical, sitemap và ảnh khi chia sẻ link (DEC-26). Server Next.js cũng gọi `GATEWAY_URL` khi dựng trang sản phẩm; gateway không trả lời thì trang vẫn tải ở trình duyệt.
+`SITE_URL` là địa chỉ công khai của shop (chỉ origin), dùng cho link canonical, sitemap và ảnh khi chia sẻ link (DEC-26). Nút chat (DEC-34) đọc `ZALO_CHAT` (số điện thoại hoặc id Official Account Zalo, chỉ chữ số) và `MESSENGER_PAGE` (username trang Facebook, như trong `https://m.me/<username>`) ở mỗi request; để trống thì nút đó không hiện, cả hai trống thì không có nút chat. Docker Compose nhận hai biến này từ môi trường giống `SITE_URL`. Server Next.js cũng gọi `GATEWAY_URL` khi dựng trang sản phẩm; gateway không trả lời thì trang vẫn tải ở trình duyệt.
 
 Browser gọi `/api/v1` cùng origin; Next.js chuyển tiếp tới gateway. Frontend không cần DATABASE_URL, password DB, Supabase service-role key hoặc BROKER_URL. GATEWAY_URL là biến server-side; đổi nó cần restart dev hoặc rebuild image frontend.
 
