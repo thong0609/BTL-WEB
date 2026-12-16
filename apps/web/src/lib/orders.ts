@@ -141,7 +141,7 @@ export function actionPath(id: string, action: OrderAction, admin: boolean) {
 }
 export function shouldPoll(order: Order) { return order.workflow.phase !== "IDLE" && !["COMPLETED", "CANCELLED", "REJECTED"].includes(order.status); }
 type KnownCode = keyof Omit<Messages["orders"]["errors"], "pendingChanged" | "generic" | "authNotConnected" | "notAvailable" | "noAnswer" | "unfinished" | "reference">;
-const KNOWN_CODES: readonly KnownCode[] = ["AUTH_UNAVAILABLE", "AUTH_INVALID", "FORBIDDEN", "NOT_FOUND", "ORDER_STATE_CONFLICT", "PRICE_CHANGED", "DEPENDENCY_UNAVAILABLE", "UPSTREAM_TIMEOUT", "VALIDATION_ERROR", "IDEMPOTENCY_CONFLICT"];
+const KNOWN_CODES: readonly KnownCode[] = ["AUTH_UNAVAILABLE", "AUTH_INVALID", "FORBIDDEN", "NOT_FOUND", "ORDER_STATE_CONFLICT", "PRICE_CHANGED", "DEPENDENCY_UNAVAILABLE", "UPSTREAM_TIMEOUT", "VALIDATION_ERROR", "IDEMPOTENCY_CONFLICT", "EMAIL_NOT_VERIFIED"];
 export const COUPON_ERRORS = ["COUPON_INVALID", "COUPON_EXPIRED", "COUPON_USED_UP", "COUPON_LIMIT_REACHED", "COUPON_MIN_SUBTOTAL"] as const;
 /** Order refused the code: why, in the page's language; null when the error is about something else. */
 export function couponError(error: unknown, m: Messages, locale: Locale): string | null {

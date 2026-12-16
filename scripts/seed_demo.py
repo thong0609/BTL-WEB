@@ -628,7 +628,7 @@ def seed_coupons(api: Api, admin: str, report: Report, log: Callable[[str], None
 
 
 def seed_customers(
-    api: Api, accounts: dict[str, Any], report: Report, log: Callable[[str], None]
+    api: Api, admin: str, accounts: dict[str, Any], report: Report, log: Callable[[str], None]
 ) -> list[dict[str, str]]:
     saved: list[dict[str, str]] = accounts.setdefault("customers", [])
     known = {c["email"] for c in saved}
@@ -649,6 +649,14 @@ def seed_customers(
             {"email": customer.email, "fullName": customer.full_name, "password": password}
         )
         report.add("customers")
+        # Demo mailboxes (example.com) get no verification email; the ADMIN vouches for them
+        # so they can order (DEC-33).
+        api.call(
+            "POST",
+            f"{api.urls.identity}/api/v1/admin/users/email-verification",
+            admin,
+            json={"email": customer.email},
+        )
     log(f"customers: {len(saved)} with saved passwords")
     return saved
 
@@ -816,7 +824,7 @@ def run(
     seed_coupons(api, admin, report, log)
     accounts = load_accounts(accounts_file)
     try:
-        customers = seed_customers(api, accounts, report, log)
+        customers = seed_customers(api, admin, accounts, report, log)
     finally:
         save_accounts(accounts_file, accounts)  # never lose a password that was registered
     seed_addresses(api, customers, report, log)

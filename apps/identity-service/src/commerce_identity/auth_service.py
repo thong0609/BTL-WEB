@@ -50,6 +50,7 @@ class UserView:
     full_name: str
     role: str
     status: str
+    email_verified: bool = False
 
 
 @dataclass(frozen=True)
@@ -67,6 +68,7 @@ def _view(user: User) -> UserView:
         full_name=user.full_name,
         role=user.role,
         status=user.status,
+        email_verified=user.email_verified_at is not None,
     )
 
 
@@ -117,6 +119,7 @@ async def register_user(
         full_name=full_name,
         role="CUSTOMER",
         status="ACTIVE",
+        email_verified_at=None,
     )
     try:
         async with session.begin():
@@ -146,6 +149,8 @@ async def create_admin_user(
         full_name=full_name,
         role="ADMIN",
         status="ACTIVE",
+        # Whoever runs the tool owns the mailbox they typed (DEC-33).
+        email_verified_at=datetime.now(UTC),
     )
     try:
         async with session.begin():

@@ -639,6 +639,7 @@ def test_me_returns_the_current_user(app):
         "fullName": "Test User",
         "role": "CUSTOMER",
         "status": "ACTIVE",
+        "emailVerified": False,
     }
     assert response.headers["cache-control"] == "no-store"
     assert "passwordHash" not in response.text and "argon2" not in response.text

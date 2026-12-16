@@ -28,6 +28,7 @@ Ngày lập 24/10/2026. Phân biệt **đã xác nhận bởi người dùng** v
 | DEC-30 | Sản phẩm tương tự ở Catalog; mua kèm ở Order, chỉ khi ít nhất 2 đơn có cả hai | Đề xuất | Tương tự: cùng danh mục, nhiều thông số trùng, giá gần; mua kèm: đơn COMPLETED 180 ngày, chỉ trả id |
 | DEC-31 | Hỏi đáp sản phẩm ở Order, chỉ hiện khi cửa hàng đã trả lời | Đề xuất | Khách đăng nhập mới hỏi; tối đa 3 câu chờ mỗi sản phẩm; Catalog xác nhận sản phẩm đang bán; admin trả lời, ẩn |
 | DEC-32 | Tra cứu đơn không cần đăng nhập bằng mã đơn và số điện thoại | Đề xuất | Trả lời giống nhau khi sai mã hoặc sai số; 5 lần sai mỗi mã trong 15 phút; chỉ trả thông tin không riêng tư |
+| DEC-33 | Xác minh email trước khi đặt đơn | Đề xuất | Link trong email (24 giờ, chỉ lưu SHA-256); Order chặn `POST /orders` khi `emailVerified` false; Google, đặt lại mật khẩu, ADMIN xác nhận hộ cũng tính; tài khoản cũ coi như đã xác minh |
 
 ## Các mục cần chốt trong buổi khởi động
 
@@ -730,3 +731,30 @@ Khách thường quên mật khẩu, hoặc người nhận hàng không phải 
 - Bộ đếm không dùng chung giữa nhiều bản Order và mất khi khởi động lại; với một bản Order như hiện nay là đủ. Không đếm theo IP: sau proxy và mạng di động nhiều khách dùng chung một IP, còn kẻ dò thì đổi IP dễ dàng.
 - Khóa một mã 15 phút có thể làm phiền chủ đơn nếu người khác cố tình thử sai mã của họ; chủ đơn vẫn đăng nhập để xem được.
 - Tài liệu: `docs/contracts/HTTP-API.md` (mục 3, 5K), `docs/contracts/openapi.yaml`. Test: `tests/order/test_lookup.py`, web `tests/track.test.ts`, `tests/browser/track.spec.ts`.
+
+### DEC-33 — Xác minh email trước khi đặt đơn
+
+- **Ngày:** 16/12/2026
+- **Người đề xuất:** Claude theo yêu cầu của thong0609 (kế hoạch nâng cấp, đợt 2)
+- **Người duyệt:** Chưa có
+- **Trạng thái:** PROPOSED
+
+#### Bối cảnh và vấn đề
+
+Đăng ký chỉ cần một email đúng dạng, nên ai cũng đăng ký được bằng email của người khác, hoặc gõ nhầm email của mình. Email xác nhận đơn và thông báo trạng thái khi đó đi tới người lạ, còn cửa hàng nhận đơn COD của người không liên lạc được qua email.
+
+#### Quyết định
+
+- Thêm `users.email_verified_at` và bảng `email_verification_tokens` (migration Identity `0006`). Link xác minh giống link đặt lại mật khẩu: 256 bit ngẫu nhiên, chỉ lưu SHA-256, nằm sau `#` của `/verify-email`, chỉ link mới nhất dùng được, hết hạn sau 24 giờ (`VERIFY_LINK_TTL_HOURS`). Identity tự gửi qua SMTP sau khi trả response, không qua notification-service (service đó lưu nội dung email).
+- `User` có `emailVerified`. Order đọc nó từ `GET /users/me` ở mỗi request như role, status và chỉ chặn **`POST /orders`** của CUSTOMER (403 `EMAIL_NOT_VERIFIED`). Xem hàng, giỏ, báo giá, đánh giá, hỏi đáp không bị chặn, để khách không bị cản trước khi tới bước đặt hàng. Order coi một câu trả lời của Identity thiếu `emailVerified` là không hợp lệ (503), không tự cho là đã xác minh.
+- Cũng tính là đã xác minh: đăng ký bằng Google và liên kết Google cùng email (Google đã xác minh `email_verified`), đặt lại mật khẩu thành công (link đã tới hộp thư), tài khoản do `create-admin` tạo, và ADMIN xác nhận hộ qua `POST /admin/users/email-verification` khi khách liên hệ cửa hàng.
+- Tài khoản có từ trước được đánh dấu đã xác minh khi chạy migration: chúng được tạo khi chưa có quy tắc này.
+- Gửi lại link (`POST /users/me/email-verification`) dùng chung bộ đếm theo email với quên mật khẩu (mặc định 3 email mỗi giờ).
+- Không gửi tới tên miền dành riêng cho ví dụ, kiểm thử (RFC 2606, RFC 6761): không hộp thư nào ở đó nhận được, thư chỉ bị trả về hộp thư của cửa hàng. Tài khoản đó vẫn chưa xác minh. Script `seed_demo.py` dùng route ADMIN để xác minh hộ khách demo `@example.com`.
+
+#### Hệ quả
+
+- Khách mới phải mở email trước đơn đầu tiên; quên thì trang Đặt hàng nhắc và có nút gửi lại.
+- Không có cách đổi email; khách gõ nhầm email phải đăng ký lại bằng email đúng.
+- Sau khi xác minh ở một tab, tab khác cập nhật khi tải lại trang hoặc khi refresh token; Order luôn đọc trạng thái mới nhất nên không có đơn lọt.
+- Tài liệu: `docs/contracts/HTTP-API.md` (mục 3, 5, 5B), `docs/contracts/openapi.yaml`, `docs/design/MO-TA-HE-THONG.md` (F.2, F.3A2). Test: `tests/test_identity_email_verification.py`, `tests/order/test_identity_verifier.py`, web `tests/email-verification.test.ts`, `tests/browser/email-verification.spec.ts`, AB6 trong `tests/browser/address-book.spec.ts`.

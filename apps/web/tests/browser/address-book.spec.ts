@@ -220,3 +220,15 @@ test("AB6 the order still goes when the address book cannot save", async ({ page
   await expect(page).toHaveURL(`/orders/${accepted.orderId}`, { timeout: 20_000 });
   expect(orders).toHaveLength(1);
 });
+
+test("AB6 an unverified customer is asked to verify the email and cannot place the order (DEC-33)", async ({ page, context }) => {
+  const api = await installApi(context, { hasSession: true, user: { ...USER, emailVerified: false } });
+  await book(page, [row(home, true)]);
+  const orders = await checkoutPage(page);
+  await page.goto("/checkout");
+  await waitForHydration(page, api);
+  await expect(page.getByRole("region", { name: "Email chưa được xác minh" })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Xem giá và phí giao hàng" }).click();
+  await expect(page.getByRole("button", { name: /Đặt hàng ·/ })).toBeDisabled();
+  expect(orders).toHaveLength(0);
+});

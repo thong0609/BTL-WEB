@@ -31,6 +31,7 @@ from commerce_identity.access_tokens import (
 )
 from commerce_identity.auth_service import LoginResult, UserView
 from commerce_identity.db import session_dependency
+from commerce_identity.email_verification import IssuedVerification
 from commerce_identity.main import create_app
 from commerce_identity.settings import Settings
 
@@ -171,6 +172,11 @@ def install_fakes(monkeypatch: pytest.MonkeyPatch, app: Any) -> FakeIdentity:
     fake.accounts[OTHER_ID] = (PASSWORD, "DISABLED")
     monkeypatch.setattr(api, "login_user", fake.login_user)
     monkeypatch.setattr(api, "register_user", fake.register_user)
+
+    async def issue_verification(_session, *, user_id, ttl, clock):
+        return IssuedVerification(email="new@example.com", full_name="Nguyễn An", token="t" * 43)
+
+    monkeypatch.setattr(api, "issue_verification", issue_verification)
     monkeypatch.setattr(google_api, "begin_google_link", fake.begin_google_link)
 
     async def no_session():

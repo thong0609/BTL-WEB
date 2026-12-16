@@ -7,7 +7,7 @@ const vi = MESSAGES.vi;
 import { authPageUrl, decideAccess, decideGuestOnly, isActiveUser, isSignedIn, loginUrl } from "../src/lib/auth/guard";
 import type { AuthUser, SessionState } from "../src/lib/auth/session";
 
-const customer: AuthUser = { id: "11111111-1111-4111-8111-111111111111", email: "a@example.com", fullName: "An", role: "CUSTOMER", status: "ACTIVE" };
+const customer: AuthUser = { id: "11111111-1111-4111-8111-111111111111", email: "a@example.com", fullName: "An", role: "CUSTOMER", status: "ACTIVE", emailVerified: true };
 const admin: AuthUser = { ...customer, role: "ADMIN" };
 const disabled: AuthUser = { ...customer, status: "DISABLED" };
 const signedIn = (user: AuthUser): SessionState => ({ status: "authenticated", user });

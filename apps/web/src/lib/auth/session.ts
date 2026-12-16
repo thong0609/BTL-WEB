@@ -1,3 +1,4 @@
+import type { Locale } from "@/i18n/config";
 import { ApiError, apiRequest } from "../api-client";
 
 export type AuthUser = {
@@ -6,6 +7,8 @@ export type AuthUser = {
   fullName: string;
   role: "CUSTOMER" | "ADMIN";
   status: "ACTIVE" | "DISABLED";
+  /** DEC-33: Order takes no order from a CUSTOMER until the email is verified. */
+  emailVerified: boolean;
 };
 
 export type TokenResponse = { accessToken: string; expiresIn: number; user: AuthUser };
@@ -161,12 +164,13 @@ export function createSessionManager(options: SessionOptions = {}) {
     return token.user;
   }
 
-  // Register only creates the account (201 User); the user then logs in (UC-ID-01).
-  function register(email: string, fullName: string, password: string): Promise<AuthUser> {
+  // Register only creates the account (201 User); the user then logs in (UC-ID-01). The
+  // verification email is written in `locale` (DEC-33).
+  function register(email: string, fullName: string, password: string, locale: Locale = "vi"): Promise<AuthUser> {
     return request<AuthUser>("/auth/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, fullName, password }),
+      body: JSON.stringify({ email, fullName, password, locale }),
     });
   }
 

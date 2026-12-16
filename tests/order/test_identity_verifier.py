@@ -23,6 +23,7 @@ def principal(**overrides):
         "fullName": "Khách Hàng",
         "role": "CUSTOMER",
         "status": "ACTIVE",
+        "emailVerified": True,
     }
     return {**body, **overrides}
 
@@ -50,6 +51,24 @@ def test_active_user_becomes_the_actor(role):
     assert actor.user_id == USER_ID and actor.role == ActorRole(role)
     assert seen[0].method == "GET" and seen[0].url.path == "/api/v1/users/me"
     assert seen[0].headers["authorization"] == "Bearer good-token"
+
+
+@pytest.mark.parametrize("verified", [True, False])
+def test_the_email_state_comes_from_identity(verified):
+    actor = verify(lambda request: httpx.Response(200, json=principal(emailVerified=verified)))
+    assert actor.email_verified is verified
+
+
+@pytest.mark.parametrize("value", ["missing", "true", 1, None])
+def test_identity_that_does_not_say_whether_the_email_is_verified_is_not_trusted(value):
+    body = principal()
+    if value == "missing":
+        del body["emailVerified"]
+    else:
+        body["emailVerified"] = value
+    with pytest.raises(ServiceError) as caught:
+        verify(lambda request: httpx.Response(200, json=body))
+    assert caught.value.status == 503
 
 
 def test_rejected_token_is_auth_invalid():

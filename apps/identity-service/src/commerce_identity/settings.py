@@ -54,6 +54,8 @@ class Settings(DatabaseSettings):
     # Password reset emails. Mailpit by default: it keeps every message and delivers none.
     # Same rules as notification-service, which sends the order emails.
     reset_link_ttl_minutes: int = Field(default=30, ge=5, le=24 * 60)
+    # Email verification links (DEC-33).
+    verify_link_ttl_hours: int = Field(default=24, ge=1, le=7 * 24)
     smtp_host: str = Field(default="127.0.0.1", min_length=1, max_length=255)
     smtp_port: int = Field(default=1025, ge=1, le=65535)
     smtp_security: Literal["none", "starttls", "tls"] = "none"

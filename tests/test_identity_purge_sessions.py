@@ -519,13 +519,13 @@ def test_reset_links_expired_before_the_cutoff_go_too_in_batches(db, user):
     settings = make_settings(db)
 
     code, out, _ = purge(settings, "--dry-run")
-    assert code == 0 and "Dry run: 5 expired password reset links would be deleted." in out
+    assert code == 0 and "Dry run: 5 expired email links would be deleted." in out
     assert remaining_links(db) == set(old) | keep
 
     code, out, _ = purge(settings, "--batch-size", "2")
     assert (code, out) == (
         0,
-        "Deleted 0 rows in 0 batches\nDeleted 5 expired password reset links\n",
+        "Deleted 0 rows in 0 batches\nDeleted 5 expired email links\n",
     )
     assert remaining_links(db) == keep
     assert purge(settings)[1] == "Deleted 0 rows in 0 batches\n"

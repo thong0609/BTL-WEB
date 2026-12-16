@@ -27,6 +27,7 @@ def test_identity_mapping_compiles_for_postgresql():
         "refresh_sessions",
         "user_identities",
         "password_reset_tokens",
+        "email_verification_tokens",
         "user_addresses",
     }
     dialect = postgresql.dialect()
@@ -308,6 +309,17 @@ def test_identity_runtime_migration_and_rotation(postgres_test):
                 },
             ),
             (
+                "email_verification_tokens",
+                "pk_email_verification_tokens",
+                {"fk_email_verification_tokens_user_id_users"},
+                {"uq_email_verification_tokens_token_hash"},
+                {"ck_email_verification_tokens_token_hash_format"},
+                {
+                    "ix_email_verification_tokens_user_id_used_at",
+                    "ix_email_verification_tokens_expires_at",
+                },
+            ),
+            (
                 "user_addresses",
                 "pk_user_addresses",
                 {"fk_user_addresses_user_id_users"},
@@ -332,6 +344,7 @@ def test_identity_runtime_migration_and_rotation(postgres_test):
                 "refresh_sessions",
                 "user_identities",
                 "password_reset_tokens",
+                "email_verification_tokens",
                 "user_addresses",
             }
             for table, pk, fks, uniques, checks, indexes in EXPECTED:

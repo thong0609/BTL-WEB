@@ -11,7 +11,7 @@ import { describeAuthError, fieldErrorMessage, firstErrorField, validateRegister
 import type { FieldErrorCode } from "@/lib/auth/forms";
 import { authPageUrl, decideGuestOnly } from "@/lib/auth/guard";
 import { useAuth } from "@/lib/auth/provider";
-import { useMessages } from "@/i18n/client";
+import { useLocale, useMessages } from "@/i18n/client";
 
 type Field = "fullName" | "email" | "password" | "confirmPassword";
 type Errors = Partial<Record<Field, FieldErrorCode>>;
@@ -27,6 +27,7 @@ const FIELD_IDS = {
 export function RegisterForm() {
   const auth = useAuth();
   const m = useMessages();
+  const locale = useLocale();
   const router = useRouter();
   const params = useSearchParams();
   const next = params.get("next");
@@ -65,7 +66,7 @@ export function RegisterForm() {
     setErrors({});
     setSubmitting(true);
     try {
-      await auth.register(checked.value.email, checked.value.fullName, checked.value.password);
+      await auth.register(checked.value.email, checked.value.fullName, checked.value.password, locale);
       // Registering does not sign anyone in (UC-ID-01): continue on the login page.
       const login = authPageUrl("/login", next);
       router.replace(login.includes("?") ? `${login}&registered=1` : `${login}?registered=1`);

@@ -10,6 +10,7 @@ export const USER = {
   fullName: "Khách kiểm thử",
   role: "CUSTOMER" as const,
   status: "ACTIVE" as const,
+  emailVerified: true as boolean,
 };
 
 export const STUB_PATH = "/__google-stub/popup";
@@ -39,6 +40,12 @@ export type Api = {
   forgot?: (n: number) => Reply | Promise<Reply>;
   /** POST /auth/password/reset. Default: 204. */
   reset?: (n: number) => Reply | Promise<Reply>;
+  /** The signed-in user (refresh, login, /users/me). Default: USER, verified. */
+  user: typeof USER;
+  /** POST /auth/email/verify. Default: 204, and the user becomes verified (DEC-33). */
+  verify?: (n: number) => Reply | Promise<Reply>;
+  /** POST /users/me/email-verification. Default: 202 with no body. */
+  resend?: (n: number) => Reply | Promise<Reply>;
   identities: { hasPassword: boolean; google: string | null };
   /** What the popup page does when the app opens /auth/google/start?display=popup (the stub page is the response). */
   popup: PopupMode;
@@ -105,6 +112,7 @@ export async function installApi(context: BrowserContext, initial: Partial<Api> 
     identities: { hasPassword: true, google: null },
     popup: { mode: "success" },
     serverCompletesGoogle: true,
+    user: USER,
     calls: [],
     count: (method, path) => api.calls.filter((c) => c.method === method && c.path === path).length,
     find: (method, path) => api.calls.filter((c) => c.method === method && c.path === path),
@@ -142,13 +150,13 @@ export async function installApi(context: BrowserContext, initial: Partial<Api> 
     if (path === "/auth/refresh" && method === "POST") {
       const n = nth("refresh");
       if (api.refresh) return reply(route, await api.refresh(n));
-      return reply(route, api.hasSession ? { status: 200, json: token() } : apiError(401, "AUTH_INVALID"));
+      return reply(route, api.hasSession ? { status: 200, json: token(api.user) } : apiError(401, "AUTH_INVALID"));
     }
     if (path === "/auth/login" && method === "POST") {
       const n = nth("login");
       if (api.login) return reply(route, await api.login(n));
       api.hasSession = true;
-      return reply(route, { status: 200, json: token() });
+      return reply(route, { status: 200, json: token(api.user) });
     }
     if (path === "/auth/register" && method === "POST") {
       const n = nth("register");
@@ -163,11 +171,21 @@ export async function installApi(context: BrowserContext, initial: Partial<Api> 
       const n = nth("reset");
       return reply(route, api.reset ? await api.reset(n) : { status: 204 });
     }
+    if (path === "/auth/email/verify" && method === "POST") {
+      const n = nth("verify");
+      if (api.verify) return reply(route, await api.verify(n));
+      api.user = { ...api.user, emailVerified: true };
+      return reply(route, { status: 204 });
+    }
+    if (path === "/users/me/email-verification" && method === "POST") {
+      const n = nth("resend");
+      return reply(route, api.resend ? await api.resend(n) : { status: 202 });
+    }
     if (path === "/auth/logout") {
       api.hasSession = false;
       return reply(route, { status: 204 });
     }
-    if (path === "/users/me") return reply(route, { status: 200, json: USER });
+    if (path === "/users/me") return reply(route, { status: 200, json: api.user });
     // An empty address book (tests/browser/address-book.spec.ts has a working one).
     if (path === "/users/me/addresses" && method === "GET") return reply(route, { status: 200, json: { items: [], limit: 10 } });
     if (path === "/users/me/identities") {

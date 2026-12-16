@@ -17,7 +17,7 @@ type AuthContextValue = {
   /** Ask the server for the session now (e.g. after Google set the refresh cookie). Rejects on network/5xx. */
   restore: SessionManager["restore"];
   login: (email: string, password: string) => Promise<AuthUser>;
-  register: (email: string, fullName: string, password: string) => Promise<AuthUser>;
+  register: SessionManager["register"];
   logout: () => Promise<void>;
   authorizedRequest: SessionManager["authorizedRequest"];
 };

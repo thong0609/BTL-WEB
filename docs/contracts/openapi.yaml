@@ -188,6 +188,85 @@
           "$ref": "#/components/responses/BadRequest"
         "503":
           "$ref": "#/components/responses/Unavailable"
+  "/auth/email/verify":
+    "post":
+      "operationId": "post_auth_email_verify"
+      "tags":
+        - "auth"
+      "summary": "Verify the account's email with the emailed link (DEC-33)"
+      "description": "The link expires (24 hours by default). A link that was never issued, was used, expired, was replaced by a newer one or belongs to a disabled account gets the same 400 VERIFY_LINK_INVALID. A link of an account that is already verified answers 204."
+      "security": []
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/VerifyEmail"
+      "responses":
+        "204":
+          "description": "The email is verified."
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
+  "/users/me/email-verification":
+    "post":
+      "operationId": "post_users_me_email_verification"
+      "tags":
+        - "users"
+      "summary": "Send a new verification link to the signed-in account; older links stop working (DEC-33)"
+      "description": "Shares the per-email limit of POST /auth/password/forgot. 409 EMAIL_ALREADY_VERIFIED once verified."
+      "security":
+        -
+          "bearerAuth": []
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/ResendVerification"
+      "responses":
+        "202":
+          "description": "Accepted; the email is sent after the response."
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "409":
+          "$ref": "#/components/responses/Conflict"
+        "429":
+          "$ref": "#/components/responses/RateLimited"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
+  "/admin/users/email-verification":
+    "post":
+      "operationId": "post_admin_users_email_verification"
+      "tags":
+        - "admin"
+      "summary": "An ADMIN marks a customer's email verified on the owner's word (DEC-33)"
+      "security":
+        -
+          "bearerAuth": []
+      "x-required-role": "ADMIN"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/MarkVerified"
+      "responses":
+        "204":
+          "description": "Verified (or already was)."
+        "400":
+          "$ref": "#/components/responses/BadRequest"
+        "401":
+          "$ref": "#/components/responses/Unauthorized"
+        "403":
+          "$ref": "#/components/responses/Forbidden"
+        "404":
+          "$ref": "#/components/responses/NotFound"
+        "503":
+          "$ref": "#/components/responses/Unavailable"
   "/auth/google/start":
     "get":
       "operationId": "get_auth_google_start"
@@ -1524,7 +1603,7 @@
       "operationId": "post_orders"
       "tags":
         - "orders"
-      "summary": "Create once; no client-selected payment result"
+      "summary": "Create once; no client-selected payment result; 403 EMAIL_NOT_VERIFIED until the customer's email is verified (DEC-33)"
       "security":
         -
           "bearerAuth": []
@@ -2990,12 +3069,16 @@
           "enum":
             - "ACTIVE"
             - "DISABLED"
+        "emailVerified":
+          "type": "boolean"
+          "description": "DEC-33: Order accepts no order from a CUSTOMER while false"
       "required":
         - "id"
         - "email"
         - "fullName"
         - "role"
         - "status"
+        - "emailVerified"
       "additionalProperties": false
     "Register":
       "type": "object"
@@ -3013,6 +3096,13 @@
           "minLength": 10
           "maxLength": 128
           "format": "password"
+        "locale":
+          "type": "string"
+          "enum":
+            - "vi"
+            - "en"
+          "default": "vi"
+          "description": "Language of the verification email (DEC-33)"
       "required":
         - "email"
         - "fullName"
@@ -3031,6 +3121,37 @@
             - "vi"
             - "en"
           "default": "vi"
+      "required":
+        - "email"
+      "additionalProperties": false
+    "VerifyEmail":
+      "type": "object"
+      "properties":
+        "token":
+          "type": "string"
+          "minLength": 1
+          "maxLength": 128
+          "description": "The value after #token= in the emailed link."
+      "required":
+        - "token"
+      "additionalProperties": false
+    "ResendVerification":
+      "type": "object"
+      "properties":
+        "locale":
+          "type": "string"
+          "enum":
+            - "vi"
+            - "en"
+          "default": "vi"
+      "additionalProperties": false
+    "MarkVerified":
+      "type": "object"
+      "properties":
+        "email":
+          "type": "string"
+          "format": "email"
+          "maxLength": 254
       "required":
         - "email"
       "additionalProperties": false

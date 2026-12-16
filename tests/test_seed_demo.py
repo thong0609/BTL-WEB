@@ -33,6 +33,7 @@ class FakeShop:
         self.coupons: list[dict[str, Any]] = []
         self.addresses: dict[str, list[dict[str, Any]]] = {}
         self.order_status = "PROCESSING"
+        self.verified: set[str] = set()
 
     def page(self, request: httpx.Request, items: list[dict[str, Any]]) -> httpx.Response:
         page = int(request.url.params.get("page", 1))
@@ -96,6 +97,11 @@ class FakeShop:
             item["onHandQuantity"] += body["delta"]
             item["version"] += 1
             return httpx.Response(200, json=item)
+        if path == "/api/v1/admin/users/email-verification":
+            assert request.headers["authorization"] == f"Bearer token:{ADMIN[0]}"
+            assert body["email"] in self.users
+            self.verified.add(body["email"])
+            return httpx.Response(204)
         if path == "/api/v1/users/me/addresses":
             book = self.addresses.setdefault(request.headers["authorization"], [])
             if method == "GET":
@@ -118,6 +124,8 @@ class FakeShop:
             ]
             return httpx.Response(200, json={"items": items, "shippingFeeAmount": "30000"})
         if path == "/api/v1/orders":
+            # Order refuses unverified customers (DEC-33).
+            assert request.headers["authorization"].removeprefix("Bearer token:") in self.verified
             return httpx.Response(202, json={"orderId": str(uuid.uuid4())})
         if path.startswith("/api/v1/admin/orders/"):
             return httpx.Response(

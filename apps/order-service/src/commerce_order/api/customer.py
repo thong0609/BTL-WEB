@@ -78,6 +78,9 @@ async def create_order(
     request: Request,
     key: Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=128)],
 ) -> OrderAccepted:
+    if not actor.email_verified:
+        raise ServiceError(403, "EMAIL_NOT_VERIFIED", "Verify your email address before ordering")
+
     async def load_quote() -> Quote:
         items = [
             CartItem(productId=str(item.product_id), quantity=item.quantity) for item in body.items
