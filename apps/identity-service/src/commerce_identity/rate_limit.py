@@ -17,19 +17,19 @@ Design choices (docs: TaskD, decisions D.1-D.10):
   someone else cannot keep the owner out.
 * The counter lives in this process. ``RateLimitStore`` is the seam for a shared store later;
   its methods are ``async`` so a database implementation fits without changing callers.
-* Memory is bounded by ``max_keys``. A full store first drops expired entries, then the entry
-  updated longest ago. Making room is O(1): expired entries are found through lists kept in
-  expiry order, never by scanning the store.
-  Limit of this choice: an attacker who sends more than ``max_keys`` different emails inside
-  one window can push another key's counter out.
+* Memory is bounded per rule by ``max_keys``. A full rule bucket first drops expired entries,
+  then the entry updated longest ago, without touching any other rule. Making room is O(1):
+  expired entries are found through lists kept in expiry order, never by scanning the store.
+  Limit of this choice: an attacker who sends more than ``max_keys`` different keys for the
+  same rule inside one window can still push another key's counter out of that rule.
 """
 
 import hashlib
 import math
 from collections import OrderedDict
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Protocol
 from uuid import UUID
@@ -70,6 +70,7 @@ class RateRule:
 class Reservation:
     bucket: str
     window_started_at: datetime
+    rule_name: str = ""
 
 
 class RateLimitStore(Protocol):
@@ -94,91 +95,128 @@ class _Entry:
     window_seconds: int
 
 
+@dataclass
+class _RuleEntries:
+    max_keys: int
+    entries: OrderedDict[str, _Entry] = field(default_factory=OrderedDict)
+    by_window: dict[int, OrderedDict[str, None]] = field(default_factory=dict)
+
+
 class InMemoryRateLimitStore:
     """Per-process store. No ``await`` inside any method, so each call is atomic.
 
-    Every operation is O(1), including making room when the store is full:
+    Each ``rule.name`` keeps its own ``_RuleEntries`` with an independent ``max_keys`` cap,
+    so filling one rule (e.g. ``forgot-password``) can never evict keys from another rule
+    (e.g. ``login``).
 
-    * ``_entries`` is ordered by last update; its first item is the one to evict last-resort.
-    * ``_by_window`` keeps, for each window length, the buckets in the order their windows
+    Every operation is O(1), including making room when a rule's bucket is full:
+
+    * ``entries`` is ordered by last update; its first item is the one to evict last-resort.
+    * ``by_window`` keeps, for each window length, the buckets in the order their windows
       were opened. Within one window length that is also the order they expire, so the
       front of each list is the next one to expire. There is one list per distinct window
-      length (three with the default rules), so looking for an expired entry never scans.
+      length (usually one per rule), so looking for an expired entry never scans.
     """
 
-    def __init__(self, *, clock: Callable[[], datetime], max_keys: int) -> None:
+    def __init__(
+        self,
+        *,
+        clock: Callable[[], datetime],
+        max_keys: int,
+        max_keys_by_rule: Mapping[str, int] | None = None,
+    ) -> None:
         if max_keys < 1:
             raise ValueError("max_keys must be at least 1")
+        custom_caps = dict(max_keys_by_rule) if max_keys_by_rule else {}
+        for cap in custom_caps.values():
+            if cap < 1:
+                raise ValueError("max_keys must be at least 1")
         self._clock = clock
         self._max_keys = max_keys
-        self._entries: OrderedDict[str, _Entry] = OrderedDict()
-        self._by_window: dict[int, OrderedDict[str, None]] = {}
+        self._max_keys_by_rule = custom_caps
+        self._rules: dict[str, _RuleEntries] = {}
         # Number of entries looked at while making room. Tests assert it stays proportional
         # to the number of new keys, which a scan of the whole store would break.
         self.visited = 0
 
     def __len__(self) -> int:
-        return len(self._entries)
+        return sum(len(rule_store.entries) for rule_store in self._rules.values())
+
+    def _rule_store(self, rule_name: str) -> _RuleEntries:
+        rule_store = self._rules.get(rule_name)
+        if rule_store is None:
+            cap = self._max_keys_by_rule.get(rule_name, self._max_keys)
+            rule_store = _RuleEntries(max_keys=cap)
+            self._rules[rule_name] = rule_store
+        return rule_store
 
     async def acquire(self, rule: RateRule, key: str) -> Reservation:
         now = self._clock()
         bucket = f"{rule.name}:{key}"
-        entry = self._entries.get(bucket)
+        rule_store = self._rule_store(rule.name)
+        entry = rule_store.entries.get(bucket)
         if entry is not None and now >= entry.expires_at:
-            self._remove(bucket)
+            self._remove(rule_store, bucket)
             entry = None
         if entry is None:
-            if len(self._entries) >= self._max_keys:
-                self._make_room(now)
+            if len(rule_store.entries) >= rule_store.max_keys:
+                self._make_room(rule_store, now)
             entry = _Entry(
                 count=0,
                 started_at=now,
                 expires_at=now + timedelta(seconds=rule.window_seconds),
                 window_seconds=rule.window_seconds,
             )
-            self._entries[bucket] = entry
-            self._by_window.setdefault(rule.window_seconds, OrderedDict())[bucket] = None
+            rule_store.entries[bucket] = entry
+            rule_store.by_window.setdefault(rule.window_seconds, OrderedDict())[bucket] = None
         elif entry.count >= rule.limit:
             # A refused request does not extend the window, so the wait is exact.
             remaining = (entry.expires_at - now).total_seconds()
             raise RateLimitedError(math.ceil(remaining))
         entry.count += 1
-        self._entries.move_to_end(bucket)
-        return Reservation(bucket=bucket, window_started_at=entry.started_at)
+        rule_store.entries.move_to_end(bucket)
+        return Reservation(bucket=bucket, window_started_at=entry.started_at, rule_name=rule.name)
 
     async def release(self, reservation: Reservation) -> None:
-        entry = self._entries.get(reservation.bucket)
+        rule_name = reservation.rule_name or reservation.bucket.split(":", 1)[0]
+        rule_store = self._rules.get(rule_name)
+        if rule_store is None:
+            return
+        entry = rule_store.entries.get(reservation.bucket)
         # Only the window the attempt was counted in: a newer window is not touched.
         if entry is None or entry.started_at != reservation.window_started_at:
             return
         entry.count -= 1
         if entry.count <= 0:
-            self._remove(reservation.bucket)
+            self._remove(rule_store, reservation.bucket)
 
     async def reset(self, rule: RateRule, key: str) -> None:
+        rule_store = self._rules.get(rule.name)
+        if rule_store is None:
+            return
         bucket = f"{rule.name}:{key}"
-        if bucket in self._entries:
-            self._remove(bucket)
+        if bucket in rule_store.entries:
+            self._remove(rule_store, bucket)
 
-    def _remove(self, bucket: str) -> None:
-        entry = self._entries.pop(bucket)
-        del self._by_window[entry.window_seconds][bucket]
+    def _remove(self, rule_store: _RuleEntries, bucket: str) -> None:
+        entry = rule_store.entries.pop(bucket)
+        del rule_store.by_window[entry.window_seconds][bucket]
 
-    def _make_room(self, now: datetime) -> None:
-        """Drop expired entries first, then the entry updated longest ago."""
-        while len(self._entries) >= self._max_keys:
+    def _make_room(self, rule_store: _RuleEntries, now: datetime) -> None:
+        """Drop expired entries first, then the entry updated longest ago, for one rule only."""
+        while len(rule_store.entries) >= rule_store.max_keys:
             expired = None
-            for order in self._by_window.values():
+            for order in rule_store.by_window.values():
                 self.visited += 1
                 if order:
                     front = next(iter(order))
-                    if self._entries[front].expires_at <= now:
+                    if rule_store.entries[front].expires_at <= now:
                         expired = front
                         break
             if expired is None:
                 self.visited += 1
-                expired = next(iter(self._entries))
-            self._remove(expired)
+                expired = next(iter(rule_store.entries))
+            self._remove(rule_store, expired)
 
 
 @dataclass(frozen=True)
