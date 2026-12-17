@@ -35,7 +35,7 @@ Layout khách (DEC-36): dải cam kết trên cùng; thanh thương hiệu xanh 
 | UI-06 `/checkout/result/:id` | Mã đơn, đang xử lý/thành công/từ chối, thanh toán, xem chi tiết | 202 không hiển thị thành công ngay; polling có backoff; không yêu cầu trả lại khi timeout |
 | UI-07 `/orders` | Mã, ngày, tổng, trạng thái đơn và tiền, lọc/phân trang | Chỉ của mình; PROCESSING/REJECTED vẫn hiện |
 | UI-08 `/orders/:id` | Snapshot, địa chỉ, timeline, trạng thái tiền/đơn, hủy có lý do | Chỉ hiện hủy khi AWAITING_CONFIRMATION và không có workflow xung đột |
-| UI-09 `/account` | Cách đăng nhập hiện có (có mật khẩu hay không, Google đã liên kết kèm email); nhập mật khẩu để liên kết Google | UC-ID-04; GET /users/me/identities, POST /auth/google/link/begin; không có hủy liên kết trong MVP; lỗi GOOGLE_* hiện bằng chữ |
+| UI-09 `/account` | Cột menu (thông tin cá nhân, đơn của tôi, tra cứu đơn, đăng xuất) và các khối thông tin, cách đăng nhập, sổ địa chỉ (DEC-36). Cách đăng nhập hiện có (có mật khẩu hay không, Google đã liên kết kèm email); nhập mật khẩu để liên kết Google | UC-ID-04; GET /users/me/identities, POST /auth/google/link/begin; không có hủy liên kết trong MVP; lỗi GOOGLE_* hiện bằng chữ |
 
 ### Wireframe checkout
 

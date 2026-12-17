@@ -47,9 +47,9 @@ export function AddressBook() {
   }
 
   const full = (items?.length ?? 0) >= ADDRESS_LIMIT;
-  return <section className="mt-6 border-t border-rule pt-6" aria-labelledby="address-book-title">
+  return <section className="panel mt-5" aria-labelledby="address-book-title">
     <div className="flex items-baseline justify-between gap-3">
-      <h2 id="address-book-title" className="text-sm font-bold">{t.title}</h2>
+      <h2 id="address-book-title" className="text-xl font-bold">{t.title}</h2>
       {items && <span className="text-xs text-muted">{t.count(items.length, ADDRESS_LIMIT)}</span>}
     </div>
     <p className="mt-1 text-xs text-ink-soft">{t.lead}</p>

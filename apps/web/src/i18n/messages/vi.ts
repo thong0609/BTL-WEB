@@ -313,6 +313,12 @@ export const vi = {
     password: "Mật khẩu",
     fullName: "Họ và tên",
     retry: "Thử lại",
+    aside: {
+      title: "Mua sắm nhanh hơn với tài khoản",
+      orders: "Theo dõi mọi đơn hàng ở một nơi",
+      addresses: "Lưu sổ địa chỉ để đặt hàng nhanh",
+      reviews: "Đánh giá và hỏi về sản phẩm đã mua",
+    },
     fields: {
       required: "Vui lòng nhập thông tin này.",
       invalid_email: "Email chưa đúng định dạng.",
@@ -471,6 +477,8 @@ export const vi = {
     stale: "Không tải được thông tin mới nhất. Đang hiển thị thông tin từ lần đăng nhập.",
     logout: "Đăng xuất",
     loggingOut: "Đang đăng xuất...",
+    menu: "Mục tài khoản",
+    details: "Thông tin cá nhân",
     methods: {
       title: "Phương thức đăng nhập",
       loading: "Đang tải...",

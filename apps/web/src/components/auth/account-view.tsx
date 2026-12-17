@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AuthCard } from "./auth-card";
+import Link from "next/link";
 import { SignInMethods } from "./sign-in-methods";
 import { AddressBook } from "./address-book";
 import { EmailVerifyNotice } from "./email-verify-notice";
@@ -55,43 +55,63 @@ export function AccountView() {
     }
   }
 
+  const initials = user.fullName.trim().split(/\s+/).filter(Boolean).slice(-2).map((w) => w[0]).join("").toUpperCase() || "?";
+  const menuLink = "block rounded-lg px-3 py-2 text-sm font-medium text-ink-soft hover:bg-cobalt-wash hover:text-cobalt aria-[current=page]:bg-cobalt-wash aria-[current=page]:text-cobalt";
+
   return (
-    <AuthCard title={m.account.title}>
-      <dl className="space-y-3 text-sm">
-        <div>
-          <dt className="text-sm text-muted">{m.auth.fullName}</dt>
-          <dd>{user.fullName}</dd>
+    <main className="page-main">
+      <h1 className="page-title">{m.account.title}</h1>
+      <div className="grid gap-5 lg:grid-cols-[16rem_minmax(0,1fr)]">
+        <aside className="panel h-fit p-5">
+          <div className="flex items-center gap-3">
+            <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-cobalt font-display text-lg font-bold text-white">{initials}</span>
+            <div className="min-w-0">
+              <p className="truncate font-semibold text-ink">{user.fullName}</p>
+              <p className="truncate text-xs text-muted">{user.email}</p>
+            </div>
+          </div>
+          <nav aria-label={m.account.menu} className="mt-5 space-y-1 border-t border-rule pt-4">
+            <Link href="/account" aria-current="page" className={menuLink}>{m.account.details}</Link>
+            {user.role === "CUSTOMER" && <Link href="/orders" className={menuLink}>{m.nav.myOrders}</Link>}
+            <Link href="/track" className={menuLink}>{m.footer.trackOrder}</Link>
+          </nav>
+          <button type="button" onClick={onLogout} disabled={loggingOut} className="btn-secondary mt-5 w-full">
+            {loggingOut ? m.account.loggingOut : m.account.logout}
+          </button>
+        </aside>
+        <div className="min-w-0">
+          <section className="panel" aria-labelledby="account-details-title">
+            <h2 id="account-details-title" className="text-xl font-bold">{m.account.details}</h2>
+            <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-sm text-muted">{m.auth.fullName}</dt>
+                <dd className="mt-0.5 font-medium">{user.fullName}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-muted">{m.auth.email}</dt>
+                <dd className="mt-0.5 font-medium">{user.email}{user.role === "CUSTOMER" ? <span className={`ml-2 text-xs ${user.emailVerified === false ? "text-bad" : "text-ok"}`}>({user.emailVerified === false ? m.verifyEmail.unverified : m.verifyEmail.verified})</span> : null}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-muted">{m.account.role}</dt>
+                <dd className="mt-0.5 font-medium">{roleLabel(user.role, m)}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-muted">{m.account.status}</dt>
+                <dd className="mt-0.5 font-medium">{statusLabel(user.status, m)}</dd>
+              </div>
+            </dl>
+            {loadFailed ? (
+              <p role="alert" className="mt-4 text-xs text-bad">
+                {m.account.stale}
+              </p>
+            ) : null}
+            <EmailVerifyNotice user={user} request={authorizedRequest} className="mt-6" />
+            {isActiveUser(user) ? <PrivacyConsentNotice user={user} request={authorizedRequest} className="mt-6" /> : null}
+          </section>
+          <SignInMethods />
+          {user.role === "CUSTOMER" && isActiveUser(user) ? <AddressBook /> : null}
         </div>
-        <div>
-          <dt className="text-sm text-muted">{m.auth.email}</dt>
-          <dd>{user.email}{user.role === "CUSTOMER" ? <span className={`ml-2 text-xs ${user.emailVerified === false ? "text-bad" : "text-ok"}`}>({user.emailVerified === false ? m.verifyEmail.unverified : m.verifyEmail.verified})</span> : null}</dd>
-        </div>
-        <div>
-          <dt className="text-sm text-muted">{m.account.role}</dt>
-          <dd>{roleLabel(user.role, m)}</dd>
-        </div>
-        <div>
-          <dt className="text-sm text-muted">{m.account.status}</dt>
-          <dd>{statusLabel(user.status, m)}</dd>
-        </div>
-      </dl>
-      {loadFailed ? (
-        <p role="alert" className="mt-4 text-xs text-bad">
-          {m.account.stale}
-        </p>
-      ) : null}
-      <EmailVerifyNotice user={user} request={authorizedRequest} className="mt-6" />
-      {isActiveUser(user) ? <PrivacyConsentNotice user={user} request={authorizedRequest} className="mt-6" /> : null}
-      <SignInMethods />
-      {user.role === "CUSTOMER" && isActiveUser(user) ? <AddressBook /> : null}
-      <button
-        type="button"
-        onClick={onLogout}
-        disabled={loggingOut}
-        className="btn-secondary mt-6 w-full"
-      >
-        {loggingOut ? m.account.loggingOut : m.account.logout}
-      </button>
-    </AuthCard>
+      </div>
+    </main>
   );
 }
