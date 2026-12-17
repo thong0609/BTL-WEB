@@ -21,7 +21,7 @@ flowchart TD
     Admin --> Demo[UI-A06 Cấu hình mô phỏng]
 ```
 
-Layout khách: header logo/tìm kiếm/tài khoản/giỏ, vùng nội dung và footer liên hệ/chính sách. Layout quản trị: menu bên trái trên desktop, menu thu gọn trên mobile, khu nội dung và tên người đăng nhập.
+Layout khách (DEC-36): dải cam kết trên cùng; thanh thương hiệu xanh có logo, nút "Danh mục", tìm kiếm, ngôn ngữ, tài khoản, giỏ; hàng liên kết danh mục; nội dung trên nền xám với khối trắng; footer xanh đậm có liên kết tài khoản, chính sách và phương thức thanh toán. Layout quản trị: menu bên trái trên desktop, menu thu gọn trên mobile, khu nội dung và tên người đăng nhập.
 
 ## 2. Màn hình khách
 

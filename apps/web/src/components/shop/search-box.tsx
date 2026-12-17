@@ -147,7 +147,7 @@ export function SearchBox({ className = "" }: { className?: string }) {
         onKeyDown={onKeyDown}
         placeholder={m.search.placeholder}
         aria-keyshortcuts="/"
-        className="peer h-11 w-full rounded-lg border border-rule bg-alu pl-10 pr-14 text-base md:pr-24 text-ink placeholder:text-muted focus:border-cobalt focus:bg-white focus:outline-2 focus:outline-cobalt sm:text-sm"
+        className="peer h-11 w-full rounded-lg border border-transparent bg-white pl-10 pr-14 text-base md:pr-24 text-ink placeholder:text-muted focus:border-white focus:outline-2 focus:outline-enter sm:text-sm"
       />
       <svg viewBox="0 0 20 20" aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted">
         <circle cx="9" cy="9" r="6" fill="none" stroke="currentColor" strokeWidth="1.8" />

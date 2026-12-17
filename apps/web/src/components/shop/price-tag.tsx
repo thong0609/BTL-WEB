@@ -3,14 +3,15 @@
 import { useLocale, useMessages } from "@/i18n/client";
 import { discountPercent, formatVND } from "@/lib/catalog";
 
-type Size = "sm" | "md" | "lg";
+type Size = "sm" | "md" | "card" | "lg";
 
 const PRICE: Record<Size, string> = {
   sm: "text-sm font-semibold",
   md: "text-base font-semibold",
+  card: "text-base font-bold",
   lg: "font-display text-4xl font-bold",
 };
-const WAS: Record<Size, string> = { sm: "text-xs", md: "text-sm", lg: "text-lg" };
+const WAS: Record<Size, string> = { sm: "text-xs", md: "text-sm", card: "text-xs", lg: "text-lg" };
 
 /**
  * The price, and while a reduction is shown the crossed-out earlier price with the percent saved.
@@ -32,7 +33,7 @@ export function PriceTag({
   const percent = discountPercent(price, compareAt);
   return (
     <span className={`inline-flex flex-wrap items-baseline gap-x-2 gap-y-0.5 tabular-nums ${className}`}>
-      <span className={`${PRICE[size]} ${percent !== null ? "text-bad" : "text-ink"}`}>
+      <span className={`${PRICE[size]} ${percent !== null || size === "card" ? "text-bad" : "text-ink"}`}>
         {percent !== null ? <span className="sr-only">{m.price.now} </span> : null}
         {formatVND(price, locale)}
       </span>

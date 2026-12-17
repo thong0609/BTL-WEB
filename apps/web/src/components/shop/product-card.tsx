@@ -26,16 +26,16 @@ export function AvailabilityBadge({ value }: { value: string }) {
 export function ProductCard({ product, categoryName, categorySlug, rating }: { product: Product; categoryName?: string; categorySlug?: string; rating?: RatingSummary }) {
   const outOfStock = product.availability === "OUT_OF_STOCK";
   return (
-    <Link href={productPath(product)} className="group flex flex-col rounded-xl">
-      <div className={`relative aspect-square overflow-hidden rounded-xl bg-plate ${outOfStock ? "opacity-60" : ""}`}>
-        <ProductVisual image={product.images?.[0]} name={product.name} category={categorySlug ?? categoryName} className="transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none" />
+    <Link href={productPath(product)} className="group flex flex-col rounded-lg border border-rule bg-white p-3 transition-[box-shadow,border-color] hover:border-cobalt/40 hover:shadow-[0_6px_20px_rgba(15,31,77,.10)] motion-reduce:transition-none">
+      <div className={`relative aspect-square overflow-hidden rounded-md bg-plate ${outOfStock ? "opacity-60" : ""}`}>
+        <ProductVisual image={product.images?.[0]} name={product.name} category={categorySlug ?? categoryName} className="transition-transform duration-300 group-hover:scale-[1.04] motion-reduce:transition-none" />
       </div>
       <div className="flex flex-1 flex-col pt-3">
-        <h3 className="line-clamp-2 font-sans text-[0.9375rem] font-medium leading-snug tracking-normal text-ink group-hover:text-cobalt">{product.name}</h3>
-        {categoryName && <p className="mt-0.5 text-sm text-muted">{categoryName}</p>}
-        <RatingBadge summary={rating} />
-        <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 pt-2">
-          <PriceTag price={product.priceAmount} compareAt={product.compareAtPriceAmount} />
+        <h3 className="line-clamp-2 min-h-[2.6em] font-sans text-sm font-medium leading-snug tracking-normal text-ink group-hover:text-cobalt">{product.name}</h3>
+        {categoryName && <p className="mt-0.5 text-xs text-muted">{categoryName}</p>}
+        <div className="mt-2"><PriceTag price={product.priceAmount} compareAt={product.compareAtPriceAmount} size="card" /></div>
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-2">
+          <RatingBadge summary={rating} />
           <AvailabilityBadge value={product.availability} />
         </div>
       </div>
@@ -45,8 +45,8 @@ export function ProductCard({ product, categoryName, categorySlug, rating }: { p
 
 export function ProductCardSkeleton() {
   return (
-    <div aria-hidden="true">
-      <div className="aspect-square animate-pulse rounded-xl bg-plate" />
+    <div aria-hidden="true" className="rounded-lg border border-rule bg-white p-3">
+      <div className="aspect-square animate-pulse rounded-md bg-plate" />
       <div className="space-y-2 pt-3">
         <div className="h-4 w-4/5 animate-pulse rounded bg-plate" />
         <div className="h-3 w-1/3 animate-pulse rounded bg-plate" />
