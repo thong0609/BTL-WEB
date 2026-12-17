@@ -225,7 +225,7 @@ function Checkout({ session }: { session: Session }) {
       {notice && <p role="status" className="alert-info mt-4">{notice.say(m)}</p>}
       {error && <p role="alert" className="alert-error mt-4">{error.say(m)}</p>}
     </section>
-    <section className="panel h-fit" aria-label={m.checkout.cartAria}>
+    <section className="panel h-fit lg:sticky lg:top-44" aria-label={m.checkout.cartAria}>
       <h2 className="text-2xl font-bold">{m.checkout.cart}</h2>
       {!cart.length && !quote && <p className="mt-6 text-ink-soft">{m.checkout.empty} <Link href="/products" className="text-link">{m.checkout.browse}</Link></p>}
       {quote ? <QuoteSummary quote={quote} quoted /> : !!cart.length && <ul className="mt-4 divide-y divide-rule">{cart.map((item, index) => {

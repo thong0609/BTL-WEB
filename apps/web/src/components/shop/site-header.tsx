@@ -163,7 +163,7 @@ export function SiteHeader({
             <LanguageSwitcher className="mr-1 border-white/30 bg-white" />
             {isAdmin
               ? <Link href="/admin" className={navLink}>{m.nav.admin}</Link>
-              : <Link href="/orders" className={`hidden lg:block ${navLink}`}>{m.nav.myOrders}</Link>}
+              : <Link href="/orders" className={`hidden ${user ? "2xl:block" : "lg:block"} ${navLink}`}>{m.nav.myOrders}</Link>}
             {user ? (
               <>
                 <Link href="/account" className={`max-w-28 truncate sm:max-w-40 ${navLink}`}>{user.fullName}</Link>

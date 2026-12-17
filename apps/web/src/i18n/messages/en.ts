@@ -310,6 +310,12 @@ export const en: Messages = {
     password: "Password",
     fullName: "Full name",
     retry: "Try again",
+    aside: {
+      title: "Shop faster with an account",
+      orders: "Follow every order in one place",
+      addresses: "Save addresses for a quicker checkout",
+      reviews: "Review and ask about what you bought",
+    },
     fields: {
       required: "Please fill this in.",
       invalid_email: "This email address does not look right.",
@@ -468,6 +474,8 @@ export const en: Messages = {
     stale: "Could not load the latest details. Showing the details from when you signed in.",
     logout: "Sign out",
     loggingOut: "Signing out...",
+    menu: "Account sections",
+    details: "Personal details",
     methods: {
       title: "Sign-in methods",
       loading: "Loading...",

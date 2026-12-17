@@ -125,8 +125,8 @@ export function SignInMethods() {
   }
 
   return (
-    <section className="mt-6 border-t border-rule pt-6" aria-labelledby="sign-in-methods-title">
-      <h2 id="sign-in-methods-title" className="text-sm font-bold">
+    <section className="panel mt-5" aria-labelledby="sign-in-methods-title">
+      <h2 id="sign-in-methods-title" className="text-xl font-bold">
         {m.account.methods.title}
       </h2>
       {load.status === "loading" ? (
