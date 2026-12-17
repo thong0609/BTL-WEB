@@ -146,7 +146,7 @@ function ProductsView() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+    <main className="mx-auto max-w-6xl px-4 pb-4 pt-5 sm:px-6">
       <nav aria-label={m.nav.breadcrumb} className="text-sm text-muted">
         <Link href="/" className="hover:text-cobalt">{m.nav.home}</Link>
         <span aria-hidden="true" className="mx-2">/</span>
@@ -154,12 +154,13 @@ function ProductsView() {
       </nav>
 
       <section aria-labelledby="products-title" className="mt-4">
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-          <h1 id="products-title" className="text-3xl font-bold text-ink sm:text-4xl">{title}</h1>
+        <div className="store-block p-4 sm:p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+          <h1 id="products-title" className="text-2xl font-bold text-ink sm:text-3xl">{title}</h1>
           <p className="text-sm tabular-nums text-muted">{data ? m.products.count(data.total) : "\u00a0"}</p>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-end gap-x-6 gap-y-4 border-y border-rule py-4">
+        <div className="mt-4 flex flex-wrap items-end gap-x-6 gap-y-4 border-t border-rule pt-4">
           <form onSubmit={applyPrice} className="flex flex-wrap items-end gap-2" aria-describedby={priceError ? "price-error" : undefined}>
             <fieldset className="flex items-end gap-2">
               <legend className="mb-1.5 text-sm font-medium text-ink-soft">{m.products.priceLegend}</legend>
@@ -182,21 +183,22 @@ function ProductsView() {
           </label>
           {priceError && <p id="price-error" role="alert" className="w-full text-sm text-bad">{priceError === "range" ? m.products.priceRange : m.products.priceNotInteger}</p>}
         </div>
+        </div>
 
-        <div className={facetItems.length ? "mt-8 grid gap-8 lg:grid-cols-[13rem_1fr]" : ""}>
+        <div className={facetItems.length ? "mt-5 grid gap-5 lg:grid-cols-[14rem_1fr]" : ""}>
         <SpecFilters facets={facetItems} chosen={chosen} onToggle={toggle} />
         <div className="min-w-0">
-        {chosen.length > 0 && <div className={facetItems.length ? "mb-6" : "mt-6"}><ChosenSpecs chosen={chosen} onToggle={toggle} /></div>}
+        {chosen.length > 0 && <div className={facetItems.length ? "mb-4" : "mt-5"}><ChosenSpecs chosen={chosen} onToggle={toggle} /></div>}
         {current?.error !== undefined ? (
-          <p role="alert" className={`alert-error ${facetItems.length ? "" : "mt-8"}`}>{clientErrorText(current.error.cause, m) ?? m.products.loadFailed}</p>
+          <p role="alert" className={`alert-error ${facetItems.length ? "" : "mt-5"}`}>{clientErrorText(current.error.cause, m) ?? m.products.loadFailed}</p>
         ) : !loading && data && data.items.length === 0 ? (
-          <div className={`${facetItems.length ? "" : "mt-8"} rounded-[10px] border border-dashed border-key-edge bg-white px-6 py-14 text-center`}>
+          <div className={`${facetItems.length ? "" : "mt-5"} store-block px-6 py-14 text-center`}>
             <p className="font-display text-xl font-bold text-ink">{m.products.emptyTitle}</p>
             <p className="mt-2 text-sm text-ink-soft">{m.products.emptyText}</p>
             {hasFilters && <button type="button" onClick={clearAll} className="btn-secondary mt-6">{m.products.clearFilters}</button>}
           </div>
         ) : (
-          <div className={`grid grid-cols-2 gap-x-5 gap-y-10 md:grid-cols-3 ${facetItems.length ? "" : "mt-8 lg:grid-cols-4"}`}>
+          <div className={`grid grid-cols-2 gap-3 md:grid-cols-3 ${facetItems.length ? "lg:grid-cols-4" : "mt-5 lg:grid-cols-5"}`}>
             {loading || !data
               ? Array.from({ length: 8 }, (_, i) => <ProductCardSkeleton key={i} />)
               : data.items.map((product) => {
@@ -207,7 +209,7 @@ function ProductsView() {
         )}
 
         {data && totalPages > 1 && (
-          <nav aria-label={m.products.pagination} className="mt-12 flex items-center justify-center gap-3 text-sm">
+          <nav aria-label={m.products.pagination} className="store-block mt-5 flex items-center justify-center gap-3 p-3 text-sm">
             <button type="button" disabled={filters.page <= 1} onClick={() => update({ page: String(filters.page - 1) }, false)} className="btn-secondary py-2">{m.products.previous}</button>
             <span className="px-2 tabular-nums text-ink-soft">{m.products.pageOf(filters.page, totalPages)}</span>
             <button type="button" disabled={filters.page >= totalPages} onClick={() => update({ page: String(filters.page + 1) }, false)} className="btn-secondary py-2">{m.products.next}</button>

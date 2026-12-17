@@ -78,7 +78,7 @@ export function ProductDetail({ initial, lookup }: { initial?: Product; lookup: 
   const crumb = "hover:text-cobalt";
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+    <main className="mx-auto max-w-6xl px-4 pb-4 pt-5 sm:px-6">
       <nav aria-label={m.nav.breadcrumb} className="text-sm text-muted">
         <Link href="/" className={crumb}>{m.nav.home}</Link>
         <span aria-hidden="true" className="mx-2">/</span>
@@ -92,8 +92,8 @@ export function ProductDetail({ initial, lookup }: { initial?: Product; lookup: 
       </nav>
 
       {loading ? (
-        <div className="mt-6 grid gap-10 md:grid-cols-[7fr_5fr]" aria-hidden="true">
-          <div className="aspect-square animate-pulse rounded-2xl bg-plate" />
+        <div className="store-block mt-4 grid gap-8 p-4 sm:p-6 md:grid-cols-[5fr_6fr]" aria-hidden="true">
+          <div className="aspect-square animate-pulse rounded-lg bg-plate" />
           <div className="space-y-4">
             <div className="h-9 w-3/4 animate-pulse rounded bg-plate" />
             <div className="h-10 w-1/3 animate-pulse rounded bg-plate" />
@@ -108,13 +108,13 @@ export function ProductDetail({ initial, lookup }: { initial?: Product; lookup: 
         </div>
       ) : (
         <>
-          <div className="mt-6 grid gap-10 md:grid-cols-[7fr_5fr] lg:gap-14">
+          <div className="store-block mt-4 grid gap-8 p-4 sm:p-6 md:grid-cols-[5fr_6fr] lg:gap-10">
             <div>
-              <div className="aspect-square overflow-hidden rounded-2xl bg-plate">
+              <div className="aspect-square overflow-hidden rounded-lg border border-rule bg-plate">
                 <ProductVisual image={image} name={product.name} category={category?.slug} size={720} priority />
               </div>
               {product.images.length > 1 && (
-                <div className="mt-3 flex gap-3 overflow-x-auto pb-1">
+                <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
                   {product.images.map((img, idx) => (
                     <button
                       key={img.id}
@@ -122,7 +122,7 @@ export function ProductDetail({ initial, lookup }: { initial?: Product; lookup: 
                       aria-label={m.product.viewImage(idx + 1)}
                       aria-pressed={idx === activeImageIdx}
                       onClick={() => setActiveImageIdx(idx)}
-                      className={`h-20 w-20 shrink-0 overflow-hidden rounded-lg border-2 bg-plate ${idx === activeImageIdx ? "border-ink" : "border-transparent opacity-70 hover:opacity-100"}`}
+                      className={`h-18 w-18 shrink-0 overflow-hidden rounded-md border-2 bg-plate ${idx === activeImageIdx ? "border-cobalt" : "border-rule opacity-75 hover:opacity-100"}`}
                     >
                       <Image src={img.url} alt={img.altText || m.product.image(idx + 1)} width={80} height={80} unoptimized className="h-full w-full object-cover" />
                     </button>
@@ -131,21 +131,21 @@ export function ProductDetail({ initial, lookup }: { initial?: Product; lookup: 
               )}
             </div>
 
-            <div className="md:pt-2">
-              <h1 className="text-balance text-3xl font-bold text-ink sm:text-4xl">{product.name}</h1>
+            <div>
+              <h1 className="text-balance text-2xl font-bold leading-tight text-ink sm:text-3xl">{product.name}</h1>
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+                {rating && rating.count > 0 && <a href="#reviews" className="inline-block hover:text-cobalt [&>p]:mt-0"><RatingBadge summary={rating} /></a>}
                 <AvailabilityBadge value={product.availability} />
                 <span>{m.product.sku(product.sku)}</span>
               </div>
-              {rating && rating.count > 0 && <a href="#reviews" className="inline-block hover:text-cobalt"><RatingBadge summary={rating} /></a>}
-              <p className="mt-6">
-                <PriceTag price={product.priceAmount} compareAt={product.compareAtPriceAmount} size="lg" />
-              </p>
-              {product.saleEndsAt && product.compareAtPriceAmount ? (
-                <p className="mt-1 text-sm text-muted">{m.price.lowestBefore}</p>
-              ) : null}
+              <div className="mt-5 rounded-lg bg-alu px-5 py-4">
+                <p><PriceTag price={product.priceAmount} compareAt={product.compareAtPriceAmount} size="lg" /></p>
+                {product.saleEndsAt && product.compareAtPriceAmount ? (
+                  <p className="mt-1 text-sm text-muted">{m.price.lowestBefore}</p>
+                ) : null}
+              </div>
 
-              <div className="mt-8 border-t border-rule pt-6">
+              <div className="mt-6">
                 <AddToCart
                   productId={product.id}
                   unavailableReason={
@@ -158,30 +158,43 @@ export function ProductDetail({ initial, lookup }: { initial?: Product; lookup: 
                 />
               </div>
 
-              <dl className="mt-8 grid gap-4 rounded-[10px] bg-white p-5 text-sm ring-1 ring-rule sm:grid-cols-2">
-                <div>
-                  <dt className="font-semibold text-ink">{m.product.codTitle}</dt>
-                  <dd className="mt-1 text-ink-soft">{m.product.codText}</dd>
+              <dl className="mt-6 grid gap-3 rounded-lg border border-cobalt/20 bg-cobalt-wash/60 p-4 text-sm sm:grid-cols-2">
+                <div className="flex gap-3">
+                  <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-cobalt">
+                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="6" width="18" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>
+                  </span>
+                  <div>
+                    <dt className="font-semibold text-ink">{m.product.codTitle}</dt>
+                    <dd className="mt-0.5 text-ink-soft">{m.product.codText}</dd>
+                  </div>
                 </div>
-                <div>
-                  <dt className="font-semibold text-ink">{m.product.feeTitle}</dt>
-                  <dd className="mt-1 text-ink-soft">{m.product.feeText}</dd>
+                <div className="flex gap-3">
+                  <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-cobalt">
+                    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7" /><circle cx="7" cy="17.5" r="1.8" /><circle cx="17" cy="17.5" r="1.8" /></svg>
+                  </span>
+                  <div>
+                    <dt className="font-semibold text-ink">{m.product.feeTitle}</dt>
+                    <dd className="mt-0.5 text-ink-soft">{m.product.feeText}</dd>
+                  </div>
                 </div>
               </dl>
+              <p className="mt-4 text-sm">
+                <Link href="/policies/returns" className="text-link">{m.product.returnsLink}</Link>
+              </p>
             </div>
           </div>
 
-          <div className="mt-16 grid gap-12 border-t border-rule pt-10 lg:grid-cols-[7fr_5fr] lg:gap-14">
-            <section>
-              <h2 className="text-2xl font-bold text-ink">{m.product.description}</h2>
+          <div className="mt-5 grid gap-5 lg:grid-cols-[7fr_5fr]">
+            <section className="store-block p-5 sm:p-6">
+              <h2 className="text-xl font-bold text-ink">{m.product.description}</h2>
               <p className="mt-4 max-w-prose whitespace-pre-line leading-7 text-ink-soft">{product.description || m.product.noDescription}</p>
             </section>
             {specs.length > 0 && (
-              <section>
-                <h2 className="text-2xl font-bold text-ink">{m.product.specifications}</h2>
-                <dl className="mt-4 divide-y divide-rule border-y border-rule text-sm">
+              <section className="store-block self-start p-5 sm:p-6">
+                <h2 className="text-xl font-bold text-ink">{m.product.specifications}</h2>
+                <dl className="mt-4 overflow-hidden rounded-lg border border-rule text-sm">
                   {specs.map(([k, v]) => (
-                    <div key={k} className="grid grid-cols-[2fr_3fr] gap-4 py-3">
+                    <div key={k} className="grid grid-cols-[2fr_3fr] gap-4 px-4 py-2.5 odd:bg-alu">
                       <dt className="text-muted">{k}</dt>
                       <dd className="font-medium text-ink">{v}</dd>
                     </div>

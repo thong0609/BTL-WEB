@@ -167,6 +167,7 @@ export const en: Messages = {
     codText: "Check the goods before you pay.",
     feeTitle: "Shipping by region",
     feeText: "Shown for your province before you order.",
+    returnsLink: "See the returns and refunds policy",
     description: "Description",
     noDescription: "The shop has not added a description for this product yet.",
     specifications: "Specifications",

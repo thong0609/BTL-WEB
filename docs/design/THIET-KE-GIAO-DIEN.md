@@ -28,7 +28,7 @@ Layout khách (DEC-36): dải cam kết trên cùng; thanh thương hiệu xanh 
 | Mã / đường dẫn | Nội dung và thao tác | Quy tắc / API |
 | --- | --- | --- |
 | UI-01 `/` | Tìm tên, danh mục, khoảng giá, sort; thẻ ảnh/tên/giá/còn hàng; phân trang | UC-CAT-01; GET products/categories; giữ filter trên URL |
-| UI-02 `/products/:id` | Gallery, tên, mô tả, thông số, giá, số lượng, thêm giỏ | Hết hàng khóa thêm; tồn chưa rõ giải thích; không hiện số tồn nội bộ |
+| UI-02 `/products/:id` | Gallery, tên, mô tả, thông số, giá, số lượng, thêm giỏ; bố cục khối trắng theo DEC-36 | Hết hàng khóa thêm; tồn chưa rõ giải thích; không hiện số tồn nội bộ |
 | UI-03 `/cart` | Dòng hàng, tăng/giảm, xóa, tiền dự kiến, tiếp tục mua/checkout | UC-CART-01; giỏ rỗng không checkout; giá chỉ tham khảo |
 | UI-04 `/login`, `/register` | Email/mật khẩu; nút đăng nhập bằng Google (popup, dự phòng redirect); đăng ký thêm tên/xác nhận mật khẩu | Giữ giỏ; sau login quay checkout hoặc đường dẫn nội bộ hợp lệ; không redirect tùy ý ra site khác; UC-ID-03; kết quả Google chỉ gồm status/code, ACCOUNT_LINK_REQUIRED hướng sang đăng nhập mật khẩu rồi liên kết ở UI-09 |
 | UI-05 `/checkout` | Người nhận, điện thoại, địa chỉ, ghi chú, COD/SIMULATED, quote, tổng | UC-ORD-01/02; refresh quote khi thay giỏ; khóa nút khi gửi |
