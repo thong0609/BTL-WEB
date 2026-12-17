@@ -290,6 +290,50 @@ test("A3f login and register: too many attempts (429) say how long to wait", asy
   await expect(page.getByRole("alert").filter({ hasText: "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau 60 phút." })).toBeVisible();
 });
 
+test("A4 every form that holds a password input declares method=post; the header search form is left alone", async ({ page, context }) => {
+  const api = await installApi(context, { hasSession: false });
+  // Reads the refresh count BEFORE navigating and waits for one more: the count is a running total, so
+  // a threshold computed after goto() (or an absolute one on a later page) would never wait for THIS page.
+  const visit = async (path: string) => {
+    const before = api.count("POST", "/auth/refresh");
+    await page.goto(path);
+    await waitForHydration(page, api, before + 1);
+  };
+  // The header search box sits in a <Suspense>: wait until both kinds of form are really in the DOM.
+  const methods = async () => {
+    await page.locator('form[role="search"]').first().waitFor();
+    await page.locator("form:has(input[type=password])").first().waitFor();
+    return page.evaluate(() => {
+      const read = (selector: string) =>
+        Array.from(document.querySelectorAll(selector)).map((form) => form.getAttribute("method"));
+      return { password: read("form:has(input[type=password])"), search: read('form[role="search"]') };
+    });
+  };
+  const check = async (where: string) => {
+    const found = await methods();
+    expect(found.password.length, `${where}: the selector must find a form`).toBeGreaterThanOrEqual(1);
+    for (const method of found.password) expect((method ?? "").toLowerCase(), where).toBe("post");
+    // The search form (shop/search-box.tsx) is deliberately a GET form with no method attribute.
+    expect(found.search.length, `${where}: the header search form is expected on every page`).toBeGreaterThanOrEqual(1);
+    for (const method of found.search) expect(method, `${where} (search form)`).toBeNull();
+  };
+
+  await visit("/login");
+  await check("/login");
+  await visit("/register");
+  await check("/register");
+  // A well-formed token in the fragment (same shape as password-reset.spec.ts) makes the page show its form.
+  await visit(`/reset-password#token=${"A".repeat(20)}_-${"z".repeat(21)}`);
+  await check("/reset-password");
+
+  // /account: the link-password form only exists for a signed-in user with a password, after "Liên kết Google".
+  api.hasSession = true;
+  await visit("/account");
+  await page.getByRole("button", { name: "Liên kết Google", exact: true }).click();
+  await expect(page.getByLabel("Nhập mật khẩu để liên kết Google")).toBeVisible();
+  await check("/account");
+});
+
 // ---------------------------------------------------------------------------------------------
 // R1 / R2: session checks made by the frontend (evidence, not a verdict)
 // ---------------------------------------------------------------------------------------------
