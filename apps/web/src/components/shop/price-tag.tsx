@@ -33,7 +33,7 @@ export function PriceTag({
   const percent = discountPercent(price, compareAt);
   return (
     <span className={`inline-flex flex-wrap items-baseline gap-x-2 gap-y-0.5 tabular-nums ${className}`}>
-      <span className={`${PRICE[size]} ${percent !== null || size === "card" ? "text-bad" : "text-ink"}`}>
+      <span className={`${PRICE[size]} ${percent !== null || size === "card" || size === "lg" ? "text-bad" : "text-ink"}`}>
         {percent !== null ? <span className="sr-only">{m.price.now} </span> : null}
         {formatVND(price, locale)}
       </span>

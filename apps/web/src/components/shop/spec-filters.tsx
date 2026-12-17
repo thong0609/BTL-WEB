@@ -35,14 +35,14 @@ export function SpecFilters({ facets, chosen, onToggle }: { facets: SpecFacet[];
   if (!facets.length) return null;
   const groups = facets.map((facet) => <FacetGroup key={facet.key} facet={facet} chosen={chosen} onToggle={onToggle} />);
   return <aside aria-label={t.specFilters}>
-    <details className="group rounded-[10px] border border-rule bg-white lg:hidden">
+    <details className="store-block group lg:hidden">
       <summary className="flex cursor-pointer items-center justify-between px-4 py-3 text-sm font-semibold text-ink">
         {t.specFilters}{chosen.length > 0 && <span className="tabular-nums text-cobalt">{t.chosenCount(chosen.length)}</span>}
       </summary>
       <div className="border-t border-rule px-4 py-4">{groups}</div>
     </details>
-    <div className="hidden lg:block">
-      <h2 className="mb-4 text-sm font-semibold uppercase tracking-[0.12em] text-muted">{t.specFilters}</h2>
+    <div className="store-block hidden self-start p-4 lg:block">
+      <h2 className="mb-4 text-sm font-bold uppercase tracking-[0.08em] text-ink">{t.specFilters}</h2>
       {groups}
     </div>
   </aside>;

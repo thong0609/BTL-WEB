@@ -56,7 +56,7 @@ export function ProductReviews({ productId, onSummary }: { productId: string; on
     finally { setBusy(false); }
   }
 
-  return <section id="reviews" aria-labelledby="reviews-title" className="mt-16 border-t border-rule pt-10">
+  return <section id="reviews" aria-labelledby="reviews-title" className="store-block mt-5 p-5 sm:p-6">
     <h2 id="reviews-title" className="text-2xl font-bold text-ink">{t.title}</h2>
     {failed && <p role="alert" className="mt-4 text-sm text-bad">{t.loadFailed} <button type="button" className="text-link" onClick={() => { setFailed(false); reload(); }}>{t.retry}</button></p>}
     {!summary && !failed && <p role="status" className="mt-4 text-sm text-ink-soft">{t.loading}</p>}

@@ -39,7 +39,7 @@ export function ProductQuestions({ productId }: { productId: string }) {
     finally { setBusy(false); }
   }
 
-  return <section id="questions" aria-labelledby="questions-title" className="mt-16 border-t border-rule pt-10">
+  return <section id="questions" aria-labelledby="questions-title" className="store-block mt-5 p-5 sm:p-6">
     <h2 id="questions-title" className="text-2xl font-bold text-ink">{t.title}</h2>
     <div className="mt-6 grid gap-10 lg:grid-cols-[7fr_5fr] lg:gap-14">
       <div>

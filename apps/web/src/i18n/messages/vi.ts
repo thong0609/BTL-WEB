@@ -169,6 +169,7 @@ export const vi = {
     codText: "Kiểm tra hàng trước khi thanh toán.",
     feeTitle: "Phí giao theo khu vực",
     feeText: "Hiện rõ theo tỉnh/thành trước khi bạn đặt.",
+    returnsLink: "Xem chính sách đổi trả và hoàn tiền",
     description: "Mô tả",
     noDescription: "Cửa hàng chưa thêm mô tả cho sản phẩm này.",
     specifications: "Thông số",

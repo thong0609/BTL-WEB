@@ -832,6 +832,7 @@ Giao diện cũ (trang trắng, một khối "thảm bàn" lớn ở đầu tran
 
 #### Hệ quả
 
-- Trang danh sách và trang chi tiết sản phẩm dùng thẻ và màu mới nhưng bố cục chưa đổi; làm tiếp ở PR sau.
+- Trang danh sách (PR thứ hai): khối trắng cho tiêu đề và thanh lọc giá/sắp xếp, cột "Lọc theo thông số" trong khối trắng, 4 thẻ một hàng khi có cột lọc (5 khi không), phân trang trong khối.
+- Trang chi tiết (PR thứ hai): ảnh và thông tin trong một khối; giá lớn màu đỏ trong khung xám; hai cam kết có biểu tượng và liên kết chính sách đổi trả; mô tả và bảng thông số kẻ sọc ở hai khối; đánh giá và hỏi đáp mỗi phần một khối.
 - Không thêm thư viện hay ảnh; minh họa vẫn là biểu tượng danh mục khi sản phẩm chưa có ảnh.
-- Tài liệu: `docs/design/THIET-KE-GIAO-DIEN.md` (layout khách), `docs/product/MO-TA-WEBSITE.md` (6.1). Test: `tests/browser/home.spec.ts` và toàn bộ test trình duyệt hiện có.
+- Tài liệu: `docs/design/THIET-KE-GIAO-DIEN.md` (layout khách, UI-02), `docs/product/MO-TA-WEBSITE.md` (6.1, 6.2). Test: `tests/browser/home.spec.ts` và toàn bộ test trình duyệt hiện có.

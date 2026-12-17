@@ -138,6 +138,7 @@ Trạng thái cần có: đang tải, không có sản phẩm, không có kết 
 
 Địa chỉ là `/products/{slug}`, ví dụ `/products/chuot-logitech-g102`. Link cũ (theo mã, hoặc trước khi admin đổi slug) vẫn mở đúng sản phẩm. Khi chia sẻ link, ứng dụng hiện tên, mô tả và ảnh đầu tiên của sản phẩm.
 
+- Bố cục (DEC-36): ảnh bên trái; tên, giá đỏ trong khung, nút thêm giỏ/mua ngay và cam kết bên phải; mô tả và bảng thông số ở hai khối bên dưới.
 - Hình ảnh và tên sản phẩm.
 - Giá hiện tại.
 - Mô tả, thương hiệu nếu có và thông số cơ bản.
