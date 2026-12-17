@@ -127,6 +127,7 @@ Nội dung:
 - Lọc theo thông số (hãng, kết nối, DPI...): ô chọn kèm số sản phẩm, lựa chọn giữ trên địa chỉ trang và bỏ được từng cái (DEC-29).
 - Sắp xếp: mới nhất, giá tăng dần, giá giảm dần.
 - Thẻ sản phẩm gồm hình, tên, giá, tình trạng còn/hết hàng và số sao trung bình (khi đã có đánh giá).
+- Trang chủ (DEC-36) có cột danh mục bên trái trên màn rộng, hai ô phụ "Theo dõi đơn hàng" và "Đổi trả dễ dàng" bên phải, dải bốn cam kết dưới banner; mỗi kệ là một khối trắng 5 thẻ một hàng, kéo ngang trên điện thoại.
 - Trang chủ có banner khuyến mãi tự chuyển (dừng được, đứng yên khi giảm chuyển động) và các kệ "Nổi bật", "Bán chạy" (30 ngày qua), "Bạn đã xem gần đây" (lưu trên trình duyệt) trước các kệ theo danh mục; kệ trống thì ẩn (DEC-28).
 - Liên kết đến giỏ hàng, tài khoản và đơn hàng.
 - Thông tin liên hệ và chính sách mua hàng cơ bản ở cuối trang.

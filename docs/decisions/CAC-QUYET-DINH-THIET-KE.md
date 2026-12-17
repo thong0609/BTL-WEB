@@ -31,6 +31,7 @@ Ngày lập 24/10/2026. Phân biệt **đã xác nhận bởi người dùng** v
 | DEC-33 | Xác minh email trước khi đặt đơn | Đề xuất | Link trong email (24 giờ, chỉ lưu SHA-256); Order chặn `POST /orders` khi `emailVerified` false; Google, đặt lại mật khẩu, ADMIN xác nhận hộ cũng tính; tài khoản cũ coi như đã xác minh |
 | DEC-34 | Nút chat Zalo / Messenger là link thường, không nhúng widget | Đề xuất | Link `zalo.me`, `m.me` mở tab mới; cấu hình ở server bằng biến môi trường; không script bên thứ ba, không lộ dữ liệu khách |
 | DEC-35 | Trang chính sách trong web, đồng ý xử lý dữ liệu lưu ở Identity theo phiên bản | Đề xuất | Bốn trang song ngữ; ô đồng ý bắt buộc khi đăng ký; lưu thời điểm và ngày phiên bản; tài khoản cũ được hỏi, không bị chặn; nội dung cần chủ cửa hàng duyệt |
+| DEC-36 | Giao diện cửa hàng theo bố cục siêu thị điện tử, thương hiệu riêng | Đề xuất | Header xanh có menu danh mục, banner kèm cột danh mục và ô phụ, dải cam kết, kệ sản phẩm trong khối trắng; không sao chép logo, màu, ảnh hay chữ của cửa hàng khác |
 
 ## Các mục cần chốt trong buổi khởi động
 
@@ -808,3 +809,29 @@ Website thu thập họ tên, email, số điện thoại và địa chỉ nhưn
 - Chưa có trang tự phục vụ để xem, tải về, xóa dữ liệu hay rút lại đồng ý; chính sách hướng dẫn gửi yêu cầu cho cửa hàng, xử lý thủ công.
 - **Nội dung cần chủ cửa hàng duyệt trước khi đưa lên mạng:** thời hạn đổi trả (7 ngày, báo lỗi vận chuyển trong 48 giờ), thời gian giao dự kiến, thời hạn hoàn tiền và cách liên hệ là bản nháp hợp lý, không phải cam kết đã có. Đây không phải tư vấn pháp lý.
 - Tài liệu: `docs/contracts/HTTP-API.md` (mục 3, 5B), `docs/contracts/openapi.yaml`, `docs/design/MO-TA-HE-THONG.md` (F.2), `docs/product/MO-TA-WEBSITE.md` (mục 6). Test: `tests/test_identity_privacy_consent.py`, web `tests/policies.test.ts`, `tests/browser/policies.spec.ts`, A2b trong `tests/browser/auth-forms.spec.ts`.
+
+### DEC-36 — Giao diện cửa hàng theo bố cục siêu thị điện tử, thương hiệu riêng
+
+- **Ngày:** 17/12/2026
+- **Người đề xuất:** Claude theo yêu cầu của thong0609
+- **Người duyệt:** Chưa có
+- **Trạng thái:** PROPOSED
+
+#### Bối cảnh và vấn đề
+
+Giao diện cũ (trang trắng, một khối "thảm bàn" lớn ở đầu trang chủ, danh mục dạng nút phím) trông thưa và khác với cách các cửa hàng phụ kiện máy tính ở Việt Nam bày hàng. Chủ dự án muốn giao diện giống các trang như GearVN.
+
+#### Quyết định
+
+- Dùng các mẫu bố cục chung của siêu thị điện tử, không sao chép logo, màu nhận diện, ảnh, chữ hay bố cục chi tiết của một cửa hàng cụ thể; giữ tên `Commerce` và chữ "C".
+- Màu: nền xám nhạt, khối trắng (`.store-block`), thanh thương hiệu xanh `cobalt` `#1d4ed8`, dải trên cùng và chân trang xanh đậm `night` `#0f1f4d`, giá màu đỏ, số trong giỏ màu vàng.
+- Header ba tầng: dải cam kết (giao toàn quốc, kiểm tra rồi trả tiền, đổi trả) với liên kết tra cứu đơn và chính sách; thanh xanh có logo, nút "Danh mục" mở bảng danh mục (Esc hoặc bấm ra ngoài để đóng), ô tìm kiếm, ngôn ngữ, tài khoản, giỏ; hàng liên kết danh mục.
+- Trang chủ: cột danh mục (màn rộng), banner tự chuyển lớn, hai ô phụ (tra cứu đơn, đổi trả); dải bốn cam kết; các kệ trong khối trắng, 5 thẻ một hàng trên máy tính, kéo ngang trên điện thoại, có "Xem tất cả" cho kệ danh mục. Tiêu đề `h1` chỉ dành cho trình đọc màn hình.
+- Thẻ sản phẩm có viền, nổi bóng khi trỏ chuột, giá đậm màu đỏ.
+- Chân trang nền xanh đậm, có hai phương thức thanh toán.
+
+#### Hệ quả
+
+- Trang danh sách và trang chi tiết sản phẩm dùng thẻ và màu mới nhưng bố cục chưa đổi; làm tiếp ở PR sau.
+- Không thêm thư viện hay ảnh; minh họa vẫn là biểu tượng danh mục khi sản phẩm chưa có ảnh.
+- Tài liệu: `docs/design/THIET-KE-GIAO-DIEN.md` (layout khách), `docs/product/MO-TA-WEBSITE.md` (6.1). Test: `tests/browser/home.spec.ts` và toàn bộ test trình duyệt hiện có.

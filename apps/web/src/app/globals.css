@@ -3,8 +3,8 @@
 @source "../";
 
 /*
-  Desk-setup palette: an aluminium page, ink text, a desk mat for the one bold moment,
-  cobalt for actions and the yellow of an Enter key for prices on the mat and the cart count.
+  Storefront palette: a light grey page under white panels, a deep blue brand bar for the header
+  and actions, red for reduced prices and the yellow of an Enter key for the cart count.
 */
 @theme {
   --color-alu: #f5f6f7;
@@ -15,9 +15,10 @@
   --color-rule: #d9dde2;
   --color-key-edge: #bcc3cb;
   --color-mat: #2e3a35;
-  --color-cobalt: #2450d6;
-  --color-cobalt-dark: #1b3da8;
+  --color-cobalt: #1d4ed8;
+  --color-cobalt-dark: #1e3a8a;
   --color-cobalt-wash: #eaf0fd;
+  --color-night: #0f1f4d;
   --color-enter: #f4c430;
   --color-ok: #1f7a4d;
   --color-bad: #b42318;
@@ -49,6 +50,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offs
   .page-main { @apply mx-auto max-w-6xl px-4 py-10 sm:px-6; }
   .page-title { @apply mb-8 text-3xl font-bold sm:text-4xl; }
   .panel { @apply rounded-[10px] border border-rule bg-white p-6; }
+  /* A white block on the grey page: shelves, the category list and the home banners. */
+  .store-block { @apply rounded-xl bg-white shadow-[0_1px_2px_rgba(15,31,77,.06),0_0_0_1px_rgba(15,31,77,.05)]; }
   .field-label { @apply block text-sm font-medium text-ink-soft; }
   .field {
     @apply mt-1.5 block w-full rounded-lg border border-rule bg-white px-3 py-2.5 text-base text-ink
@@ -85,13 +88,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offs
   }
 }
 
-/* The desk mat's items are set down one after another when the page opens. */
-@keyframes set-down {
-  from { opacity: 0; transform: translateY(-14px) rotate(var(--r, 0deg)) scale(1.04); }
-  to { opacity: 1; transform: translateY(0) rotate(var(--r, 0deg)) scale(1); }
-}
-.mat-item { transform: rotate(var(--r, 0deg)); animation: set-down 520ms cubic-bezier(.2, .8, .2, 1) both; }
 @media (prefers-reduced-motion: reduce) {
-  .mat-item { animation: none; }
   .keycap, .btn-primary, .btn-secondary { transition: none; }
 }

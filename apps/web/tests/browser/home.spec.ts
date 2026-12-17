@@ -99,3 +99,19 @@ test("the banner turns every six seconds, but not while pointed at", async ({ pa
   await page.clock.runFor(20_000);
   await expect(banner.getByRole("group", { name: "2 / 3" })).toBeVisible();
 });
+
+test("the header's category menu lists every category and closes with Escape or a click elsewhere", async ({ page }) => {
+  await home(page);
+  const open = page.getByRole("banner").getByRole("button", { name: "Danh mục" });
+  await expect(open).toHaveAttribute("aria-expanded", "false", { timeout: 30_000 });
+  await open.click();
+  await expect(open).toHaveAttribute("aria-expanded", "true");
+  const panel = page.locator(`#${await open.getAttribute("aria-controls")}`);
+  await expect(panel.getByRole("link", { name: "Bàn phím" })).toHaveAttribute("href", `/products?category=${CAT.id}`);
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(open).toBeFocused();
+  await open.click();
+  await page.getByRole("heading", { name: "Nổi bật", exact: true }).click();
+  await expect(panel).toBeHidden();
+});

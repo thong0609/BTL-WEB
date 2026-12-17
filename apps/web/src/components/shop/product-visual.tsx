@@ -55,10 +55,10 @@ export function ProductVisual({
   );
 }
 
-export function CategoryIcon({ category, className, iconClassName = "h-7 w-7" }: { category: string; className?: string; iconClassName?: string }) {
+export function CategoryIcon({ category, className, iconClassName = "h-7 w-7", tone = "bg-plate text-ink-soft" }: { category: string; className?: string; iconClassName?: string; tone?: string }) {
   const kind = kindOf(category);
   return (
-    <span className={`inline-flex items-center justify-center rounded-lg bg-plate text-ink-soft ${className ?? ""}`}>
+    <span className={`inline-flex items-center justify-center rounded-lg ${tone} ${className ?? ""}`}>
       <Icon kind={kind} className={iconClassName} />
     </span>
   );
