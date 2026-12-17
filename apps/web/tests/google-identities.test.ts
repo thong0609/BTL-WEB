@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { ApiError } from "../src/lib/api-client";
 import { GOOGLE_ERROR_CODES } from "../src/lib/auth/google-message";
 import { describeLinkBeginError, describeOutcome, googleNoticeText } from "../src/lib/auth/google-errors";
+import { describeAuthError } from "../src/lib/auth/forms";
 import { MESSAGES } from "../src/i18n/messages";
 
 const vi = MESSAGES.vi;
@@ -121,4 +122,21 @@ test("link/begin failures give a specific message and never the server text", ()
   }
   // A 403 with another code is a refusal, not "wrong password".
   assert.equal(describeLinkBeginError(api(403, "SOMETHING"), vi), disabled);
+});
+
+test("link/begin 429 says how long to wait, like login and register, and never shows the server text", () => {
+  const limited = (details?: unknown) => new ApiError("server text must never be shown", "RATE_LIMITED", 429, "req-1", details);
+  assert.equal(describeLinkBeginError(limited({ retryAfterSeconds: 900 }), vi), "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau 15 phút.");
+  assert.equal(describeLinkBeginError(limited({ retryAfterSeconds: 61 }), MESSAGES.en), "Too many attempts. Please try again in 2 minutes.");
+  assert.equal(describeLinkBeginError(limited({ retryAfterSeconds: 1 }), MESSAGES.en), "Too many attempts. Please try again in 1 minute.");
+  for (const details of [undefined, null, {}, { retryAfterSeconds: "900" }, { retryAfterSeconds: 0 }, { retryAfterSeconds: 1.5 }]) {
+    assert.equal(describeLinkBeginError(limited(details), vi), "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau ít phút.");
+  }
+  // Identical to the sentence the forms give for the same answer.
+  for (const details of [{ retryAfterSeconds: 900 }, undefined]) {
+    assert.equal(describeLinkBeginError(limited(details), vi), describeAuthError(limited(details), "login", vi));
+  }
+  assert.doesNotMatch(describeLinkBeginError(limited({ retryAfterSeconds: 900 }), vi), /server text/);
+  // Other statuses keep their own sentences.
+  assert.equal(describeLinkBeginError(api(403, "REAUTH_FAILED"), vi), "Mật khẩu không đúng.");
 });

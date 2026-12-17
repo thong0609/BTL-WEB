@@ -163,7 +163,7 @@ export function SignInMethods() {
           ) : null}
           {canLinkGoogle(load.view) ? (
             asking ? (
-              <form onSubmit={onLink} noValidate className="mt-4 space-y-3">
+              <form method="post" onSubmit={onLink} noValidate className="mt-4 space-y-3">
                 <TextField
                   id="link-password"
                   label={m.account.methods.passwordPrompt}

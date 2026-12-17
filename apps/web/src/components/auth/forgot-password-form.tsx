@@ -67,7 +67,7 @@ export function ForgotPasswordForm() {
 
   return (
     <AuthCard title={m.auth.forgot.title} subtitle={m.auth.forgot.subtitle}>
-      <form onSubmit={onSubmit} noValidate className="space-y-4">
+      <form method="post" onSubmit={onSubmit} noValidate className="space-y-4">
         <TextField
           id="forgot-email"
           label={m.auth.email}

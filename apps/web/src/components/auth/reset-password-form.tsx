@@ -28,11 +28,14 @@ export function ResetPasswordForm() {
   const [formError, setFormError] = useState<{ error: unknown } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const inFlight = useRef(false);
+  const readOnce = useRef(false);
 
   useEffect(() => {
     // Read once, then take it out of the address bar and the history entry. The fragment exists
     // only in the browser, so it cannot be read during the server render or the first client one.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one read after mount, see above
+    // Guard with a ref so React StrictMode's second mount pass does not re-read an already-cleared hash.
+    if (readOnce.current) return;
+    readOnce.current = true;
     setToken(readResetToken(window.location.hash));
     if (window.location.hash) {
       window.history.replaceState(null, "", window.location.pathname + window.location.search);
@@ -86,7 +89,7 @@ export function ResetPasswordForm() {
   const linkDead = formError !== null && describeAuthError(formError.error, "reset", m) === m.auth.reset.linkInvalid;
   return (
     <AuthCard title={m.auth.reset.title} subtitle={m.auth.reset.subtitle}>
-      <form onSubmit={onSubmit} noValidate className="space-y-4">
+      <form method="post" onSubmit={onSubmit} noValidate className="space-y-4">
         <TextField
           id={FIELD_IDS.password}
           label={m.auth.reset.newPassword}
