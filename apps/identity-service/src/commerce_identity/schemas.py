@@ -1,6 +1,10 @@
 """Request and response bodies for registration, login and account linking."""
 
 import re
+import unicodedata
+from email.errors import MessageError
+from email.headerregistry import Address
+from email.utils import parseaddr
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -10,20 +14,41 @@ from commerce_backend_common.schemas import ApiModel
 from commerce_identity.emails import normalize_email
 from commerce_identity.text_safety import has_unstorable_text
 
-# Deliberately loose (one "@", no whitespace, a dot in the domain), like the web form check.
+# One "@" separating a non-empty local part and a dotted domain, with no whitespace.
 _EMAIL_SHAPE = re.compile(r"[^\s@]+@[^\s@.]+(\.[^\s@.]+)+")
+# RFC 5322 special/separator characters that can split recipients, add display names,
+# embed comments, or quote/route addresses when passed to email headers.
+_EMAIL_FORBIDDEN_CHARS = frozenset(',;:<>()"\\[]')
 
 FULL_NAME_MAX_LENGTH = 150
 PASSWORD_MIN_LENGTH = 10
 PASSWORD_MAX_LENGTH = 128
 
 
+def _has_forbidden_email_char(email: str) -> bool:
+    return any(
+        ch in _EMAIL_FORBIDDEN_CHARS or ch.isspace() or unicodedata.category(ch).startswith("C")
+        for ch in email
+    )
+
+
 def _normalized_email(value: str) -> str:
+    """Normalize and strictly validate a single bare email address (addr-spec)."""
     if has_unstorable_text(value):
         raise ValueError("Email is not valid")
     email = normalize_email(value)
-    if not _EMAIL_SHAPE.fullmatch(email):
+    if _has_forbidden_email_char(email) or not _EMAIL_SHAPE.fullmatch(email):
         raise ValueError("Email is not valid")
+    display_name, addr_spec = parseaddr(email, strict=True)
+    if display_name or addr_spec != email:
+        raise ValueError("Email is not valid")
+    if email.isascii():
+        try:
+            parsed = Address(addr_spec=email)
+        except (ValueError, MessageError):
+            raise ValueError("Email is not valid") from None
+        if parsed.display_name or parsed.addr_spec != email:
+            raise ValueError("Email is not valid")
     return email
 
 
