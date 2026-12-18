@@ -50,7 +50,9 @@ Trạng thái: ACCEPTED hoặc SUPERSEDED. Không sửa đè quyết định cũ
 | IDN-22 | `proxy_headers=False`: không tin `X-Forwarded-*` | ACCEPTED |
 | IDN-23 | `purge-sessions` và index `ix_refresh_sessions_replaced_by_id` (migration 0003) | ACCEPTED |
 | IDN-24 | Giới hạn tần suất của Identity (D.1 đến D.10; D.5 sửa bằng cookie thiết bị) | ACCEPTED |
-| IDN-25 | Quên mật khẩu: link một lần qua email, Identity tự gửi SMTP | PROPOSED |
+| IDN-25 | Quên mật khẩu: link một lần qua email, Identity tự gửi SMTP; mở cho tài khoản Google-only | ACCEPTED |
+| IDN-26 | Siết chuẩn hóa/kiểm tra email đầu vào chống nhiều người nhận (BE-5) | ACCEPTED |
+| IDN-27 | Cô lập bộ đếm `InMemoryRateLimitStore` theo từng rule (BE-6) | ACCEPTED |
 
 Tham chiếu sang file chung: cookie (DEC-16), Origin/Referer (DEC-17), popup Google (DEC-18),
 Gateway (DEC-15), bootstrap ADMIN (DEC-19), giới hạn tần suất và 429 (DEC-20).
@@ -299,13 +301,14 @@ Gateway (DEC-15), bootstrap ADMIN (DEC-19), giới hạn tần suất và 429 (D
 
 **IDN-25 — Quên mật khẩu**
 
-- **Ngày / người đề xuất / người duyệt:** 15/12/2026 / Claude theo yêu cầu của thong0609 (kế hoạch nâng cấp, đợt 1) / chưa duyệt, cần vq xem
-- **Trạng thái:** PROPOSED
+- **Ngày / người đề xuất / người duyệt:** 15/12/2026 (duyệt 18/12/2026) / Claude theo yêu cầu của thong0609 (kế hoạch nâng cấp, đợt 1) / vq
+- **Trạng thái:** ACCEPTED
 - **Bối cảnh và vấn đề:** Khách quên mật khẩu không có đường nào lấy lại tài khoản. Tài khoản chỉ đăng nhập Google muốn thêm mật khẩu cũng không có đường.
 - **Quyết định:**
   - `POST /auth/password/forgot` luôn trả 202, gửi email chứa link `/reset-password#token=...` cho tài khoản ACTIVE.
   - `POST /auth/password/reset` đặt mật khẩu mới và thu hồi mọi refresh session.
-  - Bảng `password_reset_tokens` (migration 0004) chỉ lưu SHA-256 của token 256 bit. Link dùng một lần, hết hạn sau 30 phút (`RESET_LINK_TTL_MINUTES`). Link mới làm link cũ hết dùng được: hàng user bị khóa trong lúc đó.
+  - Tài khoản Google-only (`users.password_hash IS NULL`) được phép đặt mật khẩu thông qua luồng quên mật khẩu (`POST /auth/password/forgot` → `POST /auth/password/reset`). Thao tác reset thành công đồng thời đánh dấu `email_verified_at` nếu đang `NULL` (`apps/identity-service/src/commerce_identity/password_reset.py:131-134`), vì người dùng đã chứng minh kiểm soát hộp thư (xem thêm DEC-33).
+  - Bảng `password_reset_tokens` (`apps/identity-service/migrations/versions/0004_identity_password_reset.py`) chỉ lưu SHA-256 của token 256 bit. Link dùng một lần, hết hạn sau 30 phút (`RESET_LINK_TTL_MINUTES`, mặc định 30 tại `apps/identity-service/src/commerce_identity/settings.py:56`). Link mới làm link cũ hết dùng được: hàng user bị khóa trong lúc đó.
   - Giới hạn 3 yêu cầu mỗi giờ cho mỗi email, đếm mọi request (IDN-24).
 - **Lý do và phương án đã cân nhắc:**
   - **Identity tự gửi SMTP sau response**, không qua notification-service: service đó lưu nội dung email vào database, mà nội dung này chứa link còn dùng được. Không cần outbox hay broker cho Identity.
@@ -322,4 +325,42 @@ Gateway (DEC-15), bootstrap ADMIN (DEC-19), giới hạn tần suất và 429 (D
   - Docker: Identity dùng chung cấu hình SMTP với notification; Mailpit chạy mặc định.
 - **Tài liệu, contract và test:**
   - Tài liệu: `docs/contracts/HTTP-API.md` mục 5B, `docs/contracts/openapi.yaml`.
-  - Test: `tests/test_identity_password_reset.py`, `tests/test_gateway_identity.py`, web `tests/password-reset.test.ts`, `tests/browser/password-reset.spec.ts`.
+  - Test: `tests/test_identity_password_reset.py`, `tests/test_gateway_identity.py`, `apps/web/tests/password-reset.test.ts`, `apps/web/tests/browser/password-reset.spec.ts`.
+
+**IDN-26 — Siết chuẩn hóa/kiểm tra email đầu vào chống nhiều người nhận (BE-5)**
+
+- **Ngày / người đề xuất / người duyệt:** 17/12/2026 (duyệt 18/12/2026) / vq / vq
+- **Trạng thái:** ACCEPTED (triển khai trên nhánh `fix/identity-be-5-email-validation`, commit `1e013cd`, đang chờ merge vào `main`)
+- **Bối cảnh và vấn đề:** `_EMAIL_SHAPE` trước đây chỉ kiểm có một `@`, không whitespace và có dấu chấm ở domain, nên có thể lọt ký tự phân tách hoặc cấu trúc nhiều người nhận / display-name khi đưa vào header email.
+- **Quyết định:**
+  - Siết `_normalized_email` (`apps/identity-service/src/commerce_identity/schemas.py`): từ chối các ký tự phân tách/đặc biệt `_EMAIL_FORBIDDEN_CHARS` (`,;:<>()"\[]`), whitespace (`ch.isspace()`) và ký tự điều khiển/format Unicode (`unicodedata.category(ch).startswith("C")`, gồm nhóm `Cf`, `Cc`).
+  - Kiểm tra bằng `email.utils.parseaddr(email, strict=True)`: từ chối nếu có `display_name` hoặc `addr_spec != email`.
+  - Với email ASCII (`email.isascii()`), kiểm tra thêm bằng `email.headerregistry.Address(addr_spec=email)` (bắt `ValueError`, `MessageError` và kiểm `not parsed.display_name and parsed.addr_spec == email`).
+  - Mọi lỗi chuẩn hóa đều ném `ValueError("Email is not valid")`.
+  - Giữ nguyên `normalize_email` trong `apps/identity-service/src/commerce_identity/emails.py` và giữ hỗ trợ local-part Unicode hợp lệ (non-ASCII bỏ qua bước `Address`, vẫn qua `_has_forbidden_email_char`, `_EMAIL_SHAPE` và `parseaddr(..., strict=True)`).
+- **Lý do và phương án đã cân nhắc:** Chặn sớm ở schema (400 `VALIDATION_ERROR`) để ngăn tiêm nhiều người nhận hoặc display-name vào header email mà không làm hỏng tài khoản có local-part Unicode hợp lệ.
+- **Hệ quả / công việc phát sinh:** Các schema đăng ký, đăng nhập và đầu vào dùng kiểu `Email` đều dùng chung `_normalized_email`.
+- **Chạm ra ngoài Identity:** Không đổi contract HTTP (`400 VALIDATION_ERROR` đã có).
+- **Tài liệu, contract và test:**
+  - Không cần đổi contract.
+  - Test (commit `1e013cd`): `tests/test_identity_emails.py`, `tests/test_identity_security_input.py`.
+
+**IDN-27 — Cô lập bộ đếm `InMemoryRateLimitStore` theo từng rule (BE-6)**
+
+- **Ngày / người đề xuất / người duyệt:** 17/12/2026 (duyệt 18/12/2026) / vq / vq
+- **Trạng thái:** ACCEPTED (triển khai trên nhánh `fix/identity-be-6-per-rule-rate-limit`, commit `22866be`, đang chờ merge vào `main`)
+- **Bối cảnh và vấn đề:** `InMemoryRateLimitStore` trước đây dùng chung một ngưỡng `max_keys` cho mọi rule; flood một rule (như `forgot-password`) với nhiều key khác nhau có thể đẩy (evict) bộ đếm của `login`, `login-device`, `register` hoặc `link-begin`.
+- **Quyết định:**
+  - Tách `InMemoryRateLimitStore` (`apps/identity-service/src/commerce_identity/rate_limit.py`) thành `_RuleEntries` độc lập theo `rule.name` (mỗi rule có `entries` và `by_window` riêng).
+  - Giữ eviction `O(1)` (xóa entry hết hạn ở đầu `by_window` trước, rồi mới xóa entry lâu chưa cập nhật nhất ở đầu `entries`) và giữ `rate_limit_max_keys` làm ngưỡng mặc định cho từng rule.
+  - Thêm tham số tùy chọn `max_keys_by_rule` trên `InMemoryRateLimitStore.__init__` và trường `Reservation.rule_name` (mặc định `""`, tương thích ngược: `release` fallback sang `reservation.bucket.split(":", 1)[0]`).
+  - Flood một rule (như `forgot-password`) không làm mất bộ đếm của `login`, `login-device`, `register` hay `link-begin`.
+- **Lý do và phương án đã cân nhắc:** Cô lập theo rule giúp một luồng bị spam không làm vô hiệu hóa giới hạn của luồng đăng nhập/đăng ký, đồng thời vẫn giữ thao tác `O(1)` trong bộ nhớ.
+- **Giới hạn còn lại:**
+  - Flood trên cùng một rule vượt quá `max_keys` của rule đó vẫn có thể đẩy key khác trong chính rule đó.
+  - Bộ nhớ tối đa là `R * max_keys` (với `R` là số rule hoạt động).
+  - Vẫn là bộ đếm per-process trong bộ nhớ (xem IDN-24 D.2).
+- **Chạm ra ngoài Identity:** Không đổi contract hay schema.
+- **Tài liệu, contract và test:**
+  - Không cần đổi contract.
+  - Test (commit `22866be`): `tests/test_identity_rate_limit_store.py`.

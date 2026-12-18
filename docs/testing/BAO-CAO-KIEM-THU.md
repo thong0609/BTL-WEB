@@ -68,7 +68,7 @@ Lần chạy đầy đủ đầu tiên trên `main` có 83 test lỗi, lần th�
 ## 4. Chưa kiểm hoặc mới kiểm một phần
 
 - Sao lưu và khôi phục cả hệ thống (AT-26): mới có database Order.
-- Đăng nhập Google thật qua popup (COOP, `window.opener`) và thanh toán payOS `live`: cần tài khoản thật, chưa thử.
+- Đăng nhập Google thật qua popup (COOP, `window.opener`): đã thử tay trên stack Docker ngày 18/12/2026 (mục 6); thanh toán payOS `live` cần tài khoản thật, chưa thử.
 - Kiểm tra bất biến ở mục 4 của kế hoạch: được kiểm bên trong các test cạnh tranh và lỗi (tồn không âm, một reservation, một lần thu, một lần hoàn). Chưa có script đối chiếu chạy riêng trên database sau demo.
 - Chưa đo tải; báo cáo không đưa ra con số hiệu năng.
 
@@ -80,3 +80,12 @@ cd apps/web; npm test; npx playwright test
 ```
 
 Cần Docker đang chạy. Playwright mặc định dùng `next dev`; lần chạy trong báo cáo dùng bản build production (`npm run build`, sau đó cấu hình Playwright với `next start`).
+
+## 6. Kiểm thử thủ công bổ sung trên stack Docker (18/12/2026)
+
+Thực hiện bởi `vq` và `browser` trên stack Docker local (`.\scripts\dev.ps1 local up`, `http://localhost:3100`):
+
+- **Đăng ký / đăng nhập / đăng xuất qua Gateway:** `Register` trả `201`, `Login` trả `200`, `Logout` trả `204`.
+- **Cookie `loginDevice`:** round-trip qua Gateway `http://localhost:3100` đạt (`Set-Cookie` ở `POST /api/v1/auth/login` và gửi lại ở lần gọi sau).
+- **Google OAuth thật & Account Linking thật:** đăng nhập Google thật tạo tài khoản mới và liên kết tài khoản Google thật trên `/account` đạt.
+- **Email SMTP thật:** gửi email qua cấu hình Gmail SMTP thật đạt.

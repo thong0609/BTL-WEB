@@ -122,6 +122,15 @@ Lưu ý:
 - Muốn quay về Mailpit, xóa các dòng trên và chạy lại `local up`.
 - Không commit mật khẩu ứng dụng. File `local.env` đã bị Git bỏ qua.
 
+## Checklist kiểm thử nhanh Identity trên Docker
+
+Sau khi chạy `.\scripts\dev.ps1 local up`, thấy `Google: on` và mở được `http://localhost:3100`:
+
+1. **Google OAuth thật (tài khoản mới):** Bấm **Tiếp tục với Google**, đăng nhập bằng Google Test user qua popup/redirect; kiểm tra vào được cửa hàng với tài khoản CUSTOMER mới và URL không lộ token.
+2. **Account Linking thật trên `/account`:** Đăng nhập bằng tài khoản có mật khẩu, vào trang **Tài khoản** (`/account`), thực hiện liên kết với Google Test user và xác nhận liên kết thành công.
+3. **Cookie `loginDevice` qua Gateway:** Kiểm tra `POST http://localhost:3100/api/v1/auth/login` trả `Set-Cookie: loginDevice=...` với `HttpOnly; Max-Age=15552000; Path=/api/v1/auth/login; SameSite=lax` (xem DevTools → Network/Application → Cookies) và trình duyệt gửi lại cookie này ở lần gọi `POST /api/v1/auth/login` tiếp theo.
+4. **Email xác minh / quên mật khẩu:** Mặc định email đi vào Mailpit (`http://localhost:8025`); nếu đã cấu hình Gmail SMTP thật ở mục trên thì kiểm tra hộp thư Gmail nhận được email xác minh / đặt lại mật khẩu.
+
 ## Khác gì cách chạy hằng ngày
 
 | | Docker Desktop (tài liệu này) | Hằng ngày (mục 2–6) |
