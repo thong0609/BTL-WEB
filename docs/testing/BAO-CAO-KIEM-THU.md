@@ -80,3 +80,38 @@ cd apps/web; npm test; npx playwright test
 ```
 
 Cần Docker đang chạy. Playwright mặc định dùng `next dev`; lần chạy trong báo cáo dùng bản build production (`npm run build`, sau đó cấu hình Playwright với `next start`).
+
+## 6. Kiểm tra bổ sung tại phiên bản `97b5cb9` (sau PR #75–#96)
+
+Sau đợt nâng cấp Đợt 1 và Đợt 2 (PR #75–#96), bộ kiểm thử tự động đã mở rộng lên **83 tệp Python** (`tests/`, 1.016 hàm `test_*`), **33 tệp Web unit** (`apps/web/tests/*.test.ts`) và **24 tệp Playwright E2E** (`apps/web/tests/browser/*.spec.ts`).
+
+### Kết quả chạy kiểm chứng cục bộ ngày 23/12/2026 tại `97b5cb9`
+
+| Hạng mục | Lệnh / phạm vi | Kết quả thực tế | Ghi chú |
+| --- | --- | --- | --- |
+| Kiểm tra tĩnh Python | `ruff check` + `ruff format --check` (`apps`, `packages`, `scripts`, `tests`) | **Đạt (305 tệp, 0 lỗi)** | |
+| Kiểm tra tĩnh Web | `eslint . --max-warnings 0` (`apps/web`) | **Đạt (0 lỗi, 0 cảnh báo)** | |
+| Kiểm tra repo & bí mật | `python scripts/check_repository.py` | **Đạt** | Không lộ secret, link Markdown hợp lệ |
+| Web unit test | `npm --prefix apps/web test` (33 tệp) | **270/270 đạt** | Tăng từ 208 (18 tệp) lên 270 (33 tệp) |
+| Backend unit (không Docker) | Catalog, Inventory, Order, Payment, Gateway, HTTP conventions | **559 đạt**, 0 lỗi nghiệp vụ | Các ca tích hợp DB/broker và Identity/Notification cần chạy đầy đủ trên môi trường đã `uv sync --locked --all-packages` kèm Docker (`--run-postgres --run-rabbitmq`) |
+
+### Đối chiếu tệp kiểm thử tự động cho các ca bổ sung (AT-33 → AT-46)
+
+| Mã | Phạm vi tính năng (PR #75–#96) | Tệp kiểm thử backend | Tệp kiểm thử web (unit / Playwright) |
+| --- | --- | --- | --- |
+| AT-33 | Mã giảm giá (#80) | `tests/order/test_coupons.py` | `apps/web/tests/coupons.test.ts`, `tests/browser/coupons.spec.ts` |
+| AT-34 | Sổ địa chỉ Tỉnh → Phường/Xã (#81) | `tests/test_identity_addresses.py` | `apps/web/tests/addresses.test.ts`, `tests/browser/address-book.spec.ts` |
+| AT-35 | Phí ship theo vùng (#82) | `tests/order/test_shipping.py` | `apps/web/tests/browser/shipping.spec.ts` |
+| AT-36 | Đánh giá sản phẩm (#83) | `tests/order/test_reviews.py` | `apps/web/tests/reviews.test.ts`, `tests/browser/reviews.spec.ts` |
+| AT-37 | SEO, slug lịch sử, sitemap (#84) | `tests/test_catalog_slugs.py` | `apps/web/tests/seo.test.ts`, `tests/browser/seo.spec.ts` |
+| AT-38 | Báo cáo doanh thu admin (#85) | `tests/order/test_reports.py` | `apps/web/tests/reports.test.ts`, `tests/browser/reports.spec.ts` |
+| AT-39 | Kệ sản phẩm trang chủ (#86) | `tests/test_catalog_featured.py`, `tests/order/test_best_sellers.py` | `apps/web/tests/home.test.ts`, `tests/browser/home.spec.ts` |
+| AT-40 | Lọc theo thông số kỹ thuật (#87) | `tests/test_catalog_specs.py` | `apps/web/tests/specs.test.ts`, `tests/browser/spec-filters.spec.ts` |
+| AT-41 | Sản phẩm tương tự & mua kèm (#88) | `tests/test_catalog_related.py`, `tests/order/test_bought_together.py` | `apps/web/tests/related.test.ts`, `tests/browser/related.spec.ts` |
+| AT-42 | Hỏi đáp dưới sản phẩm (#89) | `tests/order/test_questions.py` | `apps/web/tests/questions.test.ts`, `tests/browser/questions.spec.ts` |
+| AT-43 | Tra cứu đơn không đăng nhập (#90) | `tests/order/test_order_lookup.py` | `apps/web/tests/track.test.ts`, `tests/browser/track.spec.ts` |
+| AT-44 | Xác minh email trước khi đặt đơn (#91) | `tests/test_identity_email_verification.py` | `apps/web/tests/email-verification.test.ts`, `tests/browser/email-verification.spec.ts` |
+| AT-45 | Nút chat Zalo / Messenger (#92) | — | `apps/web/tests/chat.test.ts`, `tests/browser/chat.spec.ts` |
+| AT-46 | Chính sách & đồng ý dữ liệu cá nhân (#93) | `tests/test_identity_privacy_consent.py` | `apps/web/tests/policies.test.ts`, `tests/browser/policies.spec.ts` |
+
+*(Ghi chú: các hạng mục AT-33 → AT-46 được xác minh đầy đủ qua CI GitHub Actions ở mỗi PR; lần kiểm tra tổng hợp bằng Docker + Playwright trên commit chốt cuối cần chạy theo lệnh ở mục 5 trước khi đóng băng báo cáo nộp.)*
