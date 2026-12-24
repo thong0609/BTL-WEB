@@ -36,3 +36,56 @@ Phí chia ba vùng: cùng tỉnh cửa hàng, cùng miền, khác miền. `SHIPP
 
 Quote chưa có tỉnh trả mức cao nhất trong ba phí. Nếu có `FREE_SHIPPING_MIN_SUBTOTAL`, đạt ngưỡng tiền hàng **trước coupon** thì miễn ship. Coupon không làm thay đổi điều kiện miễn ship.
 
+## 4. Coupon
+
+Mã được trim và đổi sang chữ hoa; dài 3–32 ký tự thuộc chữ/số/`-`/`_`, bắt đầu bằng chữ hoặc số. Coupon giảm theo phần trăm hoặc số tiền cố định; phần trăm có thể kèm trần giảm. Chỉ giảm tiền hàng; không giảm phí ship. Phần trăm được làm tròn xuống đơn vị VND, mức giảm bị chặn không quá subtotal; xem [`domain/coupons.py`](../../apps/order-service/src/commerce_order/domain/coupons.py).
+
+Trước khi áp dụng, kiểm tra: tồn tại và đang bật, đã đến giờ bắt đầu, chưa hết hạn, đạt tiền hàng tối thiểu, còn lượt chung và còn lượt của khách. Thời gian lấy từ DB.
+
+Quote chỉ tham khảo lượt dùng; create khóa dòng coupon để hai khách không cùng lấy lượt cuối. Một lượt dùng là một đơn có coupon chưa `CANCELLED` hoặc `REJECTED`. Vì vậy đơn `CANCELLING` vẫn giữ lượt; sau hủy xong lượt mới được trả lại qua cách đếm dữ liệu, không cần bộ đếm riêng.
+
+Admin tạo/sửa coupon qua API. Sửa cần `expectedVersion`; mã và kiểu giảm được giữ cố định, muốn đổi loại ưu đãi thì tạo mã mới.
+
+## 5. Tạo đơn thực thi thế nào?
+
+1. Xác minh CUSTOMER qua Identity. Khi tạo đơn, `emailVerified` phải là `true`.
+2. Kiểm tra `Idempotency-Key`; nếu đã chấp nhận cùng key/body thì trả lại kết quả đã lưu.
+3. Gọi Catalog để lấy quote mới, dùng tỉnh từ địa chỉ người nhận. Không giữ transaction/khóa DB trong lúc gọi mạng.
+4. Mở transaction, kiểm tra replay lần nữa; so sánh số lượng, đơn giá, `catalogVersion`, phí ship với giá trị kỳ vọng.
+5. Nếu có coupon, khóa/kiểm tra lại và so sánh `expectedDiscountAmount`.
+6. Ghi đồng thời đơn, items, workflow, lịch sử ban đầu, kết quả idempotency, outbox `ReserveStock` và event `OrderStatusChanged`.
+7. Commit rồi trả **202**, gồm `orderId`, `orderNumber`, `status: PROCESSING`.
+
+`orderNumber` hiện là UUID ngẫu nhiên bỏ dấu gạch, viết hoa, dài 32 ký tự. Không phải số thứ tự tăng dần.
+
+Giá/phí/version hoặc số giảm khác kỳ vọng → **409 `PRICE_CHANGED`**, có `details.quote` để khách xem và xác nhận lại. Coupon không còn hợp lệ trả lỗi coupon riêng. Sau timeout chưa rõ kết quả, gửi lại nguyên key/body; xem [phần 07](07-do-tin-cay-va-phuc-hoi.md).
+
+## 6. Ví dụ request tạo đơn
+
+Các mã/giá dưới đây chỉ minh họa cấu trúc; thực tế phải lấy từ quote và danh mục địa chỉ hiện có.
+
+```json
+{
+  "items": [{
+    "productId": "11111111-1111-4111-8111-111111111111",
+    "quantity": 2,
+    "expectedUnitPriceAmount": "100000",
+    "expectedCatalogVersion": 3
+  }],
+  "expectedShippingFeeAmount": "30000",
+  "recipient": {
+    "name": "Nguyễn An",
+    "phone": "0901234567",
+    "provinceCode": "79",
+    "wardCode": "25747",
+    "streetAddress": "123 Đường Ví Dụ"
+  },
+  "paymentMethod": "COD",
+  "couponCode": "SALE10",
+  "expectedDiscountAmount": "20000",
+  "locale": "vi",
+  "note": "Gọi trước khi giao"
+}
+```
+
+Nguồn: [`api/schemas.py`](../../apps/order-service/src/commerce_order/api/schemas.py), [`services/quote.py`](../../apps/order-service/src/commerce_order/services/quote.py), [`services/persistence.py`](../../apps/order-service/src/commerce_order/services/persistence.py), [`domain/shipping.py`](../../apps/order-service/src/commerce_order/domain/shipping.py), [`services/coupons.py`](../../apps/order-service/src/commerce_order/services/coupons.py).
