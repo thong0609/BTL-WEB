@@ -55,3 +55,38 @@ Sau `StockReserved`, Order kiểm tra items đúng đơn, lưu `reservationId`, 
 
 Nếu `StockReservationFailed`: đơn `REJECTED`, workflow idle, không khởi tạo payment. Nếu `PaymentFailed`: đơn `CANCELLING`, payment step FAILED, phát `ReleaseStock`; nhận trả hàng xong thì `CANCELLED`.
 
+## 4. Xác nhận, xuất kho, hoàn tất
+
+1. **Confirm:** admin xác nhận → đơn `PREPARING`, ghi history/event; không gọi kho để xuất ngay.
+2. **Dispatch:** ghi phase DISPATCH, stock COMMIT_PENDING và command `CommitStock`. Đơn vẫn PREPARING.
+3. **StockCommitted:** stock COMMITTED → đơn SHIPPING, ghi thời điểm bàn giao; workflow idle.
+4. **Complete tiền trả trước:** admin xác nhận `delivered: true` → COMPLETED trong transaction.
+5. **Complete COD:** cần thêm `codCollected: true`; ghi phase COMPLETION, gửi `RecordCodCollection`. Chỉ `CodCollected` hợp lệ mới cập nhật SUCCEEDED/PAID và COMPLETED.
+
+`StockCommitFailed` hoặc command bị từ chối: đánh dấu cần chú ý; không tự chuyển SHIPPING. Ghi ngoại lệ chỉ lưu thông tin, không tự hoàn tất/hoàn tiền.
+
+## 5. Hủy đơn
+
+Khi action hủy được phép, Order đổi sang CANCELLING và phát hai nhánh:
+
+- Kho: `ReleaseStock` → `StockReleased` → stock RELEASED.
+- Tiền COD: `CancelCodPayment` → `CodPaymentCancelled` → payment CANCELLED.
+- Tiền mô phỏng đã trả: `RefundPayment` → `PaymentRefunded` → payment REFUNDED.
+
+Hai nhánh có thể về trước/sau nhau. Chỉ kết thúc khi **stock RELEASED** và payment step thuộc **CANCELLED / REFUNDED / FAILED**. FAILED là nhánh checkout thanh toán thất bại nên không cần hoàn khoản đã thành công.
+
+`PaymentRefundFailed` để đơn tiếp tục CANCELLING và chuyển workflow NEEDS_ATTENTION. Nhánh kho đã xong không bị làm lại chỉ vì tiền còn lỗi. Action hủy PAYOS bị chặn theo guard hiện tại, như phần 02.
+
+## 6. Event nhận và kiểm tra
+
+| Nhóm | Event được hỗ trợ |
+| --- | --- |
+| Giữ kho | `StockReserved`, `StockReservationFailed` |
+| Trả/xuất kho | `StockReleased`, `StockReleaseFailed`, `StockCommitted`, `StockCommitFailed` |
+| Thanh toán | `PaymentInitialized`, `PaymentSucceeded`, `PaymentFailed` |
+| COD/hủy/hoàn | `CodCollected`, `CodPaymentCancelled`, `PaymentRefunded`, `PaymentRefundFailed` |
+| Từ chối command | `PaymentCommandRejected` |
+
+Handler đối chiếu operation, correlation, causation và command gốc trong outbox; kiểm tra phase/bước hiện tại. Kho phải đúng reservation/items. Tiền phải đúng paymentId, phương thức, số tiền, VND và paymentVersion; thu COD còn kiểm tra người thu. Vì thế một event có tên “Succeeded” chưa đủ để đổi đơn.
+
+Nguồn: [`messaging/schemas.py`](../../apps/order-service/src/commerce_order/messaging/schemas.py), [`handlers.py`](../../apps/order-service/src/commerce_order/messaging/handlers.py), [`status_events.py`](../../apps/order-service/src/commerce_order/messaging/status_events.py), [`services/actions.py`](../../apps/order-service/src/commerce_order/services/actions.py).
