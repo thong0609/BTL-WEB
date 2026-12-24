@@ -103,7 +103,7 @@ function AddressForm({ initial, units, busy, onCancel, onSave }: FormProps) {
     const failure = await onSave({ ...body, isDefault: body.isDefault ? true : undefined });
     if (failure) setErrors(serverAddressErrors(failure));
   }
-  return <form onSubmit={submit} noValidate className="space-y-3" aria-label={initial ? t.edit : t.add}>
+  return <form method="post" onSubmit={submit} noValidate className="space-y-3" aria-label={initial ? t.edit : t.add}>
     <fieldset disabled={busy} className="space-y-3">
       <label className="field-label">{t.label}<input name="label" className={field("label")} maxLength={labelMax} placeholder={t.labelPlaceholder} value={value.label ?? ""} aria-invalid={!!errors.label} onChange={(e) => change({ ...value, label: e.target.value }, "label")} /></label>
       {errors.label && <p className="text-sm text-bad">{t.labelTooLong}</p>}

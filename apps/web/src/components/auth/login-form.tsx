@@ -133,7 +133,7 @@ export function LoginForm() {
           </button>
         </div>
       ) : null}
-      <form onSubmit={onSubmit} noValidate className="space-y-4">
+      <form method="post" onSubmit={onSubmit} noValidate className="space-y-4">
         <TextField
           id="login-email"
           label={m.auth.email}

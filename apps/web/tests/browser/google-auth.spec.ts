@@ -373,3 +373,22 @@ test("G5d wrong password: 'Mật khẩu không đúng.', the Google popup is clo
   expect(api.count("GET", "/auth/google/start")).toBe(0);
   await expect(page.getByRole("main").getByRole("region", { name: "Thông tin cá nhân" }).getByText(USER.fullName)).toBeVisible();
 });
+
+test("G5e link/begin 429: the wait is explained, the popup is closed and Google is never started", async ({ page, context }) => {
+  const api = await installApi(context, {
+    hasSession: true,
+    linkBegin: () => ({
+      status: 429,
+      json: { code: "RATE_LIMITED", message: "Too many requests", requestId: "ui-test-request", details: { retryAfterSeconds: 900 } },
+    }),
+  });
+  await openAccount(page, api);
+  const opened = page.waitForEvent("popup");
+  await startLinking(page);
+  const popup = await opened;
+  await expect(page.getByText("Bạn đã thử quá nhiều lần. Vui lòng thử lại sau 15 phút.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Too many requests")).toHaveCount(0);
+  if (!popup.isClosed()) await popup.waitForEvent("close");
+  expect(api.count("GET", "/auth/google/start")).toBe(0);
+  expect(api.count("POST", "/auth/google/link/begin")).toBe(1);
+});

@@ -91,7 +91,7 @@ export function RegisterForm() {
 
   return (
     <AuthCard title={m.auth.register.title} subtitle={m.auth.register.subtitle}>
-      <form onSubmit={onSubmit} noValidate className="space-y-4">
+      <form method="post" onSubmit={onSubmit} noValidate className="space-y-4">
         <TextField
           id="register-full-name"
           label={m.auth.fullName}
