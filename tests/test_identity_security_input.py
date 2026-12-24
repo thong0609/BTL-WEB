@@ -864,3 +864,67 @@ def test_a_disabled_login_and_a_new_registration_set_no_cookie(cookie_api):
     for response in (disabled, registered):
         assert "set-cookie" not in response.headers
     assert registered.headers["cache-control"] == "no-store"
+
+
+FORGOT = "/api/v1/auth/password/forgot"
+RESEND_VERIFICATION = "/api/v1/users/me/email-verification"
+MALFORMED_EMAIL_VARIANTS = [
+    "x,victim@mailbox.io",
+    "<victim@example.com>",
+    "x<v@e.com>",
+    "a(b)@example.com",
+    "a;b@example.com",
+    '"a"@example.com',
+    "a@b@c.com",
+    "a:b@example.com",
+]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("bad_email", MALFORMED_EMAIL_VARIANTS)
+def test_auth_endpoints_reject_multi_recipient_and_separator_emails(api, bad_email):
+    client, database = api
+    requests = [
+        client.post(REGISTER, json=register_body(email=bad_email)),
+        client.post(LOGIN, json={"email": bad_email, "password": PASSWORD}),
+        client.post(FORGOT, json={"email": bad_email}),
+    ]
+    for response in requests:
+        assert response.status_code == 400, (bad_email, response.text)
+        body = response.json()
+        assert body["code"] == "VALIDATION_ERROR"
+        assert [f["field"] for f in body["details"]["fields"]] == ["body.email"]
+        assert "HeaderParseError" not in response.text
+        assert "HeaderDefect" not in response.text
+        assert "addr_spec" not in response.text
+    assert users_count(database) == 0
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    "valid_email",
+    [
+        "user+tag@example.com",
+        "first.last@sub.domain.co",
+        "u_1-2@example.io",
+    ],
+)
+def test_auth_endpoints_accept_valid_email_formats(api, valid_email):
+    client, _ = api
+    registered = client.post(REGISTER, json=register_body(email=valid_email))
+    assert registered.status_code == 201, registered.text
+    assert registered.json()["email"] == valid_email
+
+    logged_in = client.post(LOGIN, json={"email": valid_email, "password": PASSWORD})
+    assert logged_in.status_code == 200, logged_in.text
+    access_token = logged_in.json()["accessToken"]
+
+    forgot = client.post(FORGOT, json={"email": valid_email})
+    assert forgot.status_code == 202, forgot.text
+
+    resend = client.post(
+        RESEND_VERIFICATION,
+        headers={"Authorization": f"Bearer {access_token}"},
+        json={"locale": "en"},
+    )
+    assert resend.status_code == 202, resend.text
