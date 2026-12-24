@@ -2,7 +2,7 @@
 
 Chạy lệnh từ root repository. Máy Mạnh dùng `.venv\Scripts\python.exe` và `npm.cmd` (PowerShell chặn `npm.ps1`). Máy mới cần Python 3.12.8, uv 0.12.19, Node 22.24.x/npm 10.9.x và Docker Desktop Linux engine theo [setup](../development/SETUP-STEP-1.md).
 
-**Hiện trạng:** backend/giao diện Order đã có; auth, Catalog và Inventory/Payment thật chưa ghép. API có thể health được nhưng chưa đặt hàng thật qua UI. Chạy test độc lập theo mục 5 để kiểm tra ngay mà không cần service của đồng đội.
+**Đối chiếu main `4c22a9c`:** code đã có adapter Identity/Catalog, phối hợp Inventory/Payment, payOS và các tính năng bổ sung. Cấu hình/tình trạng chạy của từng môi trường phải kiểm tra riêng. Bắt đầu từ [bộ hướng dẫn Order hiện tại](README.md); các ghi chú Step 14–16 bên dưới là lịch sử của đợt bàn giao, không chứng minh hiện trạng triển khai.
 
 ## 1. Cấu hình
 
@@ -23,7 +23,7 @@ Không đưa `.env`, log chứa dữ liệu, certificate hoặc dump DB lên Git
 .\.venv\Scripts\python.exe scripts/database.py inspect --service order-service
 ```
 
-Revision mới nhất: `0003_action_audit`; thêm cột JSON nullable lưu input action. Supabase của Mạnh đã áp dụng ở Step 14, **không cần chạy lại**. Với môi trường mới đã được bootstrap đúng role/schema, sau khi kiểm tra thay đổi và chọn đúng DB:
+Head trong code main hiện là `0010_product_questions`; xem [chuỗi migration](05-database.md#5-migration-hiện-có-trên-main). Mốc `0003_action_audit` đã áp dụng trong Step 14 chỉ là lịch sử, không phải head hiện tại. Với môi trường đã được bootstrap đúng role/schema, sau khi kiểm tra revision thực tế, thay đổi cần áp dụng và chọn đúng DB:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/database.py upgrade --service order-service --apply
