@@ -48,3 +48,26 @@ Mũi tên DB → worker diễn tả worker đọc công việc đã lưu. API kh
 | Outbox / Inbox | Công việc cần phát / dấu message đã xử lý, cùng transaction nghiệp vụ |
 | Recovery | Đối chiếu kết quả thật từ service sở hữu khi workflow chậm hoặc mất event |
 
+## 3. Đường đi trong code
+
+Root backend: [`apps/order-service/src/commerce_order`](../../apps/order-service/src/commerce_order).
+
+| Vị trí | Vai trò | Đọc khi nào? |
+| --- | --- | --- |
+| `main.py` | Tạo FastAPI app, lifespan DB/broker/HTTP client, đăng ký router | Muốn biết service khởi tạo gì |
+| `api/` | Route, auth dependency, DTO và chuyển lỗi ra HTTP | Theo dõi một request |
+| `domain/` | Quy tắc trạng thái, tiền, ship, coupon | Hiểu điều kiện nghiệp vụ |
+| `services/quote.py`, `persistence.py`, `actions.py`, `queries.py` | Báo giá, ghi đơn/action, đọc đơn | Theo dõi luồng HTTP cốt lõi |
+| `models/`, `repositories/` | ORM, truy vấn, khóa và outbox claim | Hiểu transaction/concurrency |
+| `messaging/` | Kiểm tra message, inbox, handler, publisher, consumer | Theo dõi luồng bất đồng bộ |
+| `services/recovery.py`, `clients/recovery.py` | Claim workflow, lấy snapshot, áp receipt | Tìm đơn bị treo |
+| `services/coupons.py`, `reviews.py`, `questions.py`, `reports.py`, `lookup.py` | Các chức năng bổ sung | Xem phần 03, 04, 08 |
+| `worker.py`, `settings.py`, `db.py` | Tiến trình worker, cấu hình, schema | Chạy và vận hành |
+
+Code dùng chung nằm trong [`packages/backend-common`](../../packages/backend-common): ứng dụng, lỗi, DB, envelope/transport/topology RabbitMQ, địa giới và event đơn hàng. Gateway có [`orders.py`](../../apps/api-gateway/src/commerce_gateway/orders.py); web có [`orders.ts`](../../apps/web/src/lib/orders.ts).
+
+## 4. Phạm vi thực tế
+
+Code có ba phương thức `COD`, `SIMULATED`, `PAYOS`. Tích hợp payOS đã tồn tại trong repository; nhận định cũ “chỉ có thanh toán mô phỏng” không còn mô tả đầy đủ code.
+
+Order chưa có API sửa nội dung đơn đã đặt, giao từng phần, đổi trả sau giao, thanh toán lại cùng đơn đã thất bại hoặc hoàn tiền một phần. Không có tích hợp hãng vận chuyển trong luồng Order này; admin ghi nhận bàn giao và giao thành công. Việc có code không chứng minh credential, broker, DB hay dịch vụ bên ngoài của một môi trường đã sẵn sàng.
