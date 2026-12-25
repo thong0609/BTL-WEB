@@ -35,3 +35,33 @@ Chỉ ADMIN đọc được. Báo cáo tính các đơn **COMPLETED**, theo `com
 
 `from`/`to` gồm cả hai ngày theo lịch Việt Nam. DAY tối đa 366 ngày, MONTH tối đa 36 tháng; mốc hợp lệ 2000–2100. Không so tổng doanh thu top sản phẩm với doanh thu đơn rồi kết luận sai, vì hai số có cách tính khác nhau.
 
+## 4. Bán chạy và mua kèm
+
+- Bán chạy: đơn COMPLETED trong 30 ngày gần đây, xếp theo quantity; API trả danh sách productId đã xếp hạng, mặc định 8, tối đa 12.
+- Mua kèm: sản phẩm xuất hiện cùng nhau trong đơn COMPLETED 180 ngày gần đây. Cặp phải xuất hiện trong ít nhất 2 đơn; mặc định 4, tối đa 8 kết quả.
+- Hai API công khai chỉ trả IDs và số ngày cửa sổ, không công khai doanh thu/số lượng. Frontend lấy thông tin hiển thị từ Catalog.
+
+Nguồn báo cáo/gợi ý: [`services/reports.py`](../../apps/order-service/src/commerce_order/services/reports.py).
+
+## 5. Frontend thực hiện thế nào?
+
+| Thành phần | Vai trò |
+| --- | --- |
+| `order-checkout.tsx` | Giỏ → quote → địa chỉ/coupon/phương thức → xác nhận giá → tạo đơn |
+| `order-list.tsx` | Danh sách đơn và bộ lọc/phân trang |
+| `order-detail.tsx` | Snapshot, trạng thái, timeline, action hợp lệ và polling |
+| `order-payos.tsx` | Đọc đơn, lấy thông tin giao dịch/QR từ Payment và chờ kết quả |
+| `order-track.tsx` | Tra cứu mã đơn + điện thoại không cần đăng nhập |
+| `order-session.tsx` | Nối phiên người dùng vào giao diện Order |
+| `lib/orders.ts` | Kiểu/parse dữ liệu, tiền, validation, tạo payload và thông báo lỗi |
+| `lib/order-intent.ts` | Lưu ý định đang chờ và retry cùng key/body; thao tác giỏ |
+
+Các file component nằm trong [`apps/web/src/components`](../../apps/web/src/components), thư viện trong [`apps/web/src/lib`](../../apps/web/src/lib).
+
+Sau khi tạo COD/mô phỏng, web tới chi tiết đơn; PAYOS tới `/orders/{id}/pay`. Màn hình payOS không tự kết luận đã trả tiền từ việc mở link/QR: nó đọc Order, rồi lấy Payment khi có `paymentId`, kiểm tra giao dịch thuộc đúng đơn. Tiến trình Order vẫn theo event từ Payment.
+
+Chi tiết đơn đọc `allowedActions`, gửi action với key và đọc lại trạng thái. Polling khi tiến trình còn cần theo dõi; không coi response action là toàn bộ trạng thái cuối. Logic giỏ/pending dùng sessionStorage, giới hạn 50 dòng và 999 mỗi dòng; đây không thay thế kiểm tra backend.
+
+## 6. Ranh giới cần nhớ khi sửa UI
+
+UI có thể kiểm tra nhanh input và hiển thị lỗi, nhưng tổng tiền, quyền và chuyển trạng thái phải được server quyết định. Không hiển thị “đã hủy” khi mới CANCELLING, “đã thu COD” khi chỉ bấm nút complete, hoặc “đã thanh toán” khi mới tạo link payOS.
