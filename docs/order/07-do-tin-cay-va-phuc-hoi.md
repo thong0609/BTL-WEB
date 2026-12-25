@@ -35,3 +35,40 @@ Frontend lưu `{ key, path, body }` theo user/path **trước khi gửi**. Thàn
 
 Lease giúp công việc được lấy lại khi worker chết; claim token/version ngăn worker cũ đánh dấu kết quả của claim mới. Lỗi payload/route vĩnh viễn hoặc quá số lần thử chuyển NEEDS_ATTENTION. Đã publish không đồng nghĩa Inventory/Payment đã thực hiện xong.
 
+## 4. Inbox và event cũ
+
+Consumer xử lý inbox và thay đổi nghiệp vụ trong cùng transaction, rồi mới ACK. Cùng consumer/messageId và cùng hash → duplicate, không làm lại. Cùng ID khác hash → `MESSAGE_ID_CONFLICT`.
+
+Ngay cả message mới, handler vẫn kiểm tra kết quả đã áp dụng, operation/correlation/causation, dữ liệu và bước hiện tại. Payment version thấp hơn bản đã biết bị bỏ qua; bằng version phải nhất quán trạng thái; nhảy quá một version cần bằng chứng recovery, bình thường gây `PAYMENT_VERSION_GAP` để retry.
+
+Consumer phân biệt lỗi tạm thời có thể thử lại và message không hợp lệ. Retry có trì hoãn và giới hạn; message không xử lý được đi dead queue thay vì vòng lặp requeue vô hạn. Xem [`consumer.py`](../../apps/order-service/src/commerce_order/messaging/consumer.py) để biết phân loại chi tiết.
+
+## 5. Recovery thực sự làm gì?
+
+Recovery mặc định tắt trong cấu hình. Mode `all` chỉ chạy recovery khi `ORDER_RECOVERY_ENABLED=true`; mode `recovery` chạy riêng job một cách tường minh.
+
+1. Claim các workflow không idle, đơn chưa terminal và đã đến hạn/stale; ghi version và lease.
+2. Kết thúc transaction claim rồi gọi hai API có xác thực: Inventory `/internal/reservations/by-order/{orderId}`, Payment `/internal/payments/by-order/{orderId}`.
+3. Kiểm tra snapshot đúng đơn/reservation/payment/phương thức/tiền.
+4. Lấy **receipt/event gốc** từ snapshot, áp qua cùng inbox/handler; có thể kèm bằng chứng paymentVersion đã đối chiếu.
+5. Trước khi ghi luôn kiểm tra version claim. Nếu event/action khác đã thay đổi workflow, kết quả recovery cũ bị bỏ qua (`superseded`).
+6. Đối chiếu pending và retry command theo điều kiện trong job. Quá giới hạn hoặc bằng chứng sai thì cần chú ý; không tự tạo event thành công.
+
+Không tìm thấy snapshot hoặc service timeout chưa chứng minh command thất bại. Recovery giữ sự chưa chắc chắn thay vì tự hủy đơn/hoàn tiền theo phỏng đoán. Retry của job dùng lại công việc đã có; không sinh operation kho/tiền mới chỉ để vượt qua lỗi.
+
+Riêng refund có receipt `PaymentRefundFailed` đánh dấu retryable và khớp version/command, job có thể tạo **outbox message mới**, giữ nguyên payload/operation nghiệp vụ và nối causation tới event thất bại. Đây là lần thử transport mới có kiểm soát, không phải một yêu cầu hoàn tiền mới. Các trường hợp phát lại do chưa rõ broker xác nhận vẫn giữ envelope cũ.
+
+## 6. Giá trị mặc định của code
+
+| Nhóm cấu hình | Mặc định |
+| --- | --- |
+| Outbox batch / lease / max attempts | 20 / 60 giây / 10 |
+| Poll worker | 0,5 giây |
+| Event max attempts / các delay | 4 / 1.000, 5.000, 30.000 ms |
+| Recovery enabled | false |
+| Recovery batch / stale / lease / poll | 10 / 300 / 60 / 10 giây |
+| Recovery max attempts | 5 |
+
+Đây là default của `Settings`, không phải khẳng định env đang dùng các giá trị đó.
+
+Nguồn: [`services/idempotency.py`](../../apps/order-service/src/commerce_order/services/idempotency.py), [`messaging/inbox.py`](../../apps/order-service/src/commerce_order/messaging/inbox.py), [`messaging/outbox.py`](../../apps/order-service/src/commerce_order/messaging/outbox.py), [`repositories/messaging.py`](../../apps/order-service/src/commerce_order/repositories/messaging.py), [`services/recovery.py`](../../apps/order-service/src/commerce_order/services/recovery.py).
