@@ -1,5 +1,7 @@
 # Kế hoạch triển khai Order Service — Mạnh
 
+> Tài liệu lịch sử triển khai. Để hiểu hành vi hiện tại theo code main, đọc [mục lục Order và 9 phần hướng dẫn](README.md). Các mục “còn chờ”, phạm vi MVP, số test và revision bên dưới phản ánh thời điểm lập/cập nhật plan.
+
 Ngày lập: 07/11/2026. Người phụ trách Order: **Mạnh**.
 
 Cập nhật **15/11/2026**: đã triển khai phần độc lập của Order đến Step 16, gồm backend, giao diện khách/admin và tài liệu bàn giao. Kiểm tra: **437 test backend, 16 test frontend, 9 ca Chromium đạt**, build/restart image Order và web đạt. Auth/Catalog, ghép Inventory/Payment thật và nghiệm thu nhóm còn mở. Supabase ở `0003_action_audit`; xem [kết quả](test-results.md), [runbook](runbook.md), [Step 15](step-15.md) và [Step 16](step-16.md).
