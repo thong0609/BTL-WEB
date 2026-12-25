@@ -70,3 +70,55 @@ Entry point trực tiếp: `python -m commerce_order.worker --run --mode all`. K
 
 Compose và chi tiết profile `order-workers` xem [runbook](runbook.md). Khả năng chạy profile không chứng minh DB/token/email môi trường đã đúng.
 
+## 5. Kiểm thử: đọc gì và chạy gì?
+
+| Mục tiêu | Test trong `tests/order/` |
+| --- | --- |
+| Tiền/ship/schema/guard | `test_money.py`, `test_shipping.py`, `test_schemas.py`, `test_transitions.py` |
+| Quote/create/auth/key | `test_checkout_quote.py`, `test_checkout_api.py`, `test_idempotency_and_auth.py`, `test_identity_verifier.py` |
+| DB/ghi/đọc/action | `test_models.py`, `test_order_database.py`, `test_persistence_and_queries.py`, `test_lifecycle_api.py` |
+| Worker/message/outbox | `test_worker_contracts.py`, `test_worker_database.py`, `test_worker_rabbitmq.py`, `test_outbox_resilience.py`, `test_lifecycle_broker.py` |
+| Recovery | `test_recovery_client.py`, `test_recovery_database.py` |
+| Bổ sung | `test_coupons.py`, `test_reviews.py`, `test_questions.py`, `test_reports.py`, `test_lookup.py` |
+| Contract/release | `test_contract.py`, `test_release_checks.py` |
+
+Nhóm domain có thể chạy nhanh:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests/order/test_money.py tests/order/test_shipping.py tests/order/test_schemas.py tests/order/test_transitions.py
+```
+
+Kiểm tra rộng theo workflow dự án, có Docker/DB/broker test disposable khi suite yêu cầu:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/dev.py lint backend
+.\.venv\Scripts\python.exe scripts/dev.py typecheck backend
+.\.venv\Scripts\python.exe scripts/dev.py test backend --integration
+npm.cmd --prefix apps/web test
+npm.cmd --prefix apps/web run typecheck
+npm.cmd --prefix apps/web run test:e2e
+```
+
+Không trỏ các fixture có truncate/reset vào DB dùng chung. Không chạy build/dev/e2e cùng lúc trong một thư mục web. Số test cũ trong `test-results.md` là lịch sử; xác nhận mới phải dựa trên lần chạy mới.
+
+## 6. Chẩn đoán theo nơi đang chờ
+
+| Dấu hiệu | Theo dõi tiếp |
+| --- | --- |
+| 401/403 | Token, Identity `/users/me`, ACTIVE/role/emailVerified |
+| Quote 503 | Catalog URL/token/response, đủ cấu hình phí ship |
+| PRICE_CHANGED | `details.quote`, giá/version/ship/discount khách đã xác nhận |
+| PROCESSING, stock RESERVE_PENDING | Outbox ReserveStock → broker → Inventory worker → event → Order consumer |
+| PROCESSING, stock RESERVED | Command Payment và Payment worker; PAYOS PENDING có thể đang chờ khách trả tiền |
+| PREPARING, COMMIT_PENDING | CommitStock, Inventory, StockCommitted/Failed |
+| SHIPPING, COLLECT_PENDING | RecordCodCollection và CodCollected |
+| CANCELLING lâu | Xem riêng stock RELEASE_PENDING và nhánh CANCEL_PENDING/REFUND_PENDING; giữ nhánh đã xong |
+| NEEDS_ATTENTION | last_error, số lần retry, event/command bị từ chối, snapshot/recovery |
+| Event dead queue | Mã lỗi, order/operation/correlation/causation, command gốc và payload/version |
+| Đơn xong nhưng không email | Outbox OrderStatusChanged → Notification worker → SMTP, email/locale snapshot |
+
+Đọc theo thứ tự: HTTP requestId → orderId → workflow → outbox messageId/operationId → log service sở hữu → event → inbox/history. Không sửa status trực tiếp để “thông” luồng; không tạo event thành công giả hoặc đổi operation để lặp lại giao dịch chưa rõ kết quả. Khi trao đổi lỗi chỉ chia sẻ ID/mã lỗi cần thiết, không đưa token hay dữ liệu người nhận vào log/chat.
+
+## 7. Tự kiểm tra mức độ hiểu
+
+Bạn nắm được lõi Order khi giải thích được: tại sao POST 202 vẫn PROCESSING; vì sao PAYOS Initialized chưa đủ xác nhận; vì sao dispatch chưa đổi SHIPPING; vì sao COD complete phải đợi event; khi nào CANCELLING thành CANCELLED; timeout phải retry key nào; outbox/inbox cứu lỗi gì; recovery dựa vào bằng chứng nào; doanh thu dùng created_at hay completed_at.
