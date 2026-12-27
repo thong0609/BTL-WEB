@@ -62,6 +62,7 @@ export const vi = {
     trackOrder: "Tra cứu đơn hàng",
     accountInfo: "Thông tin tài khoản",
     policies: "Chính sách",
+    imageCredits: "Nguồn ảnh",
     cod: "Tiền mặt khi nhận hàng",
     transfer: "Chuyển khoản VietQR",
     copyright: (year: number, site: string) => `© ${year} ${site}. Đồ án BTL-WEB.`,
@@ -442,6 +443,14 @@ export const vi = {
     title: "Chính sách cửa hàng",
     updated: (date: string) => `Cập nhật ngày ${date}`,
     notFound: "Không tìm thấy chính sách",
+  },
+  imageCredits: {
+    title: "Nguồn ảnh sản phẩm",
+    intro: "Ảnh sản phẩm của cửa hàng lấy từ Wikimedia Commons theo giấy phép Creative Commons. Ảnh đã được cắt vuông và thu nhỏ; ảnh làm từ ảnh CC BY-SA vẫn theo giấy phép CC BY-SA.",
+    product: "Sản phẩm",
+    author: "Tác giả",
+    license: "Giấy phép",
+    source: "Ảnh gốc",
   },
   checkoutPolicies: {
     before: "Khi đặt hàng, bạn đồng ý với ",

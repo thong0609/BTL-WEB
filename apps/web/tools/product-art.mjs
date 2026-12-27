@@ -1,11 +1,13 @@
 // Draws the demo shop's product pictures (original vector art, no third-party photos) and
-// saves them as JPEG files that scripts/seed_demo.py uploads.
+// saves them as JPEG files that scripts/seed_demo.py uploads. Most products now use a photo
+// listed in scripts/seed_images/CREDITS.md: those are skipped unless --force is given.
 //
-//   cd apps/web && node tools/product-art.mjs            # all products
-//   cd apps/web && node tools/product-art.mjs mou-001    # some of them
+//   cd apps/web && node tools/product-art.mjs                    # every product without a photo
+//   cd apps/web && node tools/product-art.mjs mou-001            # some of them
+//   cd apps/web && node tools/product-art.mjs --force mou-001    # replace a photo with the drawing
 //
 // Output: scripts/seed_images/<sku>.jpg, 800 x 800.
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
@@ -298,8 +300,16 @@ const ART = {
   "sto-004": () => scene(hdd(), 210),
 };
 
-const wanted = process.argv.slice(2).map((s) => s.toLowerCase());
-const skus = wanted.length ? wanted : Object.keys(ART);
+const args = process.argv.slice(2);
+const force = args.includes("--force");
+const wanted = args.filter((a) => a !== "--force").map((s) => s.toLowerCase());
+const credits = `${OUT}/CREDITS.md`;
+const photos = new Set(existsSync(credits) ? [...readFileSync(credits, "utf8").matchAll(/^\| `([a-z]+-\d+)\.jpg`/gm)].map((m) => m[1]) : []);
+const skus = (wanted.length ? wanted : Object.keys(ART)).filter((sku) => {
+  if (force || !photos.has(sku)) return true;
+  console.log(`${sku}.jpg is a credited photo, skipped (use --force to redraw it)`);
+  return false;
+});
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: S, height: S } });

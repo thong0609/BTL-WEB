@@ -60,6 +60,7 @@ export const en: Messages = {
     trackOrder: "Track an order",
     accountInfo: "Account details",
     policies: "Policies",
+    imageCredits: "Image credits",
     cod: "Cash on delivery",
     transfer: "VietQR bank transfer",
     copyright: (year, site) => `© ${year} ${site}. BTL-WEB course project.`,
@@ -439,6 +440,14 @@ export const en: Messages = {
     title: "Shop policies",
     updated: (date) => `Updated ${date}`,
     notFound: "Policy not found",
+  },
+  imageCredits: {
+    title: "Product image credits",
+    intro: "The shop's product photos come from Wikimedia Commons under Creative Commons licences. They were cropped to a square and resized; photos adapted from CC BY-SA originals stay under CC BY-SA.",
+    product: "Product",
+    author: "Author",
+    license: "Licence",
+    source: "Original",
   },
   checkoutPolicies: {
     before: "By placing the order you accept ",
