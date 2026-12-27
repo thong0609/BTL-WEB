@@ -1,0 +1,30 @@
+# Nguồn ảnh sản phẩm
+
+Ảnh trong thư mục này lấy từ Wikimedia Commons, đã cắt vuông và thu về 800×800. Ảnh CC BY và CC BY-SA bắt buộc ghi tên tác giả; trang `/image-credits` của storefront hiển thị danh sách này (dữ liệu ở `apps/web/src/lib/image-credits.ts`). Ảnh biến đổi từ ảnh CC BY-SA vẫn theo giấy phép CC BY-SA.
+
+| File | Sản phẩm | Tác giả | Giấy phép | Nguồn |
+|---|---|---|---|---|
+| `acc-001.jpg` | Đế tản nhiệt laptop 5 quạt | Powercooler | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Chladící podložka pod notebook.jpg](https://commons.wikimedia.org/wiki/File:Chlad%C3%ADc%C3%AD_podlo%C5%BEka_pod_notebook.jpg) |
+| `acc-002.jpg` | Hub USB-C 7 in 1 | Khalid Bencherifa | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [USB-C Hubb 5 portar.jpg](https://commons.wikimedia.org/wiki/File:USB-C_Hubb_5_portar.jpg) |
+| `acc-003.jpg` | Sạc GaN 65W 3 cổng | 4300streetcar | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) | [Silicon vs GaN 30W USB-C chargers.jpg](https://commons.wikimedia.org/wiki/File:Silicon_vs_GaN_30W_USB-C_chargers.jpg) |
+| `acc-004.jpg` | Túi chống sốc laptop 14 inch | Afdhal Sy | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) | [Sarung laptop Wikilatih Wikidata Leksem.jpg](https://commons.wikimedia.org/wiki/File:Sarung_laptop_Wikilatih_Wikidata_Leksem.jpg) |
+| `aud-001.jpg` | Tai nghe chụp tai ANC Quiet 45 | Maomaoox | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [JLab Studio Black Headphones.jpg](https://commons.wikimedia.org/wiki/File:JLab_Studio_Black_Headphones.jpg) |
+| `aud-002.jpg` | Tai nghe gaming 7.1 Storm | Victor Balter | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Cascos Mars Gaming.jpg](https://commons.wikimedia.org/wiki/File:Cascos_Mars_Gaming.jpg) |
+| `aud-003.jpg` | Tai nghe true wireless Buds Air | Wkoubnv | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [MS-TW21NVの画像 2.jpg](https://commons.wikimedia.org/wiki/File:MS-TW21NV%E3%81%AE%E7%94%BB%E5%83%8F_2.jpg) |
+| `aud-004.jpg` | Tai nghe in-ear có dây Basic | Berthold Werner | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Earphones BW 2011-12-10 15-49-08.JPG](https://commons.wikimedia.org/wiki/File:Earphones_BW_2011-12-10_15-49-08.JPG) |
+| `key-001.jpg` | Bàn phím cơ K87 Red Switch | Morn | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Lingbao JIGUANSHI Mechanical Gaming Keyboard.jpg](https://commons.wikimedia.org/wiki/File:Lingbao_JIGUANSHI_Mechanical_Gaming_Keyboard.jpg) |
+| `key-002.jpg` | Bàn phím không dây Slim K380 | Marcin Wieclaw (Pc Site) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Apple-wireless-keyboard.jpg](https://commons.wikimedia.org/wiki/File:Apple-wireless-keyboard.jpg) |
+| `key-003.jpg` | Bàn phím cơ 75% Hot-swap Pro | Anirban Saha | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Beautiful Mechanical Keyboard.jpg](https://commons.wikimedia.org/wiki/File:Beautiful_Mechanical_Keyboard.jpg) |
+| `key-004.jpg` | Combo phím chuột văn phòng MK270 | Andreas Schwarzkopf | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Wireless computer keyboard with mouse an USB receiver.jpg](https://commons.wikimedia.org/wiki/File:Wireless_computer_keyboard_with_mouse_an_USB_receiver.jpg) |
+| `mon-001.jpg` | Màn hình 24 inch IPS 75Hz | Photograph by Mike Peel (www.mikepeel.net). | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [At Tenerife 2023 748.jpg](https://commons.wikimedia.org/wiki/File:At_Tenerife_2023_748.jpg) |
+| `mon-002.jpg` | Màn hình 27 inch 2K 165Hz | Photograph by Mike Peel (www.mikepeel.net). | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [At Tenerife 2023 745.jpg](https://commons.wikimedia.org/wiki/File:At_Tenerife_2023_745.jpg) |
+| `mon-003.jpg` | Màn hình 32 inch 4K đồ họa | CEphoto, Uwe Aranas | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Monitor-Eizo-CG277-BK-27inches-01.jpg](https://commons.wikimedia.org/wiki/File:Monitor-Eizo-CG277-BK-27inches-01.jpg) |
+| `mou-001.jpg` | Chuột không dây Silent M220 | Pixloom | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [A black wireless computer mouse.jpg](https://commons.wikimedia.org/wiki/File:A_black_wireless_computer_mouse.jpg) |
+| `mou-002.jpg` | Chuột gaming Viper RGB 16000 | D-Kuru | [CC BY-SA 3.0 at](https://creativecommons.org/licenses/by-sa/3.0/at/deed.en) | [Razer DeathAdder Elite-front oblique-ar 16to10-fs PNr°0465.jpg](https://commons.wikimedia.org/wiki/File:Razer_DeathAdder_Elite-front_oblique-ar_16to10-fs_PNr%C2%B00465.jpg) |
+| `mou-003.jpg` | Chuột Bluetooth đa thiết bị Flow 3 | Anirban Saha | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | [Wireless Bluetooth Mouse.jpg](https://commons.wikimedia.org/wiki/File:Wireless_Bluetooth_Mouse.jpg) |
+| `mou-004.jpg` | Chuột công thái học Vertical V1 | Ilya Plekhanov | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | [Delux M618 vertical mouse.jpg](https://commons.wikimedia.org/wiki/File:Delux_M618_vertical_mouse.jpg) |
+| `sto-001.jpg` | SSD NVMe 1TB Gen4 | User5515 | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) | [NVMe SSd.jpg](https://commons.wikimedia.org/wiki/File:NVMe_SSd.jpg) |
+| `sto-002.jpg` | SSD di động 500GB USB-C | Tony Webster from Minneapolis, Minnesota, United States | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [Samsung T5 Portable External SSD (Solid State Drive) (43544308485).jpg](https://commons.wikimedia.org/wiki/File:Samsung_T5_Portable_External_SSD_(Solid_State_Drive)_(43544308485).jpg) |
+| `sto-003.jpg` | Thẻ nhớ microSD 128GB A2 | Ivan Radic | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | [MicroSD card between two fingers.jpg](https://commons.wikimedia.org/wiki/File:MicroSD_card_between_two_fingers.jpg) |
+
+`acc-005.jpg` và `sto-004.jpg` là hình vẽ gốc từ `apps/web/tools/product-art.mjs`, không phải ảnh chụp.

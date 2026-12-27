@@ -42,6 +42,7 @@ export async function SiteFooter() {
           <h2 className={heading}>{m.footer.policies}</h2>
           <ul className="mt-4 space-y-2.5">
             {POLICY_SLUGS.map((slug) => <li key={slug}><Link href={`/policies/${slug}`} className={link}>{policies[slug].title}</Link></li>)}
+            <li><Link href="/image-credits" className={link}>{m.footer.imageCredits}</Link></li>
           </ul>
         </div>
       </div>

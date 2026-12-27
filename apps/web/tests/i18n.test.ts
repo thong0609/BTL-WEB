@@ -68,8 +68,9 @@ test("no text is left empty, and English is not Vietnamese copied over", () => {
 // Vietnamese letters with a diacritic that English never uses.
 const VIETNAMESE = /[ăâđêôơưĂÂĐÊÔƠƯàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵÀÁẢÃẠẰẮẲẴẶẦẤẨẪẬÈÉẺẼẸỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌỒỐỔỖỘỜỚỞỠỢÙÚỦŨỤỪỨỬỮỰỲÝỶỸỴ]/;
 const SRC = fileURLToPath(new URL("../src", import.meta.url));
-// Sample data shown in the inventory preview: product names and demo reasons, not interface text.
-const SAMPLE_DATA = new Set(["lib/inventory-preview.ts"]);
+// Data, not interface text: product names and demo reasons in the inventory preview, and the
+// product names next to each photo credit.
+const SAMPLE_DATA = new Set(["lib/inventory-preview.ts", "lib/image-credits.ts"]);
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
